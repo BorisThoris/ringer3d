@@ -1,9 +1,15 @@
-11-28 14:27:09.759  3045  3045 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
-11-28 14:27:09.760  3045  3045 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
-11-28 14:27:09.760  3045  3045 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
-11-28 14:27:12.749  3045  3045 W Capacitor/Console: File: https://localhost/assets/index-DC-pgxxA.js - Line 9 - Msg: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
-11-28 14:27:40.572  3045  3045 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
-11-28 14:27:40.577  3045  3045 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
-11-28 14:27:41.451  3045  3045 I Capacitor/Console: File:  - Line 333 - Msg: {}
-11-28 14:27:43.683  3045  3045 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
-11-28 14:27:46.177  3045  3045 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+11-28 15:08:24.271  2932  2932 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+11-28 15:08:24.272  2932  2932 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+11-28 15:08:24.273  2932  2932 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+11-28 15:08:26.095  2932  2932 W Capacitor/Console: File: https://localhost/assets/index-DC-pgxxA.js - Line 9 - Msg: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+11-28 15:08:29.524  2932  2932 W Capacitor/Console: File: https://localhost/assets/index-DC-pgxxA.js - Line 9 - Msg: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+11-28 15:08:44.174  2932  2932 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 15:08:44.178  2932  2932 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 15:08:44.205  2932  2932 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 15:08:44.206  2932  2932 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 15:08:47.662  2932  2932 I Capacitor/Console: File:  - Line 333 - Msg: {}
+11-28 15:08:51.479  2932  2932 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 15:08:51.480  2932  2932 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 15:08:53.432  2932  2932 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+11-28 15:08:55.278  1047  1067 E JavaBinder: *** Uncaught remote exception! Exceptions are not yet supported across processes. Client PID 4019 UID 10118.
+11-28 15:08:56.009  1047  4178 E JavaBinder: *** Uncaught remote exception! Exceptions are not yet supported across processes. Client PID 4019 UID 10118.
