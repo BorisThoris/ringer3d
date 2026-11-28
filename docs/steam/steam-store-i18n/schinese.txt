@@ -1,0 +1,89 @@
+SHORT DESCRIPTION:
+经典操场弹珠游戏，以3D形式重塑。将你的弹珠射入十字中心，击出环内的弹珠并据为己有。七个拥有独特物理特性的场地，一座由八位对手组成的塔，公平的机器人以及最多四人的在线对战。
+
+SHORT DESCRIPTION, LAST SENTENCE IF FREE-TO-PLAY (replaces "Seven fields ... up to four."):
+免费游玩：所有弹珠表现一致，因此你购买的内容不会赢得比赛。
+
+SHORT DESCRIPTION, LAST SENTENCE IF ONLINE PLAY DOES NOT SHIP (replaces "Seven fields ... up to four."):
+七个拥有独特物理特性的场地，一座由八位对手组成的塔，公平的机器人以及最多四人的轮流对战。
+
+ABOUT THIS GAME:
+[h2]握紧拳头。弹射。赢下的归你。[/h2]
+Ringer 3D 是一款经典操场弹珠游戏，以3D形式重塑并具备真实物理效果。环中央的十字中心放置着十三颗弹珠。从环线处弹射你的弹珠，将它们击出，你击出的每一颗弹珠都归你所有。
+
+[h2]Ringer 玩法说明[/h2]
+[list]
+[*]每回合从环线任意位置开始。
+[*]击出一颗弹珠且你的弹珠留在环内：从它停止的位置再次射击。
+[*]失误或你的弹珠离开环，回合结束。你保留已赢取的弹珠。
+[*]当环内弹珠清空时，拥有最多弹珠者获胜。
+[*]旋转很重要：下旋使弹珠接触后迅速停止，上旋则使其继续跟进。
+[/list]
+
+[h2]七个场地，七种地面[/h2]
+The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course。每个场地都有独特的起伏、坡度、摩擦力和边缘，因此在桌面上有效的击球在冰面上可能会失控。
+
+[h2]随时生成新地图[/h2]
+[list]
+[*]地图由你在那里真实会找到的物品生成：桌面上的书、铅笔和硬币；街道上的裂缝、水坑和路锥；草坪上的土堆和树枝；海滩上的浮木和贝壳；湖面上的黑冰。
+[*]缓冲器、加速垫和杯状物仅出现在 The Mini-Golf Course。
+[*]简单、中等或困难，洗牌生成新地图。每张地图都按旋转对称布局，确保每个位置都公平。
+[/list]
+
+[h2]The Tower[/h2]
+选择一名斗士，攀登八层对手塔，每层都有独特的弹珠、个性和嘲讽，直到顶端的 Obsidian, the Black Taw。初始拥有四名斗士；击败其他对手以解锁他们及其结局。
+
+[h2]公平的机器人[/h2]
+Quick Match 提供八个技能等级，从 Rookie 到 Legend。机器人只能看到你看到的内容，并使用与你相同的瞄准、力量和旋转进行射击。难度在于他们手部的稳定性和规划能力，而非隐藏优势。
+
+[h2]一起游玩[/h2]
+[list]
+[*]轮流对战：一台 PC 上 2 至 4 名玩家。
+[/list]
+
+[OPTIONAL BLOCK: ONLINE PLAY]
+[list]
+[*]在线：2 至 4 名玩家。开放房间显示在房间浏览器中，或使用 4 位代码加入好友。如果有人掉线，机器人将接管。
+[/list]
+[END OPTIONAL BLOCK]
+
+[OPTIONAL BLOCK: STEAM INVITES]
+[list]
+[*]直接邀请 Steam 好友进入私人房间，或从好友列表加入他们的游戏。
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]真实玻璃弹珠[/h2]
+[list]
+[*]猫眼刀锋、漩涡丝带、洋葱皮、 aventurine 星系和带气泡的透明弹珠，具有色散和彩色焦散效果。在3D中近距离旋转任何弹珠。
+[*]每场比赛都奖励硬币，每日奖励也是如此。打开 Marble Bag 可获得独一无二的弹珠，拥有独特的磨损、图案编号和稀有度。
+[*]概率印在袋子上：Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%。每 50 个中有一个是 Shiny，稀有弹珠内部带有现象：极光、火焰、黑洞、雷暴、晶洞或流星雨。
+[*]所有弹珠表现一致。收集只为外观，绝不为了优势。
+[*]将不想要的弹珠熔炼回硬币，并填满 Marble Book 以获取奖励。
+[/list]
+
+[OPTIONAL BLOCK: STEAM INVENTORY]
+[list]
+[*]你的弹珠可以是 Steam 物品：与好友交易，保留其确切的外观、磨损和图案，并用五个同稀有度弹珠交易升级为一个更高稀有度弹珠。
+[/list]
+[END OPTIONAL BLOCK]
+
+[OPTIONAL BLOCK: FREE-TO-PLAY]
+[list]
+[*]免费游玩。硬币来自游玩；如果你希望更快获得更多袋子，可以购买硬币包。
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Steam 功能[/h2]
+[list]
+[*]成就、用于设置、进度和收藏的 Steam Cloud 存档，以及丰富状态。
+[/list]
+
+[OPTIONAL BLOCK: LEADERBOARDS]
+[list]
+[*]最多胜场、最多捕获和最佳收藏的排行榜，面向所有人或仅你的好友。
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]控制方式[/h2]
+用鼠标拖拽瞄准，向下拉动力量滑块并松开以弹射，并在旋转垫上设置旋转。键盘操作：方向键瞄准（Shift 微调），A 和 D 沿环滑动，按住 Space 蓄力，Q 和 E 设置旋转，T 切换摄像机。

@@ -1,0 +1,23 @@
+{
+  "name": "Ringer 3D",
+  "icon": "icon-512.png",
+  "font": "seguibl.ttf",
+  "wordmark": [[255, 248, 236], [255, 210, 63], [255, 90, 42]],
+  "bg": [[42, 74, 190], [29, 22, 72], [18, 13, 36]],
+  "accent": [139, 92, 255],
+  "hero": "rings",
+  "hero_colors": [[255, 210, 63], [0, 216, 255], [255, 90, 42]],
+  "key": "D:/agent-work/ringer3d/2026-10-31-itch/shots/14-mini-golf-course-aim.png",
+  "second": "D:/agent-work/ringer3d/2026-10-31-itch/shots/10-desk-roll-500.png",
+  "screenshots": [
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/14-mini-golf-course-aim.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/12-beach-aim.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/10-desk-roll-500.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/13-frozen-lake-roll-1100.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/11-back-lawn-charge.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/01-menu.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/12-beach-top.png",
+    "D:/agent-work/ringer3d/2026-10-31-itch/shots/14-mini-golf-course-roll-1100.png"
+  ],
+  "_notes": "Colours from src/ui/styles.css on main (--ink #120d24, --tide #1a7cff, --nova #8b5cff, --volt #00d8ff, --sun #ffd23f, --ember #ff5a2a, --chalk #fff8ec); the wordmark runs chalk to sun to ember like the icon's swirl. icon-512.png is public/icon-512.png from origin/main (this checkout's copy differs). Screenshots are the 2026-10-31 itch captures."
+}

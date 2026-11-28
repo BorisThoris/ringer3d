@@ -1,0 +1,89 @@
+SHORT DESCRIPTION:
+Das klassische Spielplatz-Kugelspiel, neu in 3D. Klicke deinen Shooter ins Kreuz, kloppe Kugeln aus dem Ring und behalte sie. Sieben Felder mit eigener Physik, ein Tower mit acht Rivalen, faire Bots und Online-Spiel für bis zu vier Spieler.
+
+SHORT DESCRIPTION, LAST SENTENCE IF FREE-TO-PLAY (replaces "Seven fields ... up to four."):
+Kostenlos spielbar: Jede Kugel spielt gleich, daher gewinnt nichts, was du kaufst, ein Match.
+
+SHORT DESCRIPTION, LAST SENTENCE IF ONLINE PLAY DOES NOT SHIP (replaces "Seven fields ... up to four."):
+Sieben Felder mit eigener Physik, ein Tower mit acht Rivalen, faire Bots und Pass-and-Play für bis zu vier Spieler.
+
+ABOUT THIS GAME:
+[h2]Knuckle down. Flick. Behalte, was du gewinnst.[/h2]
+Ringer 3D ist das klassische Spielplatz-Kugelspiel, neu in 3D mit echter Physik. Dreizehn Kugeln liegen im Kreuz in der Mitte des Rings. Klicke deinen Shooter von der Ringlinie aus, kloppe sie heraus, und jede Kugel, die du herausholst, gehört dir.
+
+[h2]So funktioniert Ringer[/h2]
+[list]
+[*]Jeder Zug beginnt an der Ringlinie, an beliebiger Stelle darum herum.
+[*]Kloppe eine Kugel heraus und halte deinen Shooter im Ring: Schieße erneut von dort, wo er stehen geblieben ist.
+[*]Ein Fehlschuss oder wenn dein Shooter den Ring verlässt, beendet deinen Zug. Du behältst, was du gewonnen hast.
+[*]Wenn der Ring leer ist, gewinnt die meisten Kugeln.
+[*]Spin zählt: Backspin stoppt deinen Shooter abrupt nach dem Kontakt, Topspin folgt durch.
+[/list]
+
+[h2]Sieben Felder, sieben Arten von Boden[/h2]
+The Desk, The Cul-de-sac, The Back Lawn, The Beach, The Frozen Lake, The Gravel Pit und The Mini-Golf Course. Jedes hat seine eigenen Unebenheiten, Querneigung, Grip und Kanten, sodass ein Schuss, der auf dem Schreibtisch funktioniert, auf dem Eis davoneilt.
+
+[h2]Eine neue Karte, wann immer du willst[/h2]
+[list]
+[*]Karten werden aus Dingen generiert, die man dort wirklich findet: Bücher, Bleistifte und Münzen auf dem Schreibtisch; Risse, Pfützen und Kegel auf der Straße; Maulwurfshügel und Zweige auf der Wiese; Treibholz und Muscheln am Strand; Schwarzglätte auf dem See.
+[*]Bumper, Speed Pads und Cups gibt es nur auf der Mini-Golf-Bahn.
+[*]Leicht, mittel oder schwer, mische für eine neue. Jede Karte ist mit rotationssymmetrischer Anordnung gestaltet, damit jeder Platz gleich fair ist.
+[/list]
+
+[h2]Der Tower[/h2]
+Wähle einen Kämpfer und besteige acht Etagen voller Rivalen, jeder mit eigener Kugel, Persönlichkeit und Spott, bis hin zu Obsidian, the Black Taw. Beginne mit vier Kämpfern; besiege die anderen, um sie und ihre Enden freizuschalten.
+
+[h2]Faire Bots[/h2]
+Quick Match gegen acht Skill-Level, von Rookie bis Legend. Bots sehen nur, was du siehst, und schießen mit derselben Zielen, Kraft und Spin wie du. Die Schwierigkeit liegt in der Stabilität ihrer Hand und ihrer Planung, nie in einem versteckten Vorteil.
+
+[h2]Gemeinsam spielen[/h2]
+[list]
+[*]Pass and play: 2 bis 4 Spieler auf einem PC.
+[/list]
+
+[OPTIONAL BLOCK: ONLINE PLAY]
+[list]
+[*]Online: 2 bis 4 Spieler. Offene Räume erscheinen im Raum-Browser, oder schließe dich einem Freund mit einem 4-stelligen Code an. Ein Bot übernimmt, wenn jemand ausfällt.
+[/list]
+[END OPTIONAL BLOCK]
+
+[OPTIONAL BLOCK: STEAM INVITES]
+[list]
+[*]Lade Steam-Freunde direkt in einen privaten Raum ein oder schließe dich ihrem Spiel aus deiner Freundesliste an.
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Echte Glas-Kugeln[/h2]
+[list]
+[*]Cat's-eye-Klingen, Swirl-Bänder, Onionskins, Aventurin-Galaxien und Clearies mit Blasen, mit Dispersion und farbigen Kausitiken. Drehe jede Kugel in 3D in Nahaufnahme.
+[*]Jedes Match zahlt Münzen, ebenso wie eine tägliche Belohnung. Öffne eine Marble Bag für eine einzigartige Kugel mit eigenem Verschleiß, Mustersymbol und Seltenheit.
+[*]Die Wahrscheinlichkeiten stehen auf der Tasche: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%. Eine von 50 ist Shiny, und seltene Kugeln tragen ein Phänomen in sich: eine Aurora, ein Feuer, ein Schwarzes Loch, ein Gewitter, ein Geod oder fallende Sterne.
+[*]Jede Kugel spielt gleich. Sammeln ist für den Look, nie für einen Vorteil.
+[*]Schmelze Kugeln, die du nicht willst, zurück in Münzen und fülle das Marble Book für Belohnungen.
+[/list]
+
+[OPTIONAL BLOCK: STEAM INVENTORY]
+[list]
+[*]Deine Kugeln können Steam-Items sein: Tausche sie mit Freunden, behalte ihr exaktes Aussehen, ihren Verschleiß und ihr Muster, und tausche fünf gleiche gegen eine der nächsten Seltenheit.
+[/list]
+[END OPTIONAL BLOCK]
+
+[OPTIONAL BLOCK: FREE-TO-PLAY]
+[list]
+[*]Kostenlos spielbar. Münzen kommen vom Spielen; Münzpakete gibt es, falls du schneller mehr Taschen willst.
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Steam-Funktionen[/h2]
+[list]
+[*]Erfolge, Steam Cloud-Speicher für deine Einstellungen, Fortschritt und Sammlung, und Rich Presence.
+[/list]
+
+[OPTIONAL BLOCK: LEADERBOARDS]
+[list]
+[*]Leaderboards für die meisten Siege, die meisten Erfassungen und die beste Sammlung, für alle oder nur für deine Freunde.
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Steuerung[/h2]
+Ziehe mit der Maus zum Zielen, ziehe den Kraftregler nach unten und lass los zum Klicke, und setze Spin auf dem Spin-Pad. Auf der Tastatur: Pfeiltasten zum Zielen (Shift für Feinjustierung), A und D zum Gleiten entlang des Rings, Space halten zum Laden, Q und E für Spin, T für die Kamera.

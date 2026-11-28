@@ -1,0 +1,94 @@
+SHORT DESCRIPTION:
+The classic playground marble game, rebuilt in 3D. Flick your shooter into the cross, knock marbles out of the ring and keep them. Seven fields with their own physics, a Tower of eight rivals, fair bots and online play for up to four.
+
+SHORT DESCRIPTION, LAST SENTENCE IF FREE-TO-PLAY (replaces "Seven fields ... up to four."):
+Free to play: every marble plays the same, so nothing you buy wins a match.
+
+SHORT DESCRIPTION, LAST SENTENCE IF ONLINE PLAY DOES NOT SHIP (replaces "Seven fields ... up to four."):
+Seven fields with their own physics, a Tower of eight rivals, fair bots and pass and play for up to four.
+
+ABOUT THIS GAME:
+[h2]Knuckle down. Flick. Keep what you win.[/h2]
+Ringer 3D is the classic playground marble game, rebuilt in 3D with real physics. Thirteen marbles sit in a cross in the middle of the ring. Flick your shooter from the ring line, knock them out, and every marble you knock out is yours.
+
+[h2]How Ringer works[/h2]
+[list]
+[*]Each turn starts on the ring line, anywhere around it.
+[*]Knock a marble out and keep your shooter inside the ring: shoot again from where it stopped.
+[*]A miss, or your shooter leaving the ring, ends your turn. You keep what you won.
+[*]When the ring is empty, most marbles wins.
+[*]Spin matters: backspin stops your shooter dead after contact, topspin follows through.
+[/list]
+
+[h2]Seven fields, seven kinds of ground[/h2]
+The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course. Each has its own bumps, camber, grip and edge, so a shot that works on the desk runs away on the ice.
+
+[h2]A new map whenever you want one[/h2]
+[list]
+[*]Maps are generated from what you would really find there: books, pencils and coins on the desk; cracks, puddles and cones in the street; molehills and twigs on the lawn; driftwood and shells on the beach; black ice on the lake.
+[*]Bumpers, speed pads and cups live only on the mini-golf course.
+[*]Easy, medium or hard, shuffle for a new one. Every map is laid out with rotational symmetry, so every seat is equally fair.
+[/list]
+
+[h2]The Tower[/h2]
+Pick a fighter and climb eight floors of rivals, each with their own marble, personality and taunts, up to Obsidian, the Black Taw. Start with four fighters; beat the others to unlock them and their endings.
+
+[h2]Fair bots[/h2]
+Quick Match against eight skill levels, from Rookie to Legend. Bots see only what you see and shoot with the same aim, power and spin you do. Difficulty is how steady their hand is and how well they plan, never a hidden advantage.
+
+[h2]Play together[/h2]
+[list]
+[*]Pass and play: 2 to 4 players on one PC.
+[/list]
+
+[OPTIONAL BLOCK: ONLINE PLAY]
+[list]
+[*]Online: 2 to 4 players. Open rooms show in the room browser, or join a friend with a 4-letter code. A bot takes over if someone drops.
+[/list]
+[END OPTIONAL BLOCK]
+
+[OPTIONAL BLOCK: STEAM INVITES]
+[list]
+[*]Invite Steam friends straight into a private room, or join their game from your friends list.
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Real glass marbles[/h2]
+[list]
+[*]Cat's-eye blades, swirl ribbons, onionskins, aventurine galaxies and clearies with bubbles, with dispersion and coloured caustics. Spin any marble up close in 3D.
+[*]Every match pays coins, and so does a daily reward. Open a Marble Bag for a one-of-a-kind marble with its own wear, pattern number and rarity.
+[*]The odds are on the bag: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%. One in 50 is Shiny, and rare ones carry a phenomenon inside: an aurora, a fire, a black hole, a thunderstorm, a geode or falling stars.
+[*]Every marble plays the same. Collecting is for the look, never for an edge.
+[*]Melt marbles you don't want back into coins, and fill the Marble Book for rewards.
+[/list]
+
+[OPTIONAL BLOCK: STEAM INVENTORY]
+[list]
+[*]Your marbles can be Steam items: trade them with friends, keep their exact look, wear and pattern, and trade up five of a kind for one of the next rarity.
+[/list]
+[END OPTIONAL BLOCK]
+
+[OPTIONAL BLOCK: FREE-TO-PLAY]
+[list]
+[*]Free to play. Coins come from playing; coin packs are there if you want more bags sooner.
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Steam features[/h2]
+[list]
+[*]Achievements, Steam Cloud saves for your settings, progress and collection, and rich presence.
+[/list]
+
+[OPTIONAL BLOCK: LEADERBOARDS]
+[list]
+[*]Leaderboards for most wins, most captures and best collection, for everyone or just your friends.
+[/list]
+[END OPTIONAL BLOCK]
+
+[h2]Controls[/h2]
+Drag with the mouse to aim, pull the power slider down and let go to flick, and set spin on the spin pad. On the keyboard: arrows to aim (Shift for fine), A and D to slide along the ring, hold Space to charge, Q and E for spin, T for the camera.
+
+TRANSLATOR NOTES:
+- Keep these names in English so players find them in the game: Ringer, Ringer 3D, Tower, Quick Match, Marble Bag, Marble Book, Shiny, Obsidian, the Black Taw, Rookie, Legend, and the field names (The Desk, The Cul-de-sac, The Back Lawn, The Beach, The Frozen Lake, The Gravel Pit, The Mini-Golf Course).
+- "Knuckle down", "taw" and "shooter" are marble-game terms; use the local marble-game word if one exists.
+- Lines between [OPTIONAL BLOCK] and [END OPTIONAL BLOCK] are translated too but only published if that feature ships; the marker lines themselves are not part of the text.
