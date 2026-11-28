@@ -207,6 +207,8 @@ Achievement icons (15, `ACHIEVEMENTS` in `src/services/catalog.ts`) and Steam In
 made yet.
 
 ## Screenshots (store order, with captions for the owner's review)
+
+**Superseded by "Store media (2026-11-28)" below**: new captures from the current build with the game's real fonts. This earlier set and its gap list are kept for reference.
 Steam shows no captions on the page; these say what each shot proves. All 1920x1080, from the 2026-10-31 itch
 pass.
 
@@ -238,6 +240,103 @@ almost nothing beyond the match itself. A pass should take, at 1920x1080 in the 
 ## Trailer (optional)
 None exists for the PC game. Steam takes MP4 (H.264), 1920x1080 recommended; a 30-60 s capture of the shots
 above in motion would do.
+
+
+## Store media (2026-11-28, `project-media/steam-2026-11-28/`)
+
+Captured from the running product by scripts/capture-steam-media.mjs with LOCAL_FONTS (frame-stepped virtual clock, the game's real fonts), current main. Steam screenshots are the product only (no text added); the
+section headers carry text, which Steam allows in the description. Everything is a draft for the owner's review.
+
+### Screenshots (gallery order)
+
+| # | File | What it shows |
+|---|---|---|
+| 1 | `screenshots/01-lake-after.jpg` | The Frozen Lake: one shot scatters the cross across the ice |
+| 2 | `screenshots/02-beach-after.jpg` | The Beach: aim line, power and spin |
+| 3 | `screenshots/03-desk-after.jpg` | The Desk: lining up between mugs, pencils and books |
+| 4 | `screenshots/04-golf-after.jpg` | The Mini-Golf Course: bumpers, cups and a broken cross |
+| 5 | `screenshots/05-menu.jpg` | The main menu: Tower, Quick match, Online, Pass and play |
+| 6 | `screenshots/06-gravel-ring.jpg` | The Gravel Pit: backspin set on the spin pad |
+| 7 | `screenshots/07-street-after.jpg` | The Cul-de-sac after the break |
+| 8 | `screenshots/08-lawn-after.jpg` | The Back Lawn, molehills and twigs |
+
+### Description clips (Steam: animations 12 s or shorter; MP4 is converted to WebM on upload)
+
+- `clips/clip-beach.mp4`
+- `clips/clip-desk.mp4`
+- `clips/clip-golf.mp4`
+- `clips/clip-gravel.mp4`
+- `clips/clip-lake.mp4`
+- `clips/clip-lawn.mp4`
+- `clips/clip-street.mp4`
+- `clips/montage-silent.mp4`: a silent gameplay cut for the top of the gallery. Add sound before using it as the Steam trailer.
+
+### Section headers (1232x220, shown at 616 px)
+
+- `description/header-01.jpg`: Knuckle down. Flick.
+- `description/header-02.jpg`: How Ringer works
+- `description/header-03.jpg`: Seven fields
+- `description/header-04.jpg`: A new map every time
+- `description/header-05.jpg`: The Tower
+- `description/header-06.jpg`: Fair bots
+- `description/header-07.jpg`: Play together
+- `description/header-08.jpg`: Real glass marbles
+
+### About section, paste-ready with media
+
+Upload the headers and clips in Steamworks (Store Page > Description > "Upload image" or drag in), then use:
+
+```
+[img]{STEAM_APP_IMAGE}/extras/header-01.jpg[/img]
+[img]{STEAM_APP_IMAGE}/extras/clip-desk.webm[/img]
+Ringer 3D is the classic playground marble game, rebuilt in 3D with real physics. Thirteen marbles sit in a cross in the middle of the ring. Flick your shooter from the ring line, knock them out, and every marble you knock out is yours.
+
+[img]{STEAM_APP_IMAGE}/extras/header-02.jpg[/img]
+[list]
+[*]Each turn starts on the ring line, anywhere around it.
+[*]Knock a marble out and keep your shooter inside the ring: shoot again from where it stopped.
+[*]A miss, or your shooter leaving the ring, ends your turn. You keep what you won.
+[*]When the ring is empty, most marbles wins.
+[*]Spin matters: backspin stops your shooter dead after contact, topspin follows through.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/header-03.jpg[/img]
+[img]{STEAM_APP_IMAGE}/extras/clip-lake.webm[/img]
+The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course. Each has its own bumps, camber, grip and edge, so a shot that works on the desk runs away on the ice.
+
+[img]{STEAM_APP_IMAGE}/extras/header-04.jpg[/img]
+[img]{STEAM_APP_IMAGE}/extras/clip-golf.webm[/img]
+[list]
+[*]Maps are generated from what you would really find there: books, pencils and coins on the desk; cracks, puddles and cones in the street; molehills and twigs on the lawn; driftwood and shells on the beach; black ice on the lake.
+[*]Bumpers, speed pads and cups live only on the mini-golf course.
+[*]Easy, medium or hard, shuffle for a new one. Every map is laid out with rotational symmetry, so every seat is equally fair.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/header-05.jpg[/img]
+Pick a fighter and climb eight floors of rivals, each with their own marble, personality and taunts, up to Obsidian, the Black Taw. Start with four fighters; beat the others to unlock them and their endings.
+
+[img]{STEAM_APP_IMAGE}/extras/header-06.jpg[/img]
+[img]{STEAM_APP_IMAGE}/extras/clip-beach.webm[/img]
+Quick Match against eight skill levels, from Rookie to Legend. Bots see only what you see and shoot with the same aim, power and spin you do. Difficulty is how steady their hand is and how well they plan, never a hidden advantage.
+
+[img]{STEAM_APP_IMAGE}/extras/header-07.jpg[/img]
+[list]
+[*]Pass and play: 2 to 4 players on one PC.
+[*]Online: 2 to 4 players. Open rooms show in the room browser, or join a friend with a 4-letter code. A bot takes over if someone drops.   (OPTIONAL: only if online play at launch)
+[*]Invite Steam friends straight into a private room, or join their game from your friends list.   (OPTIONAL: only if Steam lobbies at launch)
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/header-08.jpg[/img]
+[list]
+[*]Cat's-eye blades, swirl ribbons, onionskins, aventurine galaxies and clearies with bubbles, with dispersion and coloured caustics. Spin any marble up close in 3D.
+[*]Every match pays coins, and so does a daily reward. Open a Marble Bag for a one-of-a-kind marble with its own wear, pattern number and rarity.
+[*]The odds are on the bag: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%. One in 50 is Shiny.
+[*]Every marble plays the same. Collecting is for the look, never for an edge.
+[/list]
+
+```
+
+Price on the page: $4.99, 20% launch discount ($3.99); see the launch plan.
 
 ## Unverified
 - That the 2026-10-31 screenshots match the current `main` build (UI and fields changed since: a new phone
