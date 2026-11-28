@@ -1,8 +1,9 @@
-11-14 23:05:44.824  3149  3149 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
-11-14 23:05:44.904  3149  3149 W Capacitor/Console: File: https://localhost/assets/index-DC-pgxxA.js - Line 9 - Msg: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
-11-14 23:06:00.239  3149  3149 I Capacitor/Console: File:  - Line 333 - Msg: undefined
-11-14 23:06:05.608  3149  3149 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
-11-14 23:06:05.611  3149  3149 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
-11-14 23:06:06.300  3149  3149 I Capacitor/Console: File:  - Line 333 - Msg: {}
-11-14 23:06:22.773  1058  1072 E JavaBinder: *** Uncaught remote exception! Exceptions are not yet supported across processes. Client PID 4457 UID 10118.
-11-14 23:06:23.321  1058  1076 E JavaBinder: *** Uncaught remote exception! Exceptions are not yet supported across processes. Client PID 4457 UID 10118.
+11-28 14:27:09.759  3045  3045 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+11-28 14:27:09.760  3045  3045 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+11-28 14:27:09.760  3045  3045 E Capacitor/Console: File:  - Line 6 - Msg: Error injecting safe area CSS: TypeError: Cannot read properties of null (reading 'style')
+11-28 14:27:12.749  3045  3045 W Capacitor/Console: File: https://localhost/assets/index-DC-pgxxA.js - Line 9 - Msg: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+11-28 14:27:40.572  3045  3045 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 14:27:40.577  3045  3045 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 14:27:41.451  3045  3045 I Capacitor/Console: File:  - Line 333 - Msg: {}
+11-28 14:27:43.683  3045  3045 I Capacitor/Console: File:  - Line 349 - Msg: [object Object]
+11-28 14:27:46.177  3045  3045 I Capacitor/Console: File:  - Line 333 - Msg: undefined
