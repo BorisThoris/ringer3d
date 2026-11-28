@@ -1,49 +1,49 @@
 SHORT DESCRIPTION:
-O clássico jogo de bolinhas de gude do pátio, reconstruído em 3D. Dispare sua bolinha de gude para o centro, tire as outras do círculo e fique com elas. Sete campos com física própria, uma Torre com oito rivais, bots justos e jogo online para até quatro jogadores.
+O clássico jogo de bolinha de gude do recreio, recriado em 3D. Dispare sua bolinha de tiro na cruz, tire bolinhas do círculo e fique com elas. Sete campos com física própria, o modo Tower com oito rivais, bots justos e jogo online para até quatro jogadores.
 
 SHORT DESCRIPTION, LAST SENTENCE IF FREE-TO-PLAY (replaces "Seven fields ... up to four."):
-Gratuito: todas as bolinhas de gude jogam da mesma forma, então nada que você compre garante a vitória em uma partida.
+Gratuito: todas as bolinhas funcionam igual, então nada que você compre ganha uma partida.
 
 SHORT DESCRIPTION, LAST SENTENCE IF ONLINE PLAY DOES NOT SHIP (replaces "Seven fields ... up to four."):
-Sete campos com física própria, uma Torre com oito rivais, bots justos e modo pass and play para até quatro jogadores.
+Sete campos com física própria, o modo Tower com oito rivais, bots justos e partidas no mesmo PC, passando a vez, para até quatro jogadores.
 
 ABOUT THIS GAME:
-[h2]Mãos à obra. Dispare. Fique com o que vencer.[/h2]
-Ringer 3D é o clássico jogo de bolinhas de gude do pátio, reconstruído em 3D com física real. Treze bolinhas de gude ficam em um cruzamento no centro do círculo. Dispare sua bolinha de gude a partir da linha do círculo, tire as outras e cada uma que você tirar é sua.
+[h2]Mão no chão. Dispare. Fique com o que ganhar.[/h2]
+Ringer 3D é o clássico jogo de bolinha de gude do recreio, recriado em 3D com física real. Treze bolinhas ficam em forma de cruz no centro do círculo. Dispare sua bolinha de tiro a partir da linha do círculo, tire as bolinhas de lá, e cada uma que você tirar é sua.
 
 [h2]Como o Ringer funciona[/h2]
 [list]
 [*]Cada turno começa na linha do círculo, em qualquer ponto ao redor dele.
-[*]Tire uma bolinha de gude e mantenha a sua dentro do círculo: dispare novamente de onde ela parou.
-[*]Um erro, ou sua bolinha de gude saindo do círculo, encerra seu turno. Você fica com o que venceu.
-[*]Quando o círculo estiver vazio, quem tiver mais bolinhas de gude vence.
-[*]A rotação importa: backspin para sua bolinha de gude na hora após o contato, topspin faz-a seguir em frente.
+[*]Tirou uma bolinha e sua bolinha de tiro ficou dentro do círculo? Dispare de novo de onde ela parou.
+[*]Errar, ou deixar sua bolinha de tiro sair do círculo, encerra seu turno. Você fica com o que ganhou.
+[*]Quando o círculo fica vazio, vence quem tiver mais bolinhas.
+[*]O efeito importa: com backspin sua bolinha de tiro para na hora após o impacto; com topspin ela segue em frente.
 [/list]
 
 [h2]Sete campos, sete tipos de terreno[/h2]
-The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit e the Mini-Golf Course. Cada um tem suas próprias irregularidades, inclinação, aderência e bordas, então um tiro que funciona na mesa pode escapar no gelo.
+The Desk, The Cul-de-sac, The Back Lawn, The Beach, The Frozen Lake, The Gravel Pit e The Mini-Golf Course. Cada um tem suas próprias ondulações, inclinação, aderência e bordas, então um tiro que funciona na escrivaninha sai deslizando no gelo.
 
 [h2]Um novo mapa sempre que você quiser[/h2]
 [list]
-[*]Os mapas são gerados a partir do que você realmente encontraria lá: livros, lápis e moedas na mesa; rachaduras, poças e cones na rua; tocas de toupeira e gravetos no gramado; madeira flutuante e conchas na praia; gelo negro no lago.
-[*]Bumpers, speed pads e copos existem apenas no mini-golf course.
-[*]Fácil, médio ou difícil, embaralhe para um novo. Cada mapa é disposto com simetria rotacional, para que cada posição seja igualmente justa.
+[*]Os mapas são gerados a partir do que você realmente encontraria lá: livros, lápis e moedas na escrivaninha; rachaduras, poças e cones na rua; montinhos de toupeira e gravetos no gramado; madeira trazida pelo mar e conchas na praia; gelo negro no lago.
+[*]Rebatedores, aceleradores e buracos existem apenas em The Mini-Golf Course.
+[*]Fácil, médio ou difícil: embaralhe para gerar um novo. Cada mapa é disposto com simetria rotacional, para que cada posição seja igualmente justa.
 [/list]
 
-[h2]A Torre[/h2]
-Escolha um lutador e suba oito andares de rivais, cada um com sua própria bolinha de gude, personalidade e provocações, até Obsidian, the Black Taw. Comece com quatro lutadores; vença os outros para desbloqueá-los e seus finais.
+[h2]The Tower[/h2]
+Escolha um lutador e suba oito andares de rivais, cada um com sua própria bolinha, personalidade e provocações, até Obsidian, the Black Taw. Você começa com quatro lutadores; vença os outros para desbloqueá-los, junto com seus finais.
 
 [h2]Bots justos[/h2]
-Quick Match contra oito níveis de habilidade, de Rookie a Legend. Os bots veem apenas o que você vê e disparam com a mesma mira, potência e rotação que você. A dificuldade é a estabilidade da mão deles e o quão bem planejam, nunca uma vantagem oculta.
+Quick Match contra oito níveis de habilidade, de Rookie a Legend. Os bots veem apenas o que você vê e disparam com a mesma mira, força e efeito que você. A dificuldade está na firmeza da mão e na qualidade do planejamento deles, nunca em uma vantagem oculta.
 
 [h2]Jogue junto[/h2]
 [list]
-[*]Pass and play: 2 a 4 jogadores em um único PC.
+[*]No mesmo PC, passando a vez: 2 a 4 jogadores.
 [/list]
 
 [OPTIONAL BLOCK: ONLINE PLAY]
 [list]
-[*]Online: 2 a 4 jogadores. Salas abertas aparecem no navegador de salas, ou junte-se a um amigo com um código de 4 letras. Um bot assume se alguém sair.
+[*]Online: 2 a 4 jogadores. Salas abertas aparecem no navegador de salas, ou entre na sala de um amigo com um código de 4 letras. Se alguém cair, um bot assume.
 [/list]
 [END OPTIONAL BLOCK]
 
@@ -53,37 +53,37 @@ Quick Match contra oito níveis de habilidade, de Rookie a Legend. Os bots veem 
 [/list]
 [END OPTIONAL BLOCK]
 
-[h2]Bolinhas de gude de vidro real[/h2]
+[h2]Bolinhas de vidro de verdade[/h2]
 [list]
-[*]Lâminas de olho de gato, fitas de redemoinho, cebolas, galáxias de aventurina e transparentes com bolhas, com dispersão e cáusticas coloridas. Gire qualquer bolinha de gude de perto em 3D.
-[*]Cada partida paga moedas, assim como uma recompensa diária. Abra um Marble Bag para uma bolinha de gude única com seu próprio desgaste, número de padrão e raridade.
-[*]As chances estão na bolsa: Comum 55%, Raro 28%, Épico 12%, Lendário 4,5%, Mítico 0,5%. Uma em 50 é Shiny, e as raras carregam um fenômeno dentro: uma aurora, um fogo, um buraco negro, uma tempestade, um geodo ou estrelas caindo.
-[*]Todas as bolinhas de gude jogam da mesma forma. Coletar é pela aparência, nunca por vantagem.
-[*]Derreta bolinhas de gude que você não quer de volta em moedas e complete o Marble Book para recompensas.
+[*]Olhos de gato com suas lâminas, fitas espiraladas, casca de cebola, galáxias de aventurina e transparentes com bolhas, com dispersão e cáusticas coloridas. Gire qualquer bolinha de perto em 3D.
+[*]Toda partida rende moedas, e a recompensa diária também. Abra uma Marble Bag e ganhe uma bolinha única, com desgaste, número de padrão e raridade próprios.
+[*]As chances estão na Marble Bag: Common 55%, Rare 28%, Epic 12%, Legendary 4,5%, Mythic 0,5%. Uma em cada 50 é Shiny, e as raras trazem um fenômeno dentro: uma aurora, fogo, um buraco negro, uma tempestade de raios, um geodo ou estrelas cadentes.
+[*]Todas as bolinhas funcionam igual. Colecionar é pela aparência, nunca por vantagem.
+[*]Derreta as bolinhas que você não quer para recuperar moedas e complete o Marble Book para ganhar recompensas.
 [/list]
 
 [OPTIONAL BLOCK: STEAM INVENTORY]
 [list]
-[*]Suas bolinhas de gude podem ser itens do Steam: troque-as com amigos, mantenha sua aparência exata, desgaste e padrão, e troque cinco de uma espécie por uma da próxima raridade.
+[*]Suas bolinhas podem ser itens da Steam: troque-as com amigos mantendo a aparência exata, o desgaste e o padrão, e troque cinco iguais por uma da raridade seguinte.
 [/list]
 [END OPTIONAL BLOCK]
 
 [OPTIONAL BLOCK: FREE-TO-PLAY]
 [list]
-[*]Gratuito. As moedas vêm de jogar; pacotes de moedas estão disponíveis se você quiser mais bolsas mais rápido.
+[*]Gratuito. As moedas vêm das partidas; há pacotes de moedas se você quiser mais Bags mais cedo.
 [/list]
 [END OPTIONAL BLOCK]
 
-[h2]Recursos do Steam[/h2]
+[h2]Recursos da Steam[/h2]
 [list]
-[*]Conquistas, saves na Steam Cloud para suas configurações, progresso e coleção, e presença rica.
+[*]Conquistas, salvamento no Steam Cloud para configurações, progresso e coleção, e Rich Presence.
 [/list]
 
 [OPTIONAL BLOCK: LEADERBOARDS]
 [list]
-[*]Placar para mais vitórias, mais capturas e melhor coleção, para todos ou apenas seus amigos.
+[*]Placares de mais vitórias, mais bolinhas ganhas e melhor coleção, para todos ou só entre seus amigos.
 [/list]
 [END OPTIONAL BLOCK]
 
 [h2]Controles[/h2]
-Arraste com o mouse para mirar, puxe o controle de potência para baixo e solte para disparar, e defina a rotação no painel de rotação. No teclado: setas para mirar (Shift para ajuste fino), A e D para deslizar ao longo do círculo, segure Espaço para carregar, Q e E para rotação, T para a câmera.
+Arraste com o mouse para mirar, puxe o controle de potência para baixo e solte para disparar, e defina o efeito no painel de efeito. No teclado: setas para mirar (Shift para ajuste fino), A e D para deslizar ao longo do círculo, segure Espaço para carregar, Q e E para o efeito, T para a câmera.

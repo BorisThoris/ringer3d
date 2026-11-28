@@ -1,44 +1,44 @@
 SHORT DESCRIPTION:
-El clásico juego de canicas de patio, reconstruido en 3D. Impulsa tu canica de tiro hacia la cruz, saca las canicas del aro y quédate con ellas. Siete campos con su propia física, una Torre de ocho rivales, bots justos y juego en línea para hasta cuatro jugadores.
+El clásico juego de canicas del patio del colegio, reconstruido en 3D. Lanza tu canica de tiro contra la cruz, saca canicas del círculo y quédate con ellas. Siete campos con su propia física, el modo Tower con ocho rivales, bots justos y juego en línea para hasta cuatro jugadores.
 
 SHORT DESCRIPTION, LAST SENTENCE IF FREE-TO-PLAY (replaces "Seven fields ... up to four."):
-Gratis: todas las canicas juegan igual, por lo que nada de lo que compres te da ventaja en una partida.
+Gratis: todas las canicas funcionan igual, así que nada de lo que compres te hace ganar una partida.
 
 SHORT DESCRIPTION, LAST SENTENCE IF ONLINE PLAY DOES NOT SHIP (replaces "Seven fields ... up to four."):
-Siete campos con su propia física, una Torre de ocho rivales, bots justos y modo pasar y jugar para hasta cuatro jugadores.
+Siete campos con su propia física, el modo Tower con ocho rivales, bots justos y hasta cuatro jugadores por turnos en un mismo PC.
 
 ABOUT THIS GAME:
-[h2]Concéntrate. Impulsa. Quédate con lo que ganes.[/h2]
-Ringer 3D es el clásico juego de canicas de patio, reconstruido en 3D con física real. Trece canicas están colocadas en una cruz en el centro del aro. Impulsa tu canica de tiro desde la línea del aro, saca las demás y quédate con cada canica que saques.
+[h2]Nudillo al suelo. Tira. Quédate con lo que ganes.[/h2]
+Ringer 3D es el clásico juego de canicas del patio del colegio, reconstruido en 3D con física real. Trece canicas forman una cruz en el centro del círculo. Lanza tu canica de tiro desde la línea del círculo, sácalas y cada canica que saques es tuya.
 
 [h2]Cómo funciona Ringer[/h2]
 [list]
-[*]Cada turno empieza en la línea del aro, en cualquier punto de su circunferencia.
-[*]Si sacas una canica y tu canica de tiro se queda dentro del aro: vuelve a tirar desde donde se detuvo.
-[*]Si fallas o tu canica de tiro sale del aro, tu turno termina. Te quedas con lo que hayas ganado.
-[*]Cuando el aro está vacío, gana quien tenga más canicas.
-[*]El giro importa: el giro hacia atrás frena tu canica de tiro en seco tras el contacto, mientras que el giro hacia adelante la hace avanzar.
+[*]Cada turno empieza en la línea del círculo, en cualquier punto de su circunferencia.
+[*]Si sacas una canica y tu canica de tiro se queda dentro del círculo, vuelve a tirar desde donde se detuvo.
+[*]Si fallas o tu canica de tiro sale del círculo, tu turno termina. Te quedas con lo que hayas ganado.
+[*]Cuando el círculo se vacía, gana quien tenga más canicas.
+[*]El efecto importa: con efecto de retroceso tu canica de tiro se frena en seco tras el impacto; con efecto hacia delante sigue avanzando.
 [/list]
 
 [h2]Siete campos, siete tipos de terreno[/h2]
-The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit y the Mini-Golf Course. Cada uno tiene sus propios baches, inclinación, agarre y bordes, por lo que un tiro que funciona en la mesa se descontrola en el hielo.
+The Desk, The Cul-de-sac, The Back Lawn, The Beach, The Frozen Lake, The Gravel Pit y The Mini-Golf Course. Cada uno tiene sus propios baches, inclinación, agarre y bordes, así que un tiro que funciona en el escritorio se escapa sobre el hielo.
 
 [h2]Un mapa nuevo cada vez que lo quieras[/h2]
 [list]
-[*]Los mapas se generan a partir de lo que realmente encontrarías allí: libros, lápices y monedas en la mesa; grietas, charcos y conos en la calle; madrigueras y ramitas en el césped; deriva y conchas en la playa; hielo negro en el lago.
-[*]Los topes, las zonas de velocidad y las copas solo están en the Mini-Golf Course.
-[*]Fácil, medio o difícil, baraja para obtener uno nuevo. Cada mapa se diseña con simetría rotacional, por lo que cada posición es igualmente justa.
+[*]Los mapas se generan a partir de lo que realmente encontrarías allí: libros, lápices y monedas en el escritorio; grietas, charcos y conos en la calle; toperas y ramitas en el césped; madera a la deriva y conchas en la playa; hielo negro en el lago.
+[*]Los rebotadores, las zonas de aceleración y los hoyos solo están en The Mini-Golf Course.
+[*]Fácil, medio o difícil: baraja para obtener uno nuevo. Cada mapa se diseña con simetría rotacional, por lo que cada posición es igualmente justa.
 [/list]
 
 [h2]The Tower[/h2]
-Elige un luchador y escala ocho pisos de rivales, cada uno con su propia canica, personalidad y provocaciones, hasta llegar a Obsidian, the Black Taw. Empieza con cuatro luchadores; derrota a los demás para desbloquearlos a ellos y sus finales.
+Elige un luchador y escala ocho pisos de rivales, cada uno con su propia canica, personalidad y provocaciones, hasta llegar a Obsidian, the Black Taw. Empiezas con cuatro luchadores; derrota a los demás para desbloquearlos junto con sus finales.
 
 [h2]Bots justos[/h2]
-Quick Match contra ocho niveles de habilidad, desde Rookie hasta Legend. Los bots solo ven lo que tú ves y disparan con la misma puntería, potencia y giro que tú. La dificultad es lo constante que es su mano y lo bien que planifican, nunca una ventaja oculta.
+Quick Match contra ocho niveles de habilidad, desde Rookie hasta Legend. Los bots solo ven lo que tú ves y tiran con la misma puntería, potencia y efecto que tú. La dificultad depende de lo firme que sea su pulso y de lo bien que planifiquen, nunca de una ventaja oculta.
 
 [h2]Juega juntos[/h2]
 [list]
-[*]Pasar y jugar: de 2 a 4 jugadores en un solo PC.
+[*]Por turnos en el mismo PC: de 2 a 4 jugadores.
 [/list]
 
 [OPTIONAL BLOCK: ONLINE PLAY]
@@ -55,35 +55,35 @@ Quick Match contra ocho niveles de habilidad, desde Rookie hasta Legend. Los bot
 
 [h2]Canicas de vidrio real[/h2]
 [list]
-[*]Láminas de ojo de gato, cintas de remolino, pieles de cebolla, galaxias de aventurina y canicas transparentes con burbujas, con dispersión y caústicas de colores. Gira cualquier canica de cerca en 3D.
+[*]Ojos de gato con sus aspas, cintas en espiral, pieles de cebolla, galaxias de aventurina y canicas transparentes con burbujas, con dispersión y cáusticas de colores. Gira cualquier canica de cerca en 3D.
 [*]Cada partida da monedas, al igual que la recompensa diaria. Abre una Marble Bag para obtener una canica única con su propio desgaste, número de patrón y rareza.
-[*]Las probabilidades están en la bolsa: Común 55%, Rara 28%, Épica 12%, Legendaria 4.5%, Mítica 0.5%. Una de cada 50 es Shiny, y las raras llevan un fenómeno en su interior: una aurora, un fuego, un agujero negro, una tormenta eléctrica, una geoda o estrellas fugaces.
-[*]Todas las canicas juegan igual. Coleccionar es por el aspecto, nunca por la ventaja.
-[*]Funde las canicas que no quieras para convertirlas en monedas, y completa la Marble Book para obtener recompensas.
+[*]Las probabilidades figuran en la Marble Bag: Common 55 %, Rare 28 %, Epic 12 %, Legendary 4,5 %, Mythic 0,5 %. Una de cada 50 es Shiny, y las raras llevan un fenómeno en su interior: una aurora, un fuego, un agujero negro, una tormenta eléctrica, una geoda o estrellas fugaces.
+[*]Todas las canicas juegan igual. Se colecciona por el aspecto, nunca por ventaja.
+[*]Funde las canicas que no quieras para recuperar monedas y completa el Marble Book para obtener recompensas.
 [/list]
 
 [OPTIONAL BLOCK: STEAM INVENTORY]
 [list]
-[*]Tus canicas pueden ser objetos de Steam: intercámbialas con amigos, conserva su aspecto exacto, desgaste y patrón, e intercambia cinco de una misma rareza por una de la siguiente rareza.
+[*]Tus canicas pueden ser objetos de Steam: intercámbialas con amigos, conservan su aspecto exacto, su desgaste y su patrón, y puedes cambiar cinco iguales por una de la rareza siguiente.
 [/list]
 [END OPTIONAL BLOCK]
 
 [OPTIONAL BLOCK: FREE-TO-PLAY]
 [list]
-[*]Gratis. Las monedas se obtienen jugando; los paquetes de monedas están disponibles si quieres más bolsas antes.
+[*]Gratis. Las monedas se obtienen jugando; hay paquetes de monedas si quieres más bolsas antes.
 [/list]
 [END OPTIONAL BLOCK]
 
 [h2]Funciones de Steam[/h2]
 [list]
-[*]Logros, guardado en Steam Cloud para tus ajustes, progreso y colección, y presencia rica.
+[*]Logros, guardado en Steam Cloud para tus ajustes, progreso y colección, y Rich Presence.
 [/list]
 
 [OPTIONAL BLOCK: LEADERBOARDS]
 [list]
-[*]Clasificaciones para más victorias, más capturas y mejor colección, para todos o solo para tus amigos.
+[*]Clasificaciones de más victorias, más canicas ganadas y mejor colección, para todos o solo para tus amigos.
 [/list]
 [END OPTIONAL BLOCK]
 
 [h2]Controles[/h2]
-Arrastra con el ratón para apuntar, tira del deslizador de potencia hacia abajo y suéltalo para impulsar, y ajusta el giro en la almohadilla de giro. En el teclado: flechas para apuntar (Shift para precisión), A y D para deslizarse a lo largo del aro, mantén Space para cargar, Q y E para el giro, T para la cámara.
+Arrastra con el ratón para apuntar, tira del deslizador de potencia hacia abajo y suéltalo para tirar, y ajusta el efecto en el panel de efecto. En el teclado: flechas para apuntar (Shift para afinar), A y D para desplazarte por la línea del círculo, mantén Espacio para cargar, Q y E para el efecto, T para la cámara.
