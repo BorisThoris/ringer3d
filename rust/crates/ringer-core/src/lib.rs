@@ -5,6 +5,7 @@
 pub mod arenas;
 pub mod bot;
 pub mod economy;
+pub mod flex;
 pub mod forge;
 pub mod jsmath;
 pub mod maps;

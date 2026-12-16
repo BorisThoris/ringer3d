@@ -146,6 +146,15 @@ pub fn claim_quest(q: &QuestState, id: &str, day: i64) -> Result<(QuestState, u3
     Ok((out, d.reward))
 }
 
+/// Finish all of today's quests for a bonus on top (Roblox play-store).
+pub const ALL_QUESTS_BONUS: u32 = 100;
+
+/// Whether every quest in today's list has been claimed (and the list isn't empty): the moment
+/// the caller pays ALL_QUESTS_BONUS, once, right after the last claim.
+pub fn all_claimed(q: &QuestState) -> bool {
+    !q.list.is_empty() && q.list.iter().all(|e| e.claimed)
+}
+
 /// How many of today's quests are finished and waiting to be claimed (the badge).
 pub fn quests_ready(q: &QuestState) -> usize {
     q.list.iter().filter(|e| !e.claimed && quest_def(&e.id).is_some_and(|d| e.progress >= d.goal)).count()

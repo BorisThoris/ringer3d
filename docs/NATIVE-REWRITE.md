@@ -77,6 +77,22 @@ Pins: rapier3d =0.36.1 (`enhanced-determinism`; the same parry 0.31.1 / nalgebra
 | ACE-Step music | `audio/music-*.ogg` | dropped: the Steam page says no AI content |
 | Analytics economy events | `Data.luau` | dropped (no telemetry in the Steam build) |
 
+### Newer Roblox work on `origin/play-store` (not on this branch's `roblox/`)
+
+About 30 Roblox commits (to 2026-11-18) live only on `play-store`. Its `roblox/src` is the
+reference for these.
+
+| Feature | Roblox source (play-store) | Rust |
+| --- | --- | --- |
+| Aura points: knockouts farm them, flops cost them; ranks NPC to Infinite Aura; the table's Main Character | `Server/Aura.luau`, `Juice.luau` popups | rules **done** (`flex.rs`); popups todo; an Aura leaderboard on Steam |
+| Level auras (Spark to Prism), shop auras for coins (Frost to Celestial), pick what you wear, crown for the race record holder | `Server/Flex.luau` | rules **done** (`flex.rs`); drawn round the player's marble instead of an avatar |
+| Friend boost: +10% coins per friend at the table, up to +30% | `Flex.luau`, `Economy.luau` | rules **done**; friends = Steam friends in the lobby |
+| Daily wheel (coins, 15 min double coins, a free bag) | `Flex.luau` (179b096) | rules **done** (seeded by day and player, so a respin can't change it) |
+| Welcome-back gift (300 coins after 3+ days away), weekend double coins, all-three-quests bonus (100) | `Config.luau`, `Social.luau` | rules **done** (`flex.rs`, `progression.rs`) |
+| Race: River Leap finale, Summit Drop, physical banking, course versions, own-best and rival ghosts with splits, stars on learnable lines, Bronze 55 s, race pay capped after 5 a day | `RaceTrack`, `RaceSim`, `Race.luau` | wip: the race port is being brought up to this course |
+| Race badges (Down the Mountain, Mountain Gold, Star Collector) | `store/listing.json` | mapped: Steam achievements |
+| Promo codes, weekly race prizes, favourite prompt | `Flex.luau`, `Race.luau` | dropped: need Roblox's server or platform |
+
 ## Steam features (all that fit the game)
 
 Achievements (with progress), stats, leaderboards (score boards, ascending race time board),

@@ -45,6 +45,19 @@ pub struct Wallet {
     /// Premium Collection marbles bought and named marbles earned.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub named: Option<Vec<String>>,
+    /// Aura points, the status score (flex.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aura: Option<u64>,
+    /// Shop auras bought, and the aura worn ("none" for none; absent = the level's own).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auras: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aura_pick: Option<String>,
+    /// Day of the last daily wheel spin, and double coins until this time (seconds since the epoch).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_spin: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boost_until: Option<i64>,
 }
 
 pub const START_COINS: u64 = 150;
@@ -74,7 +87,7 @@ impl Default for Wallet {
 }
 
 pub fn fresh_wallet() -> Wallet {
-    Wallet { coins: START_COINS, owned: Vec::new(), last_daily: -1, streak: 0, receipts: Vec::new(), bags_opened: 0, sets: None, quests: None, quest_seed: None, named: None }
+    Wallet { coins: START_COINS, owned: Vec::new(), last_daily: -1, streak: 0, receipts: Vec::new(), bags_opened: 0, sets: None, quests: None, quest_seed: None, named: None, aura: None, auras: None, aura_pick: None, last_spin: None, boost_until: None }
 }
 
 /// The bag's odds in percent, for the label on the bag.
