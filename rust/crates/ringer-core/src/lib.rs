@@ -13,6 +13,7 @@ pub mod premium;
 pub mod props;
 pub mod story;
 pub mod progression;
+pub mod race;
 pub mod rng;
 pub mod rules;
 pub mod save;
