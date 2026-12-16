@@ -1,0 +1,86 @@
+# Ringer 3D native: Rust + Bevy rewrite, tracking list
+
+Owner's decision (2026-12-17): one native stack, Rust + Bevy, built natively for Steam and to
+wasm32 for web deploys; UI drawn from authored images made by scripts (no AI art); every feature
+of the TypeScript game plus everything the Roblox version has that it doesn't; ready for Steam
+with the store page prepared (the owner submits once the app exists).
+
+The TypeScript game (`src/`, branch `native-port`) is the reference until the Rust game reaches
+parity; its builds (Electron/Steam, Tauri, Capacitor, web) keep working until then.
+
+Status: **done** (ported and checked), **wip**, **todo**, **mapped** (done differently, reason
+given), **dropped** (not carried over, reason given).
+
+## Workspace (`rust/`)
+
+| Crate | What | Targets |
+| --- | --- | --- |
+| `ringer-core` | rules, deterministic physics, rng, props, (to come) maps, bots, economy, progression, race sim | every target, no engine |
+| `ringer-game` | the Bevy app: rendering, input, UI, audio, scenes | native, wasm32 |
+| `ringer-steam` | `Platform` trait; `SteamPlatform` (steamworks 0.13.1, raw sys for inventory/timeline) and `NullPlatform` | Steam on native; Null on wasm32 |
+
+Pins: rapier3d =0.36.1 (`enhanced-determinism`; the same parry 0.31.1 / nalgebra 0.35 the JS
+`rapier3d-deterministic-compat` 0.21 was built from), Bevy 0.20.1, steamworks =0.13.1.
+
+## Determinism (the foundation)
+
+| Check | Status |
+| --- | --- |
+| Rust sim replays the TS game's recorded matches bit for bit (7 fields x 3 difficulties, 293 shots: layout bits, hash, scores, steps, impacts) | **done** (`ringer-core/tests/golden.rs`, goldens from `tests/golden-export.test.ts`) |
+| Same replay in wasm32 (`wasm-bindgen-test-runner` under Node) | **done**: 293/293, so Steam and web players can share a table |
+| Glue maths: `libm` for transcendentals, V8's `Math.hypot`/`Math.round`, f64 glue crossing into Rapier as f32 where the TS did | **done** (`jsmath.rs`) |
+
+## The TypeScript game, feature by feature
+
+| Area | TS source | Rust |
+| --- | --- | --- |
+| Shot physics, props, cups, zones, bumps, camber, hop, safety net | `src/core/physics.ts`, `props.ts` | **done** |
+| Rules: turns, shoot again, captures, game over, dry shots, snapshot/restore, shot log, hash | `src/core/match.ts` | **done** |
+| Rng (mulberry32), hashString | `packages/marble-forge/src/rng.ts` | **done** |
+| Fields and surfaces (7) | `src/game/arenas.ts` | todo |
+| Map generator (difficulty, seed, pieces) | `src/game/maps.ts` | todo |
+| Bots and profiles (imagine on the sim, careful, blunder, tremor) | `src/ai/` | todo |
+| Session: fixed step, slow motion, hit-stop, fast-forward, bot aiming | `src/game/session.ts` | todo |
+| Controls: drag aim, knuckle down, power bar, spin pad, keys, camera modes | `src/render/controls.ts`, `Hud.tsx` | todo |
+| Rendering: fields, marbles (marble-forge), phenomena, toon/ink, bloom, surface FX, juice | `src/render/`, `packages/marble-forge/src/three/` | wip (render spike) |
+| Marble generator, collectibles, wear, Shiny, phenomena, Marble Book, trade-up, melt | `packages/marble-forge/src/` | todo |
+| Economy: wallet, coins, bags, daily reward, store receipts | `src/core/economy.ts`, `src/game/wallet.ts` | todo |
+| Progression: levels, titles, quests, gifts, Tower floor pay | `src/core/progression.ts` | todo |
+| Tower (story ladder, fighters, series) | `src/game/story.ts`, `src/ui/story.tsx` | todo |
+| Menus, profile, settings, collection/shop, Today, news, coaching, callouts, bag reveal | `src/ui/` | todo (authored-image UI) |
+| Sound: synthesised SFX, UI sounds, roll, ambience | `src/render/audio.ts`, `uiSounds.ts` | todo |
+| Online: rooms, relay server, host-authoritative hash check, resync, emotes | `src/net/`, `server/` | todo: Steam lobbies + P2P on Steam; WebSocket relay on web |
+| Headless agent interface (JSON over stdio), headless bot runner | `src/headless/` | todo |
+| Replays (shot log) | `src/core/match.ts` | todo (UI) |
+| Steam: achievements, stats, leaderboards, cloud, rich presence, inventory bags, overlay | `steam/*.cjs`, `src/steam*.ts`, `src/services/` | wip: `ringer-steam` builds for Windows/Linux/wasm; read-only probe passed on App 480 |
+| Platform stores: Play billing, Microsoft Store | `src/platformStore.ts` | dropped for now: the native build targets Steam and web; mobile needs Bevy mobile (owner decision) |
+| Mobile builds (Android/iOS via Capacitor) | `android/`, `ios/` | **open question for the owner**: Bevy can target Android/iOS, but it is extra scope |
+
+## Roblox-only features (to port)
+
+| Feature | Roblox source | Rust |
+| --- | --- | --- |
+| Daily quests, playtime gifts, level titles, Tower floor pay | `Social.luau` | ported to TS (bf23b4f); Rust todo |
+| Bag reveal (shake, burst, rays, sting), UI sounds | `Kit.showcase`, `Sfx.luau` | ported to TS (27562c3); Rust todo |
+| Juice: hit-stop, POW words, combo calls, ring-line flash, STICK!, LAST MARBLE!, coach cards | `Juice.luau`, `Coach.luau` | ported to TS (27562c3, 2bae361); Rust todo |
+| Premium Collection (8 marbles for coins), earned Golden Taw / Prism / Aurora / Comet, Ruby / Moss / Sunset | `Config.luau`, `Market.luau` | catalogue in TS (9506bcd); shop UI todo in Rust |
+| MarbleFX: signature effects per named marble, by tier, phenomenon, Shiny; auras, moons | `MarbleFX.luau` | todo |
+| Companion marble floating beside the player | `Pets.luau` | todo (menu companion) |
+| Limited marbles with serial numbers | `Collectibles.luau` | mapped: local Marble Book rewards (no global counter offline); Steam Inventory could serialise later |
+| Stats overlay (F3): fps, shot hash check, layout hash | `Stats.luau` | todo |
+| Per-field skies, set pieces, critters, ambience | `Skies.luau`, `Ambience.luau`, `Ground.luau` | todo |
+| Marble Mountain race: spline track, 60 Hz track-space sim, jumps, boost pads, shortcuts, medals, input-log verification, bot drivers | `RaceTrack.luau`, `RaceSim.luau`, `Race.luau`, `RaceClient.luau` | todo (tests: expert bot about 37.0 s, clean main route about 49.5 s; Gold 39.5 s, Silver 45 s, Bronze 54 s) |
+| Lobby hub: roll your marble, gates, lawn coins, mushrooms, mascot | `LobbyWorld.luau`, `LobbyFun.luau`, `Mascot.luau` | todo (last) |
+| Global leaderboard | `Leaderboard.luau` | mapped: Steam leaderboards |
+| Badges | `store/listing.json` | mapped: Steam achievements |
+| Game passes, VIP x2, Premium x1.25, Robux products | `Market.luau` | dropped: pay once on Steam; no paid multipliers, no paid random items |
+| ACE-Step music | `audio/music-*.ogg` | dropped: the Steam page says no AI content |
+| Analytics economy events | `Data.luau` | dropped (no telemetry in the Steam build) |
+
+## Steam features (all that fit the game)
+
+Achievements (with progress), stats, leaderboards (score boards, ascending race time board),
+Steam Cloud saves, rich presence (+ localisation tokens), friends and invites, lobbies and P2P
+(online play), overlay, Inventory (Marble Bags as items, drops), Timeline markers (captures,
+wins, race finishes), Remote Play Together, Steam Input (controller), screenshots, Steam Deck
+detection. Each is listed with its check on App 480 in `steam/README.md` once wired.

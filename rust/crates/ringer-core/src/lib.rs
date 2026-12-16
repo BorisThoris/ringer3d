@@ -1,0 +1,14 @@
+//! Ringer 3D's truth: rules and deterministic physics, with no engine, no I/O and no clock.
+//! The same shots give the same bits on every native target and in wasm32, and the same
+//! results as the TypeScript game it was ported from (tests/golden.rs checks that).
+
+pub mod jsmath;
+pub mod physics;
+pub mod props;
+pub mod rng;
+pub mod rules;
+pub mod types;
+
+pub use physics::{Layout, LayoutMarble, SHOOTER_ID, ShotSim, layout_hash, starting_layout};
+pub use rules::{Match, MatchConfig, MatchSnapshot};
+pub use types::*;
