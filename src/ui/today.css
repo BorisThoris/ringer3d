@@ -1,0 +1,161 @@
+/* Daily quests, playtime gifts and the menu's "Today" card (ui/today.tsx). */
+
+.quests,
+.gifts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.quest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1.5px solid var(--glass-line);
+}
+.quest.done {
+  border-color: var(--sun);
+  background: linear-gradient(180deg, rgba(255, 224, 102, 0.22), rgba(255, 184, 31, 0.08));
+}
+.quest.claimed {
+  opacity: 0.55;
+}
+.quest-text {
+  flex: 1;
+  min-width: 0;
+}
+.quest-text b {
+  font: 800 var(--t-sm) / 1.2 var(--display);
+}
+.quest-pay {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 800 var(--t-sm) / 1 var(--display);
+  color: var(--sun);
+}
+.quest .btn {
+  min-width: 74px;
+}
+
+.gift-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr) 1.4fr;
+  gap: 6px;
+}
+.gift {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px 7px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1.5px solid var(--glass-line);
+  color: var(--chalk);
+  font-family: var(--display);
+  cursor: pointer;
+}
+.gift:disabled {
+  cursor: default;
+}
+.gift .gift-box {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.gift b {
+  font-size: var(--t-sm);
+  font-weight: 800;
+  color: var(--sun);
+}
+.gift small {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--chalk-dim);
+  font-variant-numeric: tabular-nums;
+}
+.gift.big {
+  background: linear-gradient(160deg, rgba(255, 210, 63, 0.3), rgba(255, 70, 190, 0.18));
+  border-color: rgba(255, 210, 63, 0.6);
+}
+.gift.opened {
+  opacity: 0.5;
+}
+.gift.ready {
+  background: linear-gradient(180deg, rgba(255, 224, 102, 0.4), rgba(255, 184, 31, 0.18));
+  border-color: var(--sun);
+  animation: today-glow 1.6s ease-in-out infinite;
+}
+.gift.ready .gift-box {
+  animation: gift-shake 1.2s ease-in-out infinite;
+}
+@keyframes gift-shake {
+  0%, 60%, 100% { transform: rotate(0); }
+  70% { transform: rotate(-12deg); }
+  80% { transform: rotate(10deg); }
+  90% { transform: rotate(-6deg); }
+}
+
+.today-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1.5px solid var(--glass-line);
+  color: var(--chalk);
+  text-align: left;
+  cursor: pointer;
+}
+.today-card.ready {
+  border-color: var(--sun);
+  box-shadow: 0 0 0 3px rgba(255, 210, 63, 0.2);
+}
+.today-card .today-icon {
+  font-size: 1.6rem;
+}
+.today-card b {
+  display: block;
+  font: 900 var(--t-md) / 1.1 var(--display);
+}
+.today-card small {
+  color: var(--chalk-dim);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.today-card .badge {
+  top: -6px;
+  right: -6px;
+}
+
+.news-toast {
+  flex-wrap: nowrap;
+}
+.news-toast > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.news-toast.level {
+  border-color: var(--mint);
+  animation-duration: 4200ms;
+}
+.news-toast.level .ach-icon {
+  background: linear-gradient(180deg, #7dffc4, #2bbf7f);
+}

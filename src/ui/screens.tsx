@@ -6,6 +6,7 @@ import { randomSeed } from '../game/maps';
 import { lookFor, MARBLES, uiColor } from '../game/marbles';
 import { wallet } from '../game/wallet';
 import { useItems } from './useItems';
+import { TodayCard } from './today';
 import { progress, settings, type GuideMode } from '../game/settings';
 import { fighter, FIGHTERS } from '../game/story';
 import type { Quality } from '../render/marbleMesh';
@@ -32,7 +33,7 @@ const LOGO: [string, string][] = [
   ['r', '#00d8ff'],
 ];
 
-export function MainMenu({ go }: { go: (s: 'story' | 'quick' | 'local' | 'online' | 'settings' | 'howto' | 'collection' | 'leaderboards') => void }) {
+export function MainMenu({ go }: { go: (s: 'story' | 'quick' | 'local' | 'online' | 'settings' | 'howto' | 'collection' | 'leaderboards' | 'today') => void }) {
   const run = progress.use((p) => p.run);
   const items: { id: 'story' | 'quick' | 'local' | 'online'; title: string; sub: string; marble: string; hero?: boolean }[] = [
     { id: 'story', title: 'Tower', sub: run ? `Continue as ${fighter(run.fighter).name}, stage ${run.stage + 1} of 8` : 'Eight rings. One Black Taw.', marble: 'obsidian', hero: true },
@@ -74,6 +75,7 @@ export function MainMenu({ go }: { go: (s: 'story' | 'quick' | 'local' | 'online
           <span className="chev">›</span>
         </button>
       ))}
+      <TodayCard onOpen={() => go('today')} />
       <div className="menu-foot">
         <button
           className="btn small ghost"

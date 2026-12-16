@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { collectibleFromId, type Collectible } from '../core/collectible';
 import { meltValue, playerLevel } from '../core/economy';
+import { titleFor } from '../core/progression';
 import { lookFor } from '../game/marbles';
 import { progress, settings } from '../game/settings';
 import { wallet } from '../game/wallet';
@@ -52,7 +53,7 @@ export function Profile({ onBack, onLeaderboards }: { onBack: () => void; onLead
         <div className="grow">
           <b className="me-name">{name}</b>
           <span className="fine">
-            Level {lv.level} · plays {lookFor(marble).name}
+            Level {lv.level} {titleFor(lv.level)} · plays {lookFor(marble).name}
           </span>
           <span className="xp wide" style={{ '--p': lv.into / lv.need } as CSSProperties} aria-label={`${lv.into} of ${lv.need} XP to level ${lv.level + 1}`}>
             <i />

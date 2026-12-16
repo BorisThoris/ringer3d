@@ -6,6 +6,7 @@ import type { SessionMode, SessionResult } from '../game/session';
 import { lookFor, uiColor } from '../game/marbles';
 import { hud } from '../game/store';
 import { rewardMatch } from '../game/wallet';
+import { news, payTowerFloor, quest } from '../game/retention';
 import { matchEnded, presence } from '../platformFeatures';
 import { services } from '../services';
 import { Collection, type CollectionTab } from './collection';
@@ -24,6 +25,7 @@ import { Ending, StorySelect, Tower, Versus } from './story';
 import { Leaderboards } from './social';
 import { AchievementToast, Profile } from './profile';
 import { BottomNav, TopBar, type Target } from './topbar';
+import { NewsToast } from './today';
 
 /** Screens that sit under the top bar (everything but the match and the Tower's cut-scenes). */
 const BAR_SCREENS = new Set<ScreenState['name']>(['menu', 'quick', 'local', 'settings', 'howto', 'story-select', 'online', 'collection', 'leaderboards', 'profile', 'tower', 'results']);
@@ -182,9 +184,14 @@ export function App() {
     players.map((p, i) => ({ name: p.name, marble: p.marble, score: r.scores[i] ?? 0, winner: r.winners.includes(i) }));
 
   /** Records a finished match; returns the coins it paid, if any. */
-  const recordStats = (r: SessionResult, marble?: string): number | undefined => {
+  const recordStats = (r: SessionResult, marble?: string, arena?: ArenaId): number | undefined => {
     if (r.aborted || r.localSeats.length !== 1) return undefined;
     const me = r.localSeats[0];
+    // Today's quests count every finished match.
+    quest('played');
+    if (r.winners.length === 1 && r.winners[0] === me) quest('wins');
+    quest('captured', r.scores[me] ?? 0);
+    if (arena) quest('fields', 1, arena);
     // Every finished match pays coins toward Marble Bags (core/economy.ts); the captures go on
     // the tally of the marble you played (a Steam marble keeps its tally on the Steam item).
     const coins = rewardMatch(r.winners.length === 1 && r.winners[0] === me, r.scores[me] ?? 0, marble);
@@ -196,6 +203,9 @@ export function App() {
       online: !!roomRef.current,
     });
     const won = r.winners.length === 1 && r.winners[0] === me;
+    const run = won ? (progress.get().stats.streak ?? 0) + 1 : 0;
+    if (run === 3 || run === 5 || (run >= 10 && run % 5 === 0)) news.push({ kind: 'streak', title: `${run} wins in a row!` });
+    if ((r.scores[me] ?? 0) >= 13) news.push({ kind: 'milestone', title: 'Clean sweep: all 13!' });
     progress.set((p) => {
       const streak = won ? (p.stats.streak ?? 0) + 1 : 0;
       return {
@@ -225,7 +235,7 @@ export function App() {
       net: a.room,
       onEnd: (r) => {
         const me = r.localSeats.length === 1 ? r.localSeats[0] : -1;
-        const coins = recordStats(r, a.players[me]?.marble);
+        const coins = recordStats(r, a.players[me]?.marble, a.arena);
         const info = a.results(r);
         replace({ name: 'results', info: coins === undefined ? info : { ...info, reward: { coins, won: r.winners.length === 1 && r.winners[0] === me } } });
         // Playtime drops: Steam decides whether one is due; if one comes, it lands on the results.
@@ -319,6 +329,8 @@ export function App() {
         if (won) {
           const next = stage + 1;
           const newlyUnlocked = opp.id !== 'obsidian' && !progress.get().unlocked.includes(opp.id) ? opp.name : null;
+          // A floor pays coins the first time this fighter clears it (before `best` records it).
+          const floorCoins = payTowerFloor(fighterId, stage);
           progress.set((p) => ({
             run: last ? null : { fighter: fighterId, stage: next },
             best: { ...p.best, [fighterId]: Math.max(p.best[fighterId] ?? 0, next) },
@@ -327,7 +339,10 @@ export function App() {
           }));
           return {
             title: last ? 'The Black Taw falls' : `${opp.name} is beaten`,
-            sub: [need > 1 ? `${bestOf} · ${tally[0]} to ${tally[1]}` : '', newlyUnlocked ? `${opp.name} can now be chosen in the Tower.` : ''].filter(Boolean).join(' · ') || undefined,
+            sub:
+              [need > 1 ? `${bestOf} · ${tally[0]} to ${tally[1]}` : '', floorCoins ? `Floor ${stage + 1} cleared: +${floorCoins} coins` : '', newlyUnlocked ? `${opp.name} can now be chosen in the Tower.` : '']
+                .filter(Boolean)
+                .join(' · ') || undefined,
             quote: { who: opp.name, marble: opp.marble, text: opp.defeat },
             scores: scoresOf(players, r),
             primary: last
@@ -410,6 +425,7 @@ export function App() {
               if (run) continueStory(run.fighter);
               else push({ name: 'story-select' });
             } else if (s === 'collection') openTab('shop');
+            else if (s === 'today') reset({ name: 'collection', tab: 'today' });
             else push({ name: s });
           }}
         />
@@ -484,7 +500,7 @@ export function App() {
     <>
       {screen.name === 'game' && <Hud online={screen.online} onQuit={toMenu} />}
       <AchievementToast />
-      {linkError && (
+      <NewsToast />      {linkError && (
         <div className="ach-toast link-error" role="alert">
           <span>{linkError}</span>
         </div>

@@ -4,6 +4,8 @@ import { bagOdds, ECONOMY, meltValue, PRODUCTS } from '../core/economy';
 import { EFFECTS, phenomenonOdds, type Tier } from '../core/marbleGen';
 import { lookFor, uiColor } from '../game/marbles';
 import { settings } from '../game/settings';
+import { quest } from '../game/retention';
+import { GiftsSection, QuestsSection } from './today';
 import { buyBag, claimBookSet, claimToday, credit, dailyPreview, meltMarble, tradeUpMarbles, wallet } from '../game/wallet';
 import { store } from '../platformStore';
 import { tradedUp } from '../platformFeatures';
@@ -124,7 +126,7 @@ function Inspect({ c, equipped, onEquip, onMelt }: { c: Held; equipped: boolean;
 }
 
 /** Which half to open on: the shop, the shop scrolled to the coin packs, or your marbles. */
-export type CollectionTab = 'shop' | 'coins' | 'marbles';
+export type CollectionTab = 'shop' | 'coins' | 'marbles' | 'today';
 
 /**
  * Two tabs. Shop: Marble Bags, coin packs, the daily reward and Steam. My marbles: what you hold
@@ -136,6 +138,7 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
   const setTab = onTab;
   useEffect(() => {
     if (initial === 'coins') requestAnimationFrame(() => document.getElementById('coin-packs')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    if (initial === 'today') requestAnimationFrame(() => document.getElementById('today')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }, [initial]);
   const w = wallet.use((x) => x);
   const equipped = settings.use((s) => s.marble);
@@ -247,7 +250,10 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
               onClick={() => {
                 tap();
                 const r = buyBag();
-                if (r.ok) show(r.marble.id);
+                if (r.ok) {
+                  quest('bags');
+                  show(r.marble.id);
+                }
                 else say(r.why);
               }}
             >
@@ -386,6 +392,9 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
             {daily.ready ? `Claim ${daily.coins} coins` : 'Claimed today'}
           </button>
         </section>
+
+        <QuestsSection say={say} />
+        <GiftsSection say={say} onMarble={show} />
           </>
         )}
 

@@ -20,6 +20,8 @@ export const ACHIEVEMENTS = {
   BOOK_SET: { title: 'Page complete', desc: 'Complete a Marble Book set', steam: 'BOOK_SET', play: '' },
   COLLECTOR_25: { title: 'Pocketful', desc: 'Own 25 collectible marbles', steam: 'COLLECTOR_25', play: '' },
   DAILY_7: { title: 'Every day a ringer', desc: 'Claim the daily reward seven days in a row', steam: 'DAILY_7', play: '' },
+  FULL_SWEEP: { title: 'Thirteen for thirteen', desc: 'Capture all 13 marbles in one match', steam: 'FULL_SWEEP', play: '' },
+  QUEST_DONE: { title: 'Errand runner', desc: 'Finish a daily quest', steam: 'QUEST_DONE', play: '' },
 } as const;
 export type AchievementId = keyof typeof ACHIEVEMENTS;
 

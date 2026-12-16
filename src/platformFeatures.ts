@@ -35,6 +35,7 @@ export function matchEnded(r: { won: boolean; myScore: number; otherScores: numb
   if (r.won) unlock('FIRST_WIN');
   if (r.won && r.otherScores.every((s) => s === 0)) unlock('CLEAN_SWEEP');
   if (r.won && r.online) unlock('ONLINE_WIN');
+  if (r.myScore >= 13) unlock('FULL_SWEEP');
   services.moment(r.won ? 'Won the match' : 'Match over', `${r.myScore} to ${r.otherScores.join(', ')}`);
 }
 
@@ -152,6 +153,7 @@ function watchStores() {
     if (all.length >= 25) unlock('COLLECTOR_25');
     if (w.streak >= 7) unlock('DAILY_7');
     if ((w.sets ?? []).length > 0) unlock('BOOK_SET');
+    if (w.quests?.list.some((e) => e.claimed)) unlock('QUEST_DONE');
     flush();
     const score = collectionScore(held);
     if (score !== lastCollection) board('collection', score);

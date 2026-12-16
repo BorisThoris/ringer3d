@@ -1,5 +1,6 @@
 import { bookProgress, collectibleFromId, mintCollectible, nextTier, TRADE_UP_COUNT, type Collectible } from './collectible';
 import { RARITY, type Tier } from './marbleGen';
+import type { QuestState } from './progression';
 
 /**
  * The collectible economy, the same on every platform: coins earned by playing (and bought
@@ -24,6 +25,9 @@ export interface Wallet {
   bagsOpened: number;
   /** Marble Book sets already paid out. */
   sets?: string[];
+  /** Today's daily quests (core/progression.ts) and this player's own quest-draw number. */
+  quests?: QuestState;
+  questSeed?: number;
 }
 
 export const ECONOMY = {

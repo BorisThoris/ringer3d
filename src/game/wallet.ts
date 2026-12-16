@@ -1,5 +1,5 @@
 import { localUid, type Collectible } from '../core/collectible';
-import { addTally, claimDaily, claimSet, earn, freshWallet, grantPurchase, matchReward, melt, nextDaily, openBag, tradeUp, type ProductId, type Wallet } from '../core/economy';
+import { addTally, claimDaily, ECONOMY, claimSet, earn, freshWallet, grantPurchase, matchReward, melt, nextDaily, openBag, tradeUp, type ProductId, type Wallet } from '../core/economy';
 import { createStore } from './store';
 
 /**
@@ -48,6 +48,14 @@ export function rewardMatch(won: boolean, captured: number, marbleId?: string): 
 
 export function buyBag(): { ok: true; marble: Collectible } | { ok: false; why: string } {
   const r = openBag(wallet.get(), freshUid(), Date.now());
+  if (!r.ok) return r;
+  wallet.set(r.wallet);
+  return { ok: true, marble: r.marble };
+}
+
+/** A Marble Bag that costs nothing (a gift): the same odds and mint as a bought one. */
+export function buyFreeBag(): { ok: true; marble: Collectible } | { ok: false; why: string } {
+  const r = openBag(earn(wallet.get(), ECONOMY.bagPrice), freshUid(), Date.now());
   if (!r.ok) return r;
   wallet.set(r.wallet);
   return { ok: true, marble: r.marble };
