@@ -40,3 +40,6 @@ export function clearCallouts() {
 export function comboWord(n: number): string | null {
   return n < 2 ? null : (['DOUBLE!', 'TRIPLE!', 'MEGA!', 'ULTRA!'][n - 2] ?? 'UNSTOPPABLE!');
 }
+
+// QA hook (like engine's __ringer): lets the screenshot runs show any callout on demand.
+(globalThis as unknown as { __ringerCallout: typeof callout }).__ringerCallout = callout;

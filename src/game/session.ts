@@ -211,7 +211,10 @@ export class GameSession {
             if (this.controllerFor(p) === 'local') coach('stick');
           }
         }
-        if (!demo && m.remaining === 1) callout('stamp', 'LAST MARBLE!');
+        if (!demo && m.remaining === 1 && !this.lastStamped) {
+          this.lastStamped = true;
+          callout('stamp', 'LAST MARBLE!');
+        }
         this.aim.power = 0;
         this.aim.spin = 0;
         this.aim.firstShot = m.firstShotOfTurn;
@@ -444,8 +447,12 @@ export class GameSession {
     if (kind === 'bumper' && strength > 120) uiSound('boing');
     if (kind !== 'marble') return;
     if (strength > 60) this.view.sparks(pos, strength);
-    if (strength > 250) this.hitStop = Math.max(this.hitStop, 0.035 + 0.06 * Math.min(1, (strength - 250) / 1200));
     const now = performance.now();
+    // One stop at a time, with a breather after it, so a break shot doesn't stutter; never at 3x.
+    if (strength > 250 && !hud.get().fast && now - this.lastStop > 250) {
+      this.lastStop = now;
+      this.hitStop = 0.035 + 0.06 * Math.min(1, (strength - 250) / 1200);
+    }
     if (strength > 700 && now - this.lastPow > 220) {
       this.lastPow = now;
       callout('pow', strength > 1400 ? 'KAPOW!' : 'POW!', this.view.toScreen({ x: pos.x, y: pos.y + 0.4, z: pos.z }));
@@ -454,7 +461,9 @@ export class GameSession {
     }
   }
   private hitStop = 0;
+  private lastStop = 0;
   private lastPow = 0;
+  private lastStamped = false;
 
   /**
    * The moment a mib rolls over the ring line, not when the shot is scored: a jolt, a

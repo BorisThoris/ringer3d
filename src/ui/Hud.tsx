@@ -1,3 +1,4 @@
+import { coachStore } from '../game/coach';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { TARGET_COUNT } from '../core/constants';
 import { lookFor, MIB_LOOKS, uiColor } from '../game/marbles';
@@ -12,6 +13,8 @@ export function Hud({ onQuit, online }: { onQuit: () => void; online: boolean })
   const s = hud.use((x) => x);
   const [paused, setPaused] = useState(false);
   const [showHint, setShowHint] = useState(() => !localStorage.getItem('ringer3d.hinted'));
+  // A first-game coach card has the floor while it shows; the controls hint waits for it.
+  const coachTip = coachStore.use((c) => c.tip);
 
   useEffect(() => {
     if (s.myTurn && s.power > 0.05 && showHint) {
@@ -97,7 +100,7 @@ export function Hud({ onQuit, online }: { onQuit: () => void; online: boolean })
             <div className="spin-label">{s.spin < -0.15 ? 'Backspin · stick' : s.spin > 0.15 ? 'Topspin · follow' : 'Spin'}</div>
           </div>
         ) : null}
-        {s.myTurn && showHint && (
+        {s.myTurn && showHint && !coachTip && (
           <div className="sheet hint-card">
             {s.firstShot ? 'Drag your shooter to slide along the ring. ' : ''}Drag anywhere to aim, then pull the slider down and let go to flick.
           </div>
