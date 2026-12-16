@@ -43,8 +43,8 @@ Pins: rapier3d =0.36.1 (`enhanced-determinism`; the same parry 0.31.1 / nalgebra
 | Session: fixed step, slow motion, hit-stop, fast-forward, bot aiming | `src/game/session.ts` | todo |
 | Controls: drag aim, knuckle down, power bar, spin pad, keys, camera modes | `src/render/controls.ts`, `Hud.tsx` | todo |
 | Rendering: fields, marbles (marble-forge), phenomena, toon/ink, bloom, surface FX, juice | `src/render/`, `packages/marble-forge/src/three/` | wip (render spike) |
-| Marble generator, collectibles, wear, Shiny, phenomena, Marble Book, trade-up, melt | `packages/marble-forge/src/` | todo |
-| Economy: wallet, coins, bags, daily reward, store receipts | `src/core/economy.ts`, `src/game/wallet.ts` | todo |
+| Marble generator, collectibles, wear, Shiny, phenomena, Marble Book, trade-up, melt | `packages/marble-forge/src/` | **done** (`forge/`; ~1,500 marbles and collectibles equal to the TS output, native and wasm32) |
+| Economy: wallet, coins, bags, daily reward, store receipts | `src/core/economy.ts`, `src/game/wallet.ts` | rules **done** (`economy.rs`, wallet JSON unchanged); coin packs dropped (no money spent inside on Steam) |
 | Progression: levels, titles, quests, gifts, Tower floor pay | `src/core/progression.ts` | **done** (`progression.rs`; quest draws checked against TS draws) |
 | Tower (story ladder, fighters, series) | `src/game/story.ts`, `src/ui/story.tsx` | rules **done** (`story.rs`; ladders checked against TS); screens todo |
 | Menus, profile, settings, collection/shop, Today, news, coaching, callouts, bag reveal | `src/ui/` | todo (authored-image UI) |
@@ -63,7 +63,7 @@ Pins: rapier3d =0.36.1 (`enhanced-determinism`; the same parry 0.31.1 / nalgebra
 | Daily quests, playtime gifts, level titles, Tower floor pay | `Social.luau` | ported to TS (bf23b4f); Rust todo |
 | Bag reveal (shake, burst, rays, sting), UI sounds | `Kit.showcase`, `Sfx.luau` | ported to TS (27562c3); Rust todo |
 | Juice: hit-stop, POW words, combo calls, ring-line flash, STICK!, LAST MARBLE!, coach cards | `Juice.luau`, `Coach.luau` | ported to TS (27562c3, 2bae361); Rust todo |
-| Premium Collection (8 marbles for coins), earned Golden Taw / Prism / Aurora / Comet, Ruby / Moss / Sunset | `Config.luau`, `Market.luau` | catalogue in TS (9506bcd); shop UI todo in Rust |
+| Premium Collection (8 marbles for coins), earned Golden Taw / Prism / Aurora / Comet, Ruby / Moss / Sunset | `Config.luau`, `Market.luau` | catalogue **done** in Rust (`premium.rs`); shop screen todo |
 | MarbleFX: signature effects per named marble, by tier, phenomenon, Shiny; auras, moons | `MarbleFX.luau` | todo |
 | Companion marble floating beside the player | `Pets.luau` | todo (menu companion) |
 | Limited marbles with serial numbers | `Collectibles.luau` | mapped: local Marble Book rewards (no global counter offline); Steam Inventory could serialise later |
