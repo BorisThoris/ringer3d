@@ -1,5 +1,6 @@
 import { collectibleFromId, isCollectibleId } from '../core/collectible';
 import { marbleLook } from '../core/marbleGen';
+import { NAMED_EXTRA } from '../core/premium';
 export type { MarbleCore, MarbleLook } from '../../packages/marble-forge/src/look';
 import type { MarbleLook } from '../../packages/marble-forge/src/look';
 
@@ -47,6 +48,7 @@ const generatedLooks = new Map<string, MarbleLook>();
  */
 export function lookFor(id: string | undefined | null): MarbleLook {
   if (id && MARBLES[id]) return MARBLES[id];
+  if (id && NAMED_EXTRA[id]) return NAMED_EXTRA[id].look;
   if (id && isCollectibleId(id)) {
     let look = generatedLooks.get(id);
     if (!look) {

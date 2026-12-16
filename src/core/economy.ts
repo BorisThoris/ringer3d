@@ -28,6 +28,8 @@ export interface Wallet {
   /** Today's daily quests (core/progression.ts) and this player's own quest-draw number. */
   quests?: QuestState;
   questSeed?: number;
+  /** Premium Collection marbles bought and named marbles earned (core/premium.ts). */
+  named?: string[];
 }
 
 export const ECONOMY = {
