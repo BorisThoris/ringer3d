@@ -4,6 +4,7 @@
 
 pub mod arenas;
 pub mod bot;
+pub mod forge;
 pub mod jsmath;
 pub mod maps;
 pub mod physics;
