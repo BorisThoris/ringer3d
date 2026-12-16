@@ -45,8 +45,8 @@ Pins: rapier3d =0.36.1 (`enhanced-determinism`; the same parry 0.31.1 / nalgebra
 | Rendering: fields, marbles (marble-forge), phenomena, toon/ink, bloom, surface FX, juice | `src/render/`, `packages/marble-forge/src/three/` | wip (render spike) |
 | Marble generator, collectibles, wear, Shiny, phenomena, Marble Book, trade-up, melt | `packages/marble-forge/src/` | todo |
 | Economy: wallet, coins, bags, daily reward, store receipts | `src/core/economy.ts`, `src/game/wallet.ts` | todo |
-| Progression: levels, titles, quests, gifts, Tower floor pay | `src/core/progression.ts` | todo |
-| Tower (story ladder, fighters, series) | `src/game/story.ts`, `src/ui/story.tsx` | todo |
+| Progression: levels, titles, quests, gifts, Tower floor pay | `src/core/progression.ts` | **done** (`progression.rs`; quest draws checked against TS draws) |
+| Tower (story ladder, fighters, series) | `src/game/story.ts`, `src/ui/story.tsx` | rules **done** (`story.rs`; ladders checked against TS); screens todo |
 | Menus, profile, settings, collection/shop, Today, news, coaching, callouts, bag reveal | `src/ui/` | todo (authored-image UI) |
 | Sound: synthesised SFX, UI sounds, roll, ambience | `src/render/audio.ts`, `uiSounds.ts` | todo |
 | Online: rooms, relay server, host-authoritative hash check, resync, emotes | `src/net/`, `server/` | todo: Steam lobbies + P2P on Steam; WebSocket relay on web |

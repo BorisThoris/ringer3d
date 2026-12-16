@@ -8,6 +8,8 @@ pub mod jsmath;
 pub mod maps;
 pub mod physics;
 pub mod props;
+pub mod story;
+pub mod progression;
 pub mod rng;
 pub mod rules;
 pub mod types;
