@@ -12,6 +12,7 @@ pub mod story;
 pub mod progression;
 pub mod rng;
 pub mod rules;
+pub mod save;
 pub mod types;
 
 pub use physics::{Layout, LayoutMarble, SHOOTER_ID, ShotSim, layout_hash, starting_layout};
