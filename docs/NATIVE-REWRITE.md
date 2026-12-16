@@ -37,9 +37,9 @@ Pins: rapier3d =0.36.1 (`enhanced-determinism`; the same parry 0.31.1 / nalgebra
 | Shot physics, props, cups, zones, bumps, camber, hop, safety net | `src/core/physics.ts`, `props.ts` | **done** |
 | Rules: turns, shoot again, captures, game over, dry shots, snapshot/restore, shot log, hash | `src/core/match.ts` | **done** |
 | Rng (mulberry32), hashString | `packages/marble-forge/src/rng.ts` | **done** |
-| Fields and surfaces (7) | `src/game/arenas.ts` | todo |
-| Map generator (difficulty, seed, pieces) | `src/game/maps.ts` | todo |
-| Bots and profiles (imagine on the sim, careful, blunder, tremor) | `src/ai/` | todo |
+| Fields and surfaces (7) | `src/game/arenas.ts` | **done** (`arenas.rs`; surfaces checked against the goldens) |
+| Map generator (difficulty, seed, pieces) | `src/game/maps.ts` | **done**: all 21 golden maps piece for piece (`tests/maps.rs`) |
+| Bots and profiles (imagine on the sim, careful, blunder, tremor) | `src/ai/` | **done**: 22 bot shots across 7 fields and 6 profiles pick the TS shot (quantized; the tremor's last float bit can differ from V8's `Math.log`) and land on the same hash; `BotPlanner` thinks in slices for wasm |
 | Session: fixed step, slow motion, hit-stop, fast-forward, bot aiming | `src/game/session.ts` | todo |
 | Controls: drag aim, knuckle down, power bar, spin pad, keys, camera modes | `src/render/controls.ts`, `Hud.tsx` | todo |
 | Rendering: fields, marbles (marble-forge), phenomena, toon/ink, bloom, surface FX, juice | `src/render/`, `packages/marble-forge/src/three/` | wip (render spike) |

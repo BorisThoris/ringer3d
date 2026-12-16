@@ -8,7 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Match } from '../src/core/match';
 import { initPhysics } from '../src/core/physics';
-import { Rng } from '../src/core/rng';
+import { hashString, Rng } from '../src/core/rng';
+import { planBotShot } from '../src/ai/bot';
+import { BOT_PROFILES } from '../src/ai/profiles';
 import type { Shot } from '../src/core/types';
 import { ARENAS, type ArenaId } from '../src/game/arenas';
 import { DIFFICULTIES, generateMap } from '../src/game/maps';
@@ -67,5 +69,43 @@ describe.runIf(process.env.GOLDEN === '1')('golden export', () => {
       }
       writeFileSync(`${OUT}/${arena}.json`, JSON.stringify({ arena, games }, null, 1));
     }
+  }, 600_000);
+
+  // Bots: each one plans shots on a real match; the Rust bot must pick the very same shot.
+  it('writes bot games', async () => {
+    await initPhysics();
+    const games = [];
+    const pairs: [string, string][] = [['rookie', 'casual'], ['regular', 'skilled'], ['expert', 'master']];
+    for (const arena of Object.keys(ARENAS) as ArenaId[]) {
+      const pair = pairs[games.length % pairs.length];
+      const map = generateMap({ arena, difficulty: 'medium', seed: 11 });
+      const seed = 2000 + games.length;
+      const m = new Match({
+        players: [
+          { id: 'a', name: 'A', marble: 'ember', kind: 'bot', botProfile: pair[0] },
+          { id: 'b', name: 'B', marble: 'tide', kind: 'bot', botProfile: pair[1] },
+        ],
+        seed,
+        surface: ARENAS[arena].surface,
+        pieces: map.pieces,
+      });
+      const shots = [];
+      for (let i = 0; i < 6 && m.phase === 'aim'; i++) {
+        const seat = m.current;
+        const profile = BOT_PROFILES[pair[seat]];
+        const rng = new Rng(hashString(`${seed}:${m.shotsTaken}:${seat}`));
+        const shot = await planBotShot(
+          { layout: m.layout, firstShotOfTurn: m.firstShotOfTurn, seatAngle: m.seatAngle(seat), surface: m.config.surface, pieces: m.config.pieces },
+          profile,
+          rng,
+        );
+        m.shoot(shot);
+        m.finishShot();
+        shots.push({ seat, profile: profile.id, shot, hash: m.hash() });
+      }
+      games.push({ arena, seed, pieces: map.pieces, shots });
+    }
+    writeFileSync(`${OUT}/bots.json`, JSON.stringify({ games }, null, 1));
+    expect(games.length).toBe(7);
   }, 600_000);
 });

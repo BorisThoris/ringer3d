@@ -2,7 +2,10 @@
 //! The same shots give the same bits on every native target and in wasm32, and the same
 //! results as the TypeScript game it was ported from (tests/golden.rs checks that).
 
+pub mod arenas;
+pub mod bot;
 pub mod jsmath;
+pub mod maps;
 pub mod physics;
 pub mod props;
 pub mod rng;

@@ -1,0 +1,253 @@
+//! The seven fields (port of the TS `src/game/arenas.ts`): how each ground plays, and the
+//! look data the renderer uses. Generated once from the TS table; edit here from now on.
+
+use crate::maps::ArenaId;
+use crate::types::{Bumps, Camber, Edge, SurfaceParams};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceKind { Wood, Concrete, Grass, Sand, Ice, Gravel, Turf }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RingStyle { Chalk, String, Drawn, Etched }
+
+#[derive(Clone, Copy, Debug)]
+pub struct Arena {
+    pub id: ArenaId,
+    pub name: &'static str,
+    pub tagline: &'static str,
+    pub surface: SurfaceParams,
+    pub surface_kind: SurfaceKind,
+    pub surface_label: &'static str,
+    pub assets: &'static str,
+    pub sky: (&'static str, &'static str),
+    /// Colour, near, far.
+    pub fog: (&'static str, f64, f64),
+    /// Colour, intensity, direction.
+    pub sun: (&'static str, f64, [f64; 3]),
+    /// Sky colour, ground colour, intensity.
+    pub ambient: (&'static str, &'static str, f64),
+    pub ground_color: &'static str,
+    pub ring: (&'static str, RingStyle),
+    pub exposure: f64,
+    pub env_intensity: f64,
+    pub background_intensity: f64,
+}
+
+pub const ARENAS: [Arena; 7] = [
+    Arena {
+        id: ArenaId::Desk,
+        name: "The Desk",
+        tagline: "Homework can wait. Varnished oak, lamp on, ring of string.",
+        surface: SurfaceParams {
+            linear_damping: 0.05,
+            angular_damping: 0.3,
+            friction: 0.5,
+            marble_restitution: 0.92,
+            roll_decel: 7.0,
+            bumps: Bumps { amp: 0.012, scale: 9.0, stretch: 1.0 },
+            camber: Camber { x: 0.004, z: 0.0 },
+            hop: 0.0,
+            edge: Edge { restitution: 0.35, friction: 0.4 },
+        },
+        surface_kind: SurfaceKind::Wood,
+        surface_label: "Varnished wood · quick",
+        assets: "desk",
+        sky: ("#d9c3a3", "#8a6a4a"),
+        fog: ("#cdb796", 60.0, 160.0),
+        sun: ("#ffe6c4", 2.2, [7.0, 6.0, 7.7]),
+        ambient: ("#fff0d8", "#5a3c22", 0.25),
+        ground_color: "#5a3420",
+        ring: ("#f2ece0", RingStyle::String),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+    Arena {
+        id: ArenaId::Culdesac,
+        name: "The Cul-de-sac",
+        tagline: "Chalk on concrete, the gutter one bad flick away.",
+        surface: SurfaceParams {
+            linear_damping: 0.12,
+            angular_damping: 0.3,
+            friction: 0.6,
+            marble_restitution: 0.86,
+            roll_decel: 9.0,
+            bumps: Bumps { amp: 0.045, scale: 6.0, stretch: 1.0 },
+            camber: Camber { x: 0.0, z: 0.04 },
+            hop: 0.0,
+            edge: Edge { restitution: 0.62, friction: 0.3 },
+        },
+        surface_kind: SurfaceKind::Concrete,
+        surface_label: "Concrete · balanced",
+        assets: "culdesac",
+        sky: ("#5aa9ff", "#dff1ff"),
+        fog: ("#cfe7ff", 80.0, 220.0),
+        sun: ("#fff3e2", 2.0, [8.4, 6.0, 6.2]),
+        ambient: ("#bfe0ff", "#6b6256", 0.25),
+        ground_color: "#8d8a84",
+        ring: ("#f7f5ef", RingStyle::Chalk),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+    Arena {
+        id: ArenaId::Grass,
+        name: "The Back Lawn",
+        tagline: "Fresh-cut grass grabs every marble. Flick hard.",
+        surface: SurfaceParams {
+            linear_damping: 0.3,
+            angular_damping: 0.6,
+            friction: 0.85,
+            marble_restitution: 0.78,
+            roll_decel: 14.0,
+            bumps: Bumps { amp: 0.2, scale: 3.5, stretch: 1.0 },
+            camber: Camber { x: 0.0, z: 0.0 },
+            hop: 4.0,
+            edge: Edge { restitution: 0.05, friction: 1.0 },
+        },
+        surface_kind: SurfaceKind::Grass,
+        surface_label: "Lawn · grippy, slow",
+        assets: "grass",
+        sky: ("#5aa9ff", "#e6f4ff"),
+        fog: ("#d6ebff", 80.0, 220.0),
+        sun: ("#fff4e0", 3.2, [4.2, 10.8, 3.1]),
+        ambient: ("#cfe6ff", "#3f5a26", 0.25),
+        ground_color: "#4d6b2a",
+        ring: ("#f4f1e8", RingStyle::String),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+    Arena {
+        id: ArenaId::Sand,
+        name: "The Beach",
+        tagline: "Ring drawn with a finger. Sand eats speed and keeps tracks.",
+        surface: SurfaceParams {
+            linear_damping: 0.25,
+            angular_damping: 0.7,
+            friction: 0.7,
+            marble_restitution: 0.72,
+            roll_decel: 13.0,
+            bumps: Bumps { amp: 0.1, scale: 2.2, stretch: 3.0 },
+            camber: Camber { x: 0.0, z: 0.0 },
+            hop: 0.0,
+            edge: Edge { restitution: 0.05, friction: 1.0 },
+        },
+        surface_kind: SurfaceKind::Sand,
+        surface_label: "Sand · heavy, short rolls",
+        assets: "sand",
+        sky: ("#4f9be8", "#e9f4ff"),
+        fog: ("#e3eef7", 80.0, 240.0),
+        sun: ("#fff1d6", 3.4, [6.4, 6.3, 7.9]),
+        ambient: ("#cfe6ff", "#a8916a", 0.25),
+        ground_color: "#cdbb98",
+        ring: ("#3d2f1f", RingStyle::Drawn),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+    Arena {
+        id: ArenaId::Ice,
+        name: "The Frozen Lake",
+        tagline: "Black ice, a ring scratched with a skate. Nothing stops.",
+        surface: SurfaceParams {
+            linear_damping: 0.08,
+            angular_damping: 0.1,
+            friction: 0.12,
+            marble_restitution: 0.88,
+            roll_decel: 5.6,
+            bumps: Bumps { amp: 0.03, scale: 12.0, stretch: 1.0 },
+            camber: Camber { x: 0.0, z: 0.0 },
+            hop: 0.0,
+            edge: Edge { restitution: 0.05, friction: 1.0 },
+        },
+        surface_kind: SurfaceKind::Ice,
+        surface_label: "Ice · very slick",
+        assets: "ice",
+        sky: ("#7f9fc4", "#dfe8f2"),
+        fog: ("#dde6ef", 80.0, 220.0),
+        sun: ("#eef4ff", 0.9, [6.1, 9.2, 4.7]),
+        ambient: ("#d6e4f5", "#5d7088", 0.25),
+        ground_color: "#55697a",
+        ring: ("#eaf6ff", RingStyle::Etched),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+    Arena {
+        id: ArenaId::Gravel,
+        name: "The Gravel Pit",
+        tagline: "Loose stones under every roll. Nothing goes where you sent it.",
+        surface: SurfaceParams {
+            linear_damping: 0.2,
+            angular_damping: 0.5,
+            friction: 0.8,
+            marble_restitution: 0.8,
+            roll_decel: 12.0,
+            bumps: Bumps { amp: 0.05, scale: 1.4, stretch: 1.0 },
+            camber: Camber { x: 0.0, z: 0.0 },
+            hop: 0.0,
+            edge: Edge { restitution: 0.12, friction: 0.9 },
+        },
+        surface_kind: SurfaceKind::Gravel,
+        surface_label: "Gravel · loose, bumpy",
+        assets: "gravel",
+        sky: ("#6f9ed6", "#e4ecf3"),
+        fog: ("#cfd6dc", 80.0, 220.0),
+        sun: ("#fff3e2", 2.0, [8.4, 6.0, 6.2]),
+        ambient: ("#bfe0ff", "#6b6256", 0.25),
+        ground_color: "#8a8379",
+        ring: ("#ffd23f", RingStyle::Chalk),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+    Arena {
+        id: ArenaId::Minigolf,
+        name: "The Mini-Golf Course",
+        tagline: "Bumpers, speed pads and cups. Ringer goes to the seaside arcade.",
+        surface: SurfaceParams {
+            linear_damping: 0.1,
+            angular_damping: 0.4,
+            friction: 0.6,
+            marble_restitution: 0.9,
+            roll_decel: 8.0,
+            bumps: Bumps { amp: 0.0, scale: 1.0, stretch: 1.0 },
+            camber: Camber { x: 0.0, z: 0.0 },
+            hop: 0.0,
+            edge: Edge { restitution: 0.6, friction: 0.25 },
+        },
+        surface_kind: SurfaceKind::Turf,
+        surface_label: "Turf · bumpers, pads, cups",
+        assets: "minigolf",
+        sky: ("#5aa9ff", "#e6f4ff"),
+        fog: ("#d8ecff", 80.0, 220.0),
+        sun: ("#fff4e0", 3.0, [4.2, 10.8, 3.1]),
+        ambient: ("#cfe6ff", "#2f6b33", 0.25),
+        ground_color: "#2f8f3c",
+        ring: ("#ffffff", RingStyle::Chalk),
+        exposure: 1.0,
+        env_intensity: 1.0,
+        background_intensity: 1.0,
+    },
+];
+
+pub fn arena(id: ArenaId) -> &'static Arena {
+    ARENAS.iter().find(|a| a.id == id).expect("every ArenaId has a field")
+}
+
+/// Any id, current or legacy (older rooms and saves), to a field that exists.
+pub fn arena_id(id: Option<&str>) -> ArenaId {
+    let Some(id) = id else { return ArenaId::Culdesac };
+    if let Some(a) = ArenaId::from_id(id) {
+        return a;
+    }
+    match id {
+        "schoolyard" => ArenaId::Culdesac,
+        "zen" => ArenaId::Sand,
+        "rooftop" => ArenaId::Desk,
+        "glacier" => ArenaId::Ice,
+        "caldera" => ArenaId::Grass,
+        _ => ArenaId::Culdesac,
+    }
+}
