@@ -49,6 +49,24 @@ export class Juice {
     }
   }
 
+  /** The ring line lights up all the way round (gold for a capture), then fades. */
+  ringFlash(radius: number, color: string) {
+    if (!this.ring) {
+      this.ring = new THREE.Mesh(
+        new THREE.RingGeometry(radius - 0.07, radius + 0.07, 128),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      );
+      this.ring.rotation.x = -Math.PI / 2;
+      this.ring.position.y = 0.015;
+      this.ring.renderOrder = 2;
+      this.scene.add(this.ring);
+    }
+    (this.ring.material as THREE.MeshBasicMaterial).color.set(color);
+    this.ringT = 0.6;
+  }
+  private ring: THREE.Mesh | null = null;
+  private ringT = 0;
+
   /** Add camera trauma (0..1). */
   kick(amount: number) {
     this.trauma = Math.min(1, this.trauma + amount);
@@ -73,6 +91,13 @@ export class Juice {
 
   update(dt: number, movers: Mover[]) {
     this.time += dt;
+    if (this.ring) {
+      this.ringT = Math.max(0, this.ringT - dt);
+      const k = this.ringT / 0.6;
+      (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.9 * k * k;
+      this.ring.visible = this.ringT > 0;
+      this.ring.scale.setScalar(1 + (1 - k) * 0.03);
+    }
     // Streaks: a soft smear trailing each fast marble, longer and brighter with speed.
     let n = 0;
     for (const m of movers) {
@@ -130,6 +155,8 @@ export class Juice {
   }
 
   clear() {
+    this.ringT = 0;
+    if (this.ring) this.ring.visible = false;
     this.trauma = 0;
     this.fovKick = 0;
     this.streaks.count = 0;
@@ -141,6 +168,11 @@ export class Juice {
   }
 
   dispose() {
+    if (this.ring) {
+      this.scene.remove(this.ring);
+      this.ring.geometry.dispose();
+      (this.ring.material as THREE.Material).dispose();
+    }
     this.scene.remove(this.streaks);
     this.streaks.geometry.dispose();
     (this.streaks.material as THREE.Material).dispose();

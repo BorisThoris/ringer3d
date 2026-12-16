@@ -320,13 +320,14 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
  * A live 3D close-up of one marble (drag to spin). Falls back to the flat swatch on
  * "Battery saver" graphics to keep extra WebGL contexts off low-end phones.
  */
-export function Marble3D({ id, size = 120, accent, style }: { id: string; size?: number; accent?: string; style?: CSSProperties }) {
+export function Marble3D({ id, size = 120, accent, style, live: force }: { id: string; size?: number; accent?: string; style?: CSSProperties; live?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const preview = useRef<MarblePreview | null>(null);
   const quality = settings.use((s) => s.quality);
   const look = lookFor(id);
   // A phenomenon is the point of its marble: its close-up is live even on low quality.
-  const live = quality !== 'low' || (!!look.effect && look.effect !== 'none');
+  // So is a bag reveal (`live`), a one-off moment.
+  const live = !!force || quality !== 'low' || (!!look.effect && look.effect !== 'none');
 
   useEffect(() => {
     if (!live || !ref.current) return;

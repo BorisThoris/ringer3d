@@ -26,6 +26,8 @@ import { Leaderboards } from './social';
 import { AchievementToast, Profile } from './profile';
 import { BottomNav, TopBar, type Target } from './topbar';
 import { NewsToast } from './today';
+import { Callouts, CoachCard } from './callouts';
+import { coach } from '../game/coach';
 
 /** Screens that sit under the top bar (everything but the match and the Tower's cut-scenes). */
 const BAR_SCREENS = new Set<ScreenState['name']>(['menu', 'quick', 'local', 'settings', 'howto', 'story-select', 'online', 'collection', 'leaderboards', 'profile', 'tower', 'results']);
@@ -124,6 +126,13 @@ export function App() {
     const t = setTimeout(() => setLinkError(null), 6000);
     return () => clearTimeout(t);
   }, [linkError]);
+
+  // First visit: a welcome; once a match has been played, the daily quests.
+  useEffect(() => {
+    if (screen.name !== 'menu') return;
+    const t = setTimeout(() => coach(progress.get().stats.played > 0 ? 'quests' : 'welcome'), 1500);
+    return () => clearTimeout(t);
+  }, [screen.name]);
 
   // Every panel is tinted with the player's own marble.
   useEffect(() => {
@@ -499,8 +508,10 @@ export function App() {
   return (
     <>
       {screen.name === 'game' && <Hud online={screen.online} onQuit={toMenu} />}
+      {screen.name === 'game' && <Callouts />}
       <AchievementToast />
-      <NewsToast />      {linkError && (
+      <NewsToast />
+      <CoachCard />      {linkError && (
         <div className="ach-toast link-error" role="alert">
           <span>{linkError}</span>
         </div>

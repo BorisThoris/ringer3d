@@ -6,6 +6,8 @@ import { lookFor, uiColor } from '../game/marbles';
 import { settings } from '../game/settings';
 import { quest } from '../game/retention';
 import { GiftsSection, QuestsSection } from './today';
+import { BagReveal } from './reveal';
+import { uiSound } from '../render/uiSounds';
 import { buyBag, claimBookSet, claimToday, credit, dailyPreview, meltMarble, tradeUpMarbles, wallet } from '../game/wallet';
 import { store } from '../platformStore';
 import { tradedUp } from '../platformFeatures';
@@ -173,6 +175,9 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
     window.setTimeout(() => setNote((n) => (n === s ? null : n)), 3500);
   };
   const show = (id: string) => setOpen(id);
+  /** A new marble out of a bag: the reveal first, then its card. */
+  const [revealing, setRevealing] = useState<string | null>(null);
+  const reveal = (id: string) => setRevealing(id);
 
   const doTradeUp = async () => {
     tap();
@@ -208,12 +213,25 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
         ))}
       </div>
       <div className="collection">
+        {revealing && (
+          <BagReveal
+            id={revealing}
+            onDone={() => {
+              const id = revealing;
+              setRevealing(null);
+              show(id);
+            }}
+          />
+        )}
         {shown && (
           <Sheet title={shown.source === 'steam' ? 'Steam marble' : 'Marble'} onClose={() => setOpen(null)}>
           <Inspect
             c={shown}
             equipped={equipped === shown.id}
-            onEquip={() => settings.set({ marble: shown.id })}
+            onEquip={() => {
+              uiSound('equip');
+              settings.set({ marble: shown.id });
+            }}
             onMelt={
               shown.source === 'local'
                 ? () => {
@@ -252,7 +270,8 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
                 const r = buyBag();
                 if (r.ok) {
                   quest('bags');
-                  show(r.marble.id);
+                  uiSound('buy');
+                  reveal(r.marble.id);
                 }
                 else say(r.why);
               }}
@@ -319,7 +338,10 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
                     setBusy(true);
                     const r = await items.openBag(steamState.bags[0]);
                     setBusy(false);
-                    if (r.ok) show(r.marble.id);
+                    if (r.ok) {
+                      quest('bags');
+                      reveal(r.marble.id);
+                    }
                     else say(r.why);
                   }}
                 >
@@ -345,7 +367,7 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
                   setBusy(true);
                   const got = await items.drop();
                   setBusy(false);
-                  if (got[0]) show(got[0].id);
+                  if (got[0]) reveal(got[0].id);
                   say(got.length ? `Steam drop: ${got.map((g) => g.marble.name).join(', ')}` : 'No drop yet: drops come with playtime.');
                 }}
               >
@@ -386,6 +408,7 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
             onClick={() => {
               tap();
               const r = claimToday();
+              if (r.ok) uiSound('coinFly');
               say(r.ok ? `+${r.coins} coins (day ${r.streak})` : r.why);
             }}
           >
@@ -394,7 +417,7 @@ export function Collection({ onBack, tab: initial = 'shop', onTab }: { onBack: (
         </section>
 
         <QuestsSection say={say} />
-        <GiftsSection say={say} onMarble={show} />
+        <GiftsSection say={say} onMarble={reveal} />
           </>
         )}
 

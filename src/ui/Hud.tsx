@@ -190,7 +190,7 @@ export function Hud({ onQuit, online }: { onQuit: () => void; online: boolean })
 const CONFETTI_COLOURS = ['#ff5a2a', '#ffd23f', '#14c06c', '#1a7cff', '#8b5cff', '#00d8ff', '#ff3d7f'];
 
 /** A burst of paper confetti behind a banner; each piece gets its own flight. */
-function Confetti({ count }: { count: number }) {
+export function Confetti({ count }: { count: number }) {
   const pieces = useMemo(
     () =>
       Array.from({ length: count }, (_, i) => {

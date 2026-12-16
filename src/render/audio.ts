@@ -104,6 +104,11 @@ export class Sound {
     return true;
   }
 
+  /** The live audio graph for other sound makers (render/uiSounds.ts); null before unlock. */
+  graph(): { ctx: AudioContext; out: GainNode; noise: AudioBuffer } | null {
+    return this.ctx && this.noise ? { ctx: this.ctx, out: this.sfx, noise: this.noise } : null;
+  }
+
   /** The ground changes: its contact recordings and the colour of the rolling sound. */
   setSurface(kind: SurfaceKind) {
     this.surface = kind;

@@ -11,7 +11,10 @@ import { haptic, sound } from '../render/audio';
 import type { AimView, GameView } from '../render/GameView';
 import { ARENAS, arenaId, type ArenaId } from './arenas';
 import { generateMap, type Difficulty, type MapDef } from './maps';
-import { lookFor } from './marbles';
+import { lookFor, uiColor } from './marbles';
+import { callout, comboWord } from './callouts';
+import { coach } from './coach';
+import { uiSound } from '../render/uiSounds';
 import { capGuide, guideLength, settings, type GuideMode } from './settings';
 import { hud, showBanner } from './store';
 
@@ -197,12 +200,18 @@ export class GameSession {
             const multiLocal = this.opts.localSeats.length > 1;
             showBanner(local && !multiLocal ? 'Your turn' : `${name(p)}'s turn`, `${m.remaining} marbles in the ring`, local ? 'good' : 'neutral');
             sound.chime('turn');
+            if (local) coach('goal');
           }
         } else {
           // The aim stays where the last shot went: finding the next mark is the player's job.
           this.delay = demo ? 0.5 : 0.7;
-          if (!demo) showBanner('Shoot again', 'Your shooter stayed in the ring', 'gold');
+          if (!demo) {
+            showBanner('Shoot again', 'Your shooter stayed in the ring', 'gold');
+            callout('word', 'STICK! 🎯', null, '#ffd23f');
+            if (this.controllerFor(p) === 'local') coach('stick');
+          }
         }
+        if (!demo && m.remaining === 1) callout('stamp', 'LAST MARBLE!');
         this.aim.power = 0;
         this.aim.spin = 0;
         this.aim.firstShot = m.firstShotOfTurn;
@@ -226,6 +235,7 @@ export class GameSession {
         if (e.strength > 30) this.view.surfaceImpact(e.pos, e.strength);
         if (!demo) this.view.hitFeedback(e.pos, e.strength, e.kind);
         if (!demo && e.strength > 400 && settings.get().haptics) haptic(8);
+        if (!demo) this.hitJuice(e.pos, e.strength, e.kind);
         break;
       case 'break':
         this.view.smash(e.piece, e.pos);
@@ -240,6 +250,7 @@ export class GameSession {
         if (!demo) {
           sound.chime('capture');
           if (settings.get().haptics) haptic(25);
+          if (this.opts.localSeats.includes(e.player)) coach('capture');
         }
         break;
       }
@@ -366,6 +377,11 @@ export class GameSession {
         slow = SLOWMO_RATE + (1 - SLOWMO_RATE) * k * k;
         this.slowmo -= dt;
       }
+      // Hit-stop: a hard clack freezes the picture for a few hundredths of a second.
+      if (this.hitStop > 0 && !behind) {
+        slow = 0;
+        this.hitStop -= dt;
+      }
       const speed = behind ? 6 : this.speed * (hud.get().fast ? 3 : 1) * slow;
       this.view.timeScale = behind ? 1 : slow;
       this.acc += dt * speed;
@@ -381,6 +397,7 @@ export class GameSession {
     } else {
       this.acc = 0;
       this.slowmo = 0;
+      this.hitStop = 0;
       this.view.timeScale = 1;
       sound.setRolling(0);
       if (this.delay > 0) {
@@ -419,6 +436,27 @@ export class GameSession {
   }
 
   /**
+   * The weight of a clack (the Roblox version's Replay.onImpact): sparks off every real hit, a
+   * hit-stop on hard marble-on-marble ones, "POW!" and a white flash on the hardest; a boing off
+   * a mini-golf bumper. All picture and sound: the simulation never sees any of it.
+   */
+  private hitJuice(pos: { x: number; y: number; z: number }, strength: number, kind: 'marble' | 'kerb' | 'bumper') {
+    if (kind === 'bumper' && strength > 120) uiSound('boing');
+    if (kind !== 'marble') return;
+    if (strength > 60) this.view.sparks(pos, strength);
+    if (strength > 250) this.hitStop = Math.max(this.hitStop, 0.035 + 0.06 * Math.min(1, (strength - 250) / 1200));
+    const now = performance.now();
+    if (strength > 700 && now - this.lastPow > 220) {
+      this.lastPow = now;
+      callout('pow', strength > 1400 ? 'KAPOW!' : 'POW!', this.view.toScreen({ x: pos.x, y: pos.y + 0.4, z: pos.z }));
+      uiSound('pop');
+      if (strength > 1500) callout('flash', '');
+    }
+  }
+  private hitStop = 0;
+  private lastPow = 0;
+
+  /**
    * The moment a mib rolls over the ring line, not when the shot is scored: a jolt, a
    * shockwave in the shooter's colour, and for the first one a beat of slow motion.
    */
@@ -433,6 +471,10 @@ export class GameSession {
       const look = lookFor(this.opts.players[this.match.current].marble);
       this.view.captureFeedback(t, look?.accent ?? '#ffffff');
       if (this.crossed.size === 1) this.slowmo = SLOWMO_SECONDS;
+      // "+1" where it left, and a combo call from the second marble of the shot on.
+      callout('plus', '+1', this.view.toScreen({ x: t.x, y: 0.3, z: t.z }), look ? uiColor(look) : undefined);
+      const combo = comboWord(this.crossed.size);
+      if (combo) callout('combo', combo, null, '#ffd23f');
     }
   }
 

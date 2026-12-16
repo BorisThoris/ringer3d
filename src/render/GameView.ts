@@ -671,10 +671,24 @@ export class GameView {
     this.juice.launch(power);
   }
 
-  /** A mib knocked out of the ring. */
+  /** A mib knocked out of the ring: a jolt, a shockwave and the ring line lighting up. */
   captureFeedback(pos: { x: number; z: number }, color: string) {
     this.juice.kick(0.35);
     this.juice.shockwave(pos, 1200, color);
+    this.juice.ringFlash(R, '#ffd23f');
+  }
+
+  /** Sparks flying off a clack between marbles. */
+  sparks(pos: { x: number; y: number; z: number }, strength: number) {
+    this.burst(pos, '#fff6d8', Math.min(18, 4 + Math.round(strength / 120)));
+  }
+
+  /** Where a point in the world is on screen, in CSS pixels; null behind the camera. */
+  toScreen(pos: { x: number; y?: number; z: number }): { x: number; y: number } | null {
+    const v = new THREE.Vector3(pos.x, pos.y ?? 0.2, pos.z).project(this.camera);
+    if (v.z > 1) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
 
   private updateEffects(realDt: number) {

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { questDef, questsReady } from '../core/progression';
 import { claimQuestCoins, giftList, gifts, news, newsStore, openGift, todaysQuests } from '../game/retention';
 import { wallet } from '../game/wallet';
-import { sound } from '../render/audio';
+import { uiSound } from '../render/uiSounds';
 import { tap } from './components';
 import './today.css';
 
@@ -50,7 +50,7 @@ export function QuestsSection({ say }: { say: (s: string) => void }) {
                 onClick={() => {
                   tap();
                   const r = claimQuestCoins(e.id);
-                  if (r.ok) sound.chime('capture');
+                  if (r.ok) uiSound('coinFly');
                   say(r.ok ? `Quest done: +${r.coins} coins` : r.why);
                 }}
               >
@@ -88,7 +88,7 @@ export function GiftsSection({ say, onMarble }: { say: (s: string) => void; onMa
                   tap();
                   const r = openGift(g.index);
                   if (!r.ok) return say(r.why);
-                  sound.chime('win');
+                  uiSound(r.marble ? 'whoosh' : 'coinFly');
                   if (r.marble) onMarble(r.marble);
                   say(r.marble ? 'A free Marble Bag!' : `+${r.coins} coins`);
                 }}
@@ -150,7 +150,8 @@ export function NewsToast() {
   const next = newsStore.use((s) => s.queue[0]);
   useEffect(() => {
     if (!next) return;
-    if (next.kind === 'level') sound.chime('win');
+    if (next.kind === 'level') uiSound('levelUp');
+    else if (next.kind === 'streak' || next.kind === 'milestone') uiSound('fanfare');
     const t = setTimeout(() => news.shown(), next.kind === 'level' ? 4200 : 3000);
     return () => clearTimeout(t);
   }, [next]);
