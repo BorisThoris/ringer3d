@@ -251,7 +251,8 @@ pub fn player_level(played: u64, won: u64, captured: u64) -> Level {
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn quests_draw_like_the_ts_game() {
         // Draws from the TS drawQuests for the same (day, seed, parts).
         let cases: [(i64, i64, &[QuestNeed], &str); 5] = [
@@ -267,7 +268,8 @@ mod tests {
         }
     }
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn titles_and_levels() {
         assert_eq!(title_for(1), "Rookie");
         assert_eq!(title_for(20), "Marble Master");
@@ -280,7 +282,8 @@ mod tests {
         assert_eq!(tower_floor_pay(0, 1), 0);
     }
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn gifts_open_on_time() {
         assert!(claim_gift(299.0, &[], 0).is_err());
         let (r, o) = claim_gift(300.0, &[], 0).unwrap();

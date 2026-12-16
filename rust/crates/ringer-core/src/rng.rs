@@ -60,7 +60,8 @@ pub fn hash_string(s: &str) -> u32 {
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn mulberry32_matches_js() {
         // new Rng(42): first three values from the TS game.
         let mut r = Rng::new(42);

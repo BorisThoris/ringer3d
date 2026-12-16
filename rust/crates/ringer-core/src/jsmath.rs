@@ -111,7 +111,8 @@ pub fn f(x: f64) -> f32 {
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn round_matches_js() {
         assert_eq!(round(2.5), 3.0);
         assert_eq!(round(-2.5), -2.0);
@@ -119,14 +120,16 @@ mod tests {
         assert_eq!(round(0.49999999999999994), 0.0);
     }
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn hypot_matches_js_on_known_values() {
         assert_eq!(hypot2(3.0, 4.0), 5.0);
         assert_eq!(hypot2(0.0, 0.0), 0.0);
         assert_eq!(hypot3(1.0, 2.0, 2.0), 3.0);
     }
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn int32_wraps_like_js() {
         assert_eq!(to_int32(4294967296.0 + 5.0), 5);
         assert_eq!(to_int32(-1.5), -1);

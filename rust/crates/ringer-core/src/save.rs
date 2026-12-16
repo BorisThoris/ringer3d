@@ -102,9 +102,21 @@ impl Default for Progress {
     }
 }
 
-/// Parse a save, falling back to defaults (and to defaults per missing field).
-pub fn load<T: for<'a> Deserialize<'a> + Default>(raw: Option<&str>) -> T {
-    raw.and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
+/// Parse a save like the TS `{ ...defaults, ...saved }`: every saved field that reads back is
+/// kept, anything missing or unreadable (an unknown enum value from a newer build, a wrong type)
+/// keeps its default on its own, without throwing the rest of the save away.
+pub fn load<T: for<'a> Deserialize<'a> + Serialize + Default>(raw: Option<&str>) -> T {
+    let Some(saved) = raw.and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else { return T::default() };
+    let serde_json::Value::Object(saved) = saved else { return T::default() };
+    let Ok(serde_json::Value::Object(mut merged)) = serde_json::to_value(T::default()) else { return T::default() };
+    for (k, v) in saved {
+        let mut trial = merged.clone();
+        trial.insert(k.clone(), v.clone());
+        if serde_json::from_value::<T>(serde_json::Value::Object(trial)).is_ok() {
+            merged.insert(k, v);
+        }
+    }
+    serde_json::from_value(serde_json::Value::Object(merged)).unwrap_or_default()
 }
 
 /// The weaker of two guide settings: a Tower floor can tighten the player's own choice.
@@ -133,7 +145,8 @@ pub fn guide_length(mode: GuideMode) -> f64 {
 mod tests {
     use super::*;
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn loads_a_ts_save_and_fills_gaps() {
         let s: Settings = load(Some(r#"{"playerName":"Vee","marble":"tide","quality":"medium","guide":"short","netMode":"steam"}"#));
         assert_eq!((s.player_name.as_str(), s.marble.as_str(), s.quality, s.guide, s.net_mode), ("Vee", "tide", Quality::Medium, GuideMode::Short, NetMode::Steam));
@@ -146,9 +159,13 @@ mod tests {
         assert_eq!(back, r#"{"played":4,"won":2,"captured":20,"streak":1}"#);
         let d: Progress = load(Some("not json"));
         assert_eq!(d.unlocked.len(), 4);
+        // One field a newer build wrote differently must not reset the others.
+        let s: Settings = load(Some(r#"{"playerName":"Vee","quality":"ultra","sfx":"loud","guide":"off"}"#));
+        assert_eq!((s.player_name.as_str(), s.quality, s.sfx, s.guide), ("Vee", Quality::High, 0.8, GuideMode::Off));
     }
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn guide_caps() {
         assert_eq!(cap_guide(GuideMode::Full, Some(GuideMode::Short)), GuideMode::Short);
         assert_eq!(cap_guide(GuideMode::Off, Some(GuideMode::Full)), GuideMode::Off);

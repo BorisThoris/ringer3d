@@ -221,7 +221,8 @@ mod tests {
         ("obsidian", "pip:grass:rookie:easy:43467:full:1,tide:sand:novice:easy:34241:full:1,jade:grass:casual:medium:86862:full:1,volt:desk:regular:medium:58732:short:1,ironside:gravel:skilled:hard:95235:short:1,rime:ice:expert:hard:82998:short:2,nova:sand:master:hard:99046:off:1,obsidian:ice:legend:hard:90949:off:3"),
     ];
 
-    #[test]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
     fn ladders_match_the_ts_tower() {
         for (who, want) in EXPECT {
             let got: Vec<String> = build_tower(who).iter().map(|s| format!("{}:{}:{}:{}:{}:{}:{}", s.opponent, s.arena.id(), s.bot, s.difficulty.id(), s.map_seed, s.guide.id(), s.wins)).collect();
