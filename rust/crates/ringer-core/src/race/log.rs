@@ -84,29 +84,92 @@ pub fn record(log: &mut InputLog, tick: u32, input: &Input) -> Input {
     q
 }
 
-/// Replay a log from the start. Returns the final state (finished and finish_tick if it got
-/// there).
-pub fn replay(log: &[LogEntry], max_ticks: Option<u32>) -> State {
-    let mut st = State::new();
-    let limit = max_ticks.unwrap_or(REPLAY_MAX_TICKS);
-    let mut i = 0usize;
-    let mut cur = Input::default();
-    while !st.finished && st.tick < limit {
-        if let Some(entry) = log.get(i) {
-            if entry.tick == st.tick {
-                cur = Input {
+/// A player for a log: [`Player::step`] advances its own state one tick with the log's input.
+/// The server's replay and the client's ghosts (your best, the record, your rival) all use it,
+/// so a ghost runs exactly the verified run.
+#[derive(Clone, Debug)]
+pub struct Player<'a> {
+    pub st: State,
+    log: &'a [LogEntry],
+    i: usize,
+    cur: Input,
+}
+
+impl<'a> Player<'a> {
+    pub fn new(log: &'a [LogEntry]) -> Player<'a> {
+        Player {
+            st: State::new(),
+            log,
+            i: 0,
+            cur: Input::default(),
+        }
+    }
+
+    pub fn step(&mut self) {
+        if let Some(entry) = self.log.get(self.i) {
+            if entry.tick == self.st.tick {
+                self.cur = Input {
                     steer: entry.steer,
                     throttle: entry.throttle,
                     jump: entry.jump,
                     respawn: entry.respawn,
                 };
-                i += 1;
+                self.i += 1;
             }
         }
-        st.advance(&cur);
-        cur.respawn = false;
+        self.st.advance(&self.cur);
+        self.cur.respawn = false;
     }
-    st
+}
+
+/// Replay a log from the start. Returns the final state (finished and finish_tick if it got
+/// there).
+pub fn replay(log: &[LogEntry], max_ticks: Option<u32>) -> State {
+    let mut p = Player::new(log);
+    let limit = max_ticks.unwrap_or(REPLAY_MAX_TICKS);
+    while !p.st.finished && p.st.tick < limit {
+        p.step();
+    }
+    p.st
+}
+
+/// The ticks at which a run (usually your best, the ghost) passed each checkpoint and the
+/// finish, worked out up front from its log: the splits the HUD shows against it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Splits {
+    /// Indexed like `Course::checkpoints` (0-based; the start, index 0, is never passed).
+    pub checkpoints: Vec<Option<u32>>,
+    pub finish: Option<u32>,
+}
+
+impl Splits {
+    pub fn of(log: &[LogEntry]) -> Splits {
+        let n = super::track::Course::get().checkpoints.len();
+        let mut out = Splits {
+            checkpoints: vec![None; n],
+            finish: None,
+        };
+        let mut p = Player::new(log);
+        while !p.st.finished && p.st.tick < REPLAY_MAX_TICKS {
+            p.step();
+            for e in &p.st.events {
+                match e {
+                    super::sim::Event::Checkpoint => {
+                        out.checkpoints[p.st.checkpoint] = Some(p.st.tick)
+                    }
+                    super::sim::Event::Finish => out.finish = Some(p.st.tick),
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+}
+
+/// The split shown at a checkpoint or the finish: seconds behind (positive) or ahead (zero or
+/// negative) of the ghost, which got there at tick `at`; `None` when it never did.
+pub fn split(at: Option<u32>, now: u32) -> Option<f64> {
+    at.map(|a| (now as f64 - a as f64) / 60.0)
 }
 
 /// Why a log was refused.

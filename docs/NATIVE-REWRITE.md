@@ -89,7 +89,7 @@ reference for these.
 | Friend boost: +10% coins per friend at the table, up to +30% | `Flex.luau`, `Economy.luau` | rules **done**; friends = Steam friends in the lobby |
 | Daily wheel (coins, 15 min double coins, a free bag) | `Flex.luau` (179b096) | rules **done** (seeded by day and player, so a respin can't change it) |
 | Welcome-back gift (300 coins after 3+ days away), weekend double coins, all-three-quests bonus (100) | `Config.luau`, `Social.luau` | rules **done** (`flex.rs`, `progression.rs`) |
-| Race: River Leap finale, Summit Drop, physical banking, course versions, own-best and rival ghosts with splits, stars on learnable lines, Bronze 55 s, race pay capped after 5 a day | `RaceTrack`, `RaceSim`, `Race.luau` | wip: the race port is being brought up to this course |
+| Race: River Leap finale, Summit Drop, physical banking, course versions, own-best and rival ghosts with splits, stars on learnable lines, Bronze 55 s, race pay capped after 5 a day | `RaceTrack`, `RaceSim`, `Race.luau` | **done** (course 2: expert 36.03 s Gold, clean 49.15 s, 24 stars; native = wasm32; ghosts/splits as data); race HUD todo |
 | Race badges (Down the Mountain, Mountain Gold, Star Collector) | `store/listing.json` | mapped: Steam achievements |
 | Promo codes, weekly race prizes, favourite prompt | `Flex.luau`, `Race.luau` | dropped: need Roblox's server or platform |
 

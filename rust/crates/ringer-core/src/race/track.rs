@@ -23,6 +23,9 @@ pub const NAME: &str = "Marble Mountain";
 pub const WALL_H: f64 = 4.0;
 /// The finish line, this far before the main path's end.
 pub const FINISH_S_FROM_END: f64 = 220.0;
+/// The layout's version. Bumped whenever the course changes shape: times, boards and ghosts are
+/// kept per version, so a record set on an old layout never stands on a new one.
+pub const VERSION: u32 = 2;
 
 /// One sample of a path.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -156,7 +159,21 @@ pub struct Course {
     pub finish: f64,
     /// Checkpoints (s on main), the first is the start. Respawns go to the last one passed.
     pub checkpoints: Vec<f64>,
+    /// Stars on the learnable lines, sorted down the course (a star's index is its id).
+    pub stars: Vec<Star>,
     pub name: &'static str,
+}
+
+/// A star: a row of three on the inside of each main section's sharpest bend. Picked up by
+/// passing within [`super::sim::STAR_R`] of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Star {
+    pub path: PathId,
+    pub s: f64,
+    /// Track-origin position (3 studs above the surface).
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
 }
 
 impl Course {
@@ -241,12 +258,17 @@ const W: f64 = 30.0;
 
 #[rustfmt::skip]
 const MAIN: &[Wp] = &[
-    // Summit Drop: a flat start, then a steep plunge off the peak.
-    p(0.0, 900.0, 0.0, 34.0).sec("Summit Drop"),
-    p(50.0, 900.0, 0.0, 34.0),
-    p(110.0, 892.0, 0.0, 32.0),
-    p(200.0, 850.0, 0.0, W),
-    p(300.0, 795.0, 10.0, W),
+    // Summit Drop: the start deck tips straight over into a steep plunge off the peak (no flat to
+    // crawl along), then two rollers where the slope eases and steepens again. Downhill all the
+    // way, so nothing ever stalls in a dip.
+    p(0.0, 902.0, 0.0, 34.0).sec("Summit Drop"),
+    p(30.0, 897.0, 0.0, 34.0),
+    p(90.0, 866.0, 0.0, 32.0),
+    p(150.0, 846.0, 2.0, W),
+    p(190.0, 836.0, 4.0, W),
+    p(225.0, 821.0, 6.0, W),
+    p(262.0, 811.0, 8.0, W),
+    p(300.0, 796.0, 10.0, W),
     // Snowcap Esses: three linked curves down the snowfield.
     p(390.0, 770.0, 50.0, W).sec("Snowcap Esses"),
     p(450.0, 752.0, 130.0, W),
@@ -297,10 +319,18 @@ const MAIN: &[Wp] = &[
     p(1300.0, 100.0, 1660.0, W),
     p(1420.0, 75.0, 1640.0, W),
     p(1540.0, 55.0, 1650.0, W).boost(),
-    p(1660.0, 40.0, 1680.0, 34.0).sec("Finish"),
-    p(1760.0, 34.0, 1700.0, 36.0),
-    p(1860.0, 32.0, 1710.0, 40.0),
-    p(1940.0, 32.0, 1714.0, 40.0),
+    // River Leap: the finale, after both routes have rejoined. Boost pads, a kicker, the river
+    // under the gap, and a long wide landing in sight of the finish line.
+    p(1610.0, 49.0, 1664.0, W).boost(),
+    p(1650.0, 52.0, 1672.0, W).kicker().boost().sec("River Leap"),
+    p(1672.0, 53.0, 1677.0, W).gap(),
+    p(1700.0, 44.0, 1683.0, 40.0).gap(),
+    p(1740.0, 38.0, 1690.0, 40.0),
+    p(1800.0, 34.0, 1700.0, 36.0).sec("Finish"),
+    p(1880.0, 32.0, 1710.0, 40.0),
+    p(1960.0, 32.0, 1714.0, 40.0),
+    p(2040.0, 32.0, 1716.0, 40.0),
+    p(2080.0, 32.0, 1716.0, 40.0),
 ];
 
 // The Ice Bridge: narrow, no walls, straight over the chasm from the fork to the spiral's end.
@@ -317,13 +347,13 @@ const ICE_BRIDGE: &[Wp] = &[
 // falls, one jump over the plunge pool, rejoining the Valley Sprint (it skips the tunnel).
 #[rustfmt::skip]
 const WATERFALL: &[Wp] = &[
-    p(1040.0, 420.0, 1420.0, 16.0).sec("Waterfall Chute"),
-    p(1100.0, 408.0, 1440.0, 15.0),
-    p(1148.0, 390.0, 1470.0, 14.0),
-    p(1168.0, 368.0, 1510.0, 14.0),
-    p(1172.0, 356.0, 1545.0, 14.0),
-    p(1172.0, 360.0, 1575.0, 14.0).kicker(),
-    p(1172.0, 356.0, 1600.0, 16.0).gap(),
+    p(1040.0, 420.0, 1420.0, 24.0).sec("Waterfall Chute"),
+    p(1100.0, 408.0, 1440.0, 23.0),
+    p(1148.0, 390.0, 1468.0, 22.0),
+    p(1168.0, 368.0, 1508.0, 22.0),
+    p(1172.0, 356.0, 1545.0, 22.0),
+    p(1172.0, 360.0, 1575.0, 22.0).kicker(),
+    p(1172.0, 356.0, 1600.0, 22.0).gap(),
     p(1172.0, 292.0, 1650.0, 26.0).gap(),
     p(1172.0, 266.0, 1700.0, 26.0),
     p(1185.0, 225.0, 1735.0, 22.0),
@@ -499,12 +529,21 @@ fn build(id: PathId, pts: &[Wp]) -> Path {
         let h1 = jsmath::atan2(pf.tz, pf.tx);
         let h2 = jsmath::atan2(qf.tz, qf.tx);
         let d = jsmath::atan2(jsmath::sin(h2 - h1), jsmath::cos(h2 - h1));
-        curv[i] = d / fmax(1.0, 6.0 * STEP);
+        // On near-vertical stretches the heading is noise: no turn there.
+        let horiz = fmin(
+            jsmath::sqrt(pf.tx * pf.tx + pf.tz * pf.tz),
+            jsmath::sqrt(qf.tx * qf.tx + qf.tz * qf.tz),
+        );
+        curv[i] = if horiz < 0.35 {
+            0.0
+        } else {
+            d / fmax(1.0, 6.0 * STEP)
+        };
     }
     for i in 0..m {
         let mut sum = 0.0f64;
         let mut cnt = 0.0f64;
-        for c in &curv[i.saturating_sub(6)..=(i + 6).min(m - 1)] {
+        for c in &curv[i.saturating_sub(10)..=(i + 10).min(m - 1)] {
             sum += *c;
             cnt += 1.0;
         }
@@ -515,7 +554,10 @@ fn build(id: PathId, pts: &[Wp]) -> Path {
         let rm = jsmath::sqrt(rx * rx + rz * rz);
         rx /= fmax(rm, 1e-6);
         rz /= fmax(rm, 1e-6);
-        let bank = clamp(c * 900.0, -0.5, 0.5); // up to ~29 degrees in the tightest turns
+        // The bank a turn needs at the design speed: tan(bank) = v^2 / (g r), with v = 80 studs/s
+        // and g = 110, so v^2/g = 58 studs. A 100-stud-radius turn banks 30 degrees, a 300-stud
+        // one 11. (`libm::atan`: jsmath has no atan, and libm is what jsmath wraps.)
+        let bank = clamp(libm::atan(58.0 * c), -0.45, 0.45);
         // Rodrigues: rotate (rx, 0, rz) about the tangent by `bank`.
         let (tx, ty, tz) = (fr.tx, fr.ty, fr.tz);
         let (cb, sb) = (jsmath::cos(bank), jsmath::sin(bank));
@@ -666,10 +708,115 @@ fn build_course() -> Course {
         }
         s += 450.0;
     }
+    let ends = [
+        bfork.s,
+        bridge.merge.unwrap().s,
+        ffork.s,
+        falls.merge.unwrap().s,
+    ];
+    let stars = build_stars(&main, finish, &ends);
     Course {
         paths: [main, bridge, falls],
         finish,
         checkpoints,
+        stars,
         name: NAME,
+    }
+}
+
+/// Stars: learnable lines. On the main path, a row of three on the inside of each section's
+/// sharpest bend (the fast line, but tight against the wall and fighting the turn's pull). Only on
+/// the main route: a full set means passing up both shortcuts, so stars and the gold medal are two
+/// different goals. Sorted down the course.
+fn build_stars(main: &Path, finish: f64, ends: &[f64; 4]) -> Vec<Star> {
+    let fs = &main.frames;
+    let n = fs.len();
+    // Per section (in first-seen order; Luau keeps a hash, but the result is sorted anyway): the
+    // frame index (0-based) and the turn there.
+    let mut best: Vec<(&'static str, usize, f64)> = Vec::new();
+    // Luau (1-based): for i = 8, #fs - 8.
+    for i in 7..=n - 9 {
+        let f = &fs[i];
+        let mut clear = true;
+        for k in i as i64 - 12..=i as i64 + 12 {
+            if !fs[k.clamp(0, n as i64 - 1) as usize].floor {
+                clear = false;
+            }
+        }
+        // Not where the routes split or join: there the player is lining up for a route.
+        let at = i as f64 * STEP;
+        for &b in ends {
+            if at > b - 100.0 && at < b + 160.0 {
+                clear = false;
+            }
+        }
+        if clear && at < finish - 60.0 {
+            let (a, b) = (&fs[i - 6], &fs[i + 6]);
+            let turn = (b.tx - a.tx) * f.rx + (b.ty - a.ty) * f.ry + (b.tz - a.tz) * f.rz;
+            match best.iter_mut().find(|e| e.0 == f.section) {
+                None => best.push((f.section, i, turn)),
+                Some(cur) => {
+                    if turn.abs() > cur.2.abs() {
+                        cur.1 = i;
+                        cur.2 = turn;
+                    }
+                }
+            }
+        }
+    }
+    let mut stars = Vec::new();
+    for &(_, bi, turn) in &best {
+        let f = &fs[bi];
+        if turn.abs() > 0.05 {
+            let s0 = bi as f64 * STEP - 10.0;
+            let u = (if turn > 0.0 { 1.0 } else { -1.0 }) * (f.w / 2.0 - 5.0);
+            for k in 0..3 {
+                let s = s0 + k as f64 * 10.0;
+                let g = main.frame(s);
+                stars.push(Star {
+                    path: main.id,
+                    s,
+                    x: g.x + g.rx * u + g.ux * 3.0,
+                    y: g.y + g.ry * u + g.uy * 3.0,
+                    z: g.z + g.rz * u + g.uz * 3.0,
+                });
+            }
+        }
+    }
+    stars.sort_by(|p, q| p.s.total_cmp(&q.s));
+    stars
+}
+
+impl Course {
+    /// For a renderer: whether the side wall of `path` at track-space point (`f`, `u`) should be
+    /// left out because another path's floor runs under it there (where a branch leaves or
+    /// rejoins, so the way in is open). Port of `overOther` in play-store's RaceWorld.luau.
+    pub fn wall_open(&self, path: PathId, f: &Frame, u: f64) -> bool {
+        let (x, y, z) = (f.x + f.rx * u, f.y + f.ry * u, f.z + f.rz * u);
+        // Only points near a branch's ends are searched (branches only: main's ends are no mouth).
+        let mut near = false;
+        for q in &self.paths {
+            if q.id == PathId::Main {
+                continue;
+            }
+            for e in [&q.frames[0], &q.frames[q.frames.len() - 1]] {
+                let (dx, dy, dz) = (e.x - x, e.y - y, e.z - z);
+                if dx * dx + dy * dy + dz * dz < 250.0 * 250.0 {
+                    near = true;
+                }
+            }
+        }
+        if !near {
+            return false;
+        }
+        for q in &self.paths {
+            if q.id != path {
+                let (s, qu, qh, along) = q.nearest(x, y, z, 0.0, q.length);
+                if along < STEP && qh.abs() < 8.0 && qu.abs() < q.frame(s).w / 2.0 + 1.0 {
+                    return true;
+                }
+            }
+        }
+        false
     }
 }

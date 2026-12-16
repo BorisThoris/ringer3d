@@ -17,6 +17,8 @@ pub const DT: f64 = 1.0 / 60.0;
 pub const HZ: u32 = 60;
 /// Marble radius, studs.
 pub const R: f64 = 2.0;
+/// A star is picked up within this of the marble's centre.
+pub const STAR_R: f64 = 5.0;
 /// Gravity, studs/s^2 (lighter than Roblox's 196 so it feels like a marble, not a rock).
 pub const G: f64 = 110.0;
 /// Sideways acceleration at full steer.
@@ -65,6 +67,8 @@ pub enum Event {
     Finish,
     /// Onto another path (a fork taken, or a branch rejoining main).
     Path(PathId),
+    /// Picked up a star: its index in `Course::stars`.
+    Star(usize),
 }
 
 #[derive(Clone, Debug)]
@@ -90,6 +94,9 @@ pub struct State {
     pub respawns: u32,
     pub last_jump: bool,
     pub air_ticks: u32,
+    /// Which of `Course::stars` this run has picked up.
+    pub stars: Vec<bool>,
+    pub star_count: u32,
     /// What happened in the last step.
     pub events: Vec<Event>,
 }
@@ -140,6 +147,8 @@ impl State {
             respawns: 0,
             last_jump: false,
             air_ticks: 0,
+            stars: vec![false; course.stars.len()],
+            star_count: 0,
             events: Vec::new(),
         }
     }
@@ -188,6 +197,36 @@ impl State {
             s = fork.s + (merge.s - fork.s) * (self.s / p.length);
         }
         clamp(s / course.finish, 0.0, 1.0)
+    }
+
+    /// The chase camera's position (track-origin space) for a marble at `pos` moving along
+    /// `heading` (unit). On the ground it sits on the track itself, behind the marble (on the path
+    /// it forked from, if that's further back), so it follows the bends instead of cutting through
+    /// the walls on the inside of a curve; in the air it trails straight behind.
+    pub fn chase_camera(&self, pos: [f64; 3], heading: [f64; 3]) -> [f64; 3] {
+        let spd = self.speed();
+        let back = 18.0 + spd * 0.06;
+        let lift = 7.0 + spd * 0.02;
+        if self.air {
+            return [
+                pos[0] - heading[0] * back,
+                pos[1] - heading[1] * back + lift,
+                pos[2] - heading[2] * back,
+            ];
+        }
+        let course = Course::get();
+        let mut p = course.path(self.path);
+        let mut s = self.s - back;
+        if s < 0.0 {
+            if let Some(fork) = p.fork {
+                p = course.path(fork.path);
+                s += fork.s;
+            }
+        }
+        let f = p.frame(fmax(0.0, s));
+        let edge = fmax(0.0, f.w / 2.0 - 4.0);
+        let w = f.world(clamp(self.u * 0.7, -edge, edge), 0.0);
+        [w[0], w[1] + lift, w[2]]
     }
 
     /// The marble's pose for a renderer.
@@ -421,8 +460,27 @@ impl State {
             self.on_ground(input);
         }
         self.last_jump = input.jump;
-        // Checkpoints and the finish, by main-path distance.
         let course = Course::get();
+        // Stars: picked up when the marble passes through one.
+        let (x, y, z) = if self.air {
+            (self.px, self.py, self.pz)
+        } else {
+            let f = course.path(self.path).frame(self.s);
+            (
+                f.x + f.rx * self.u + f.ux * R,
+                f.y + f.ry * self.u + f.uy * R,
+                f.z + f.rz * self.u + f.uz * R,
+            )
+        };
+        for (i, star) in course.stars.iter().enumerate() {
+            let (dx, dy, dz) = (star.x - x, star.y - y, star.z - z);
+            if !self.stars[i] && dx * dx + dy * dy + dz * dz < STAR_R * STAR_R {
+                self.stars[i] = true;
+                self.star_count += 1;
+                self.events.push(Event::Star(i));
+            }
+        }
+        // Checkpoints and the finish, by main-path distance.
         if self.path == PathId::Main && !self.air {
             if let Some(&nxt) = course.checkpoints.get(self.checkpoint + 1) {
                 if self.s >= nxt {
