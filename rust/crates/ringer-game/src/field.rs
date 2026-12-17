@@ -9,18 +9,35 @@ use bevy::{
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
 
-pub const RING_RADIUS: f32 = 5.5;
-pub const BOUNDARY: f32 = 13.0;
-pub const TARGET_RADIUS: f32 = 0.16;
-pub const SHOOTER_RADIUS: f32 = 0.21;
-pub const TARGET_SPACING: f32 = 0.5;
-/// groundArt desk recipe: one tile covers 30 world units.
+/// groundArt desk recipe: one tile covers 30 world units (a renderer constant, not a rule).
 pub const WOOD_TILE: f32 = 30.0;
-pub const FOG: u32 = 0xcdb796;
-/// arenas.ts desk.sun.dir and colour; the three.js light is min(2.4, 2.2) * 0.6 + 0.35.
-pub const SUN_DIR: Vec3 = Vec3::new(7.0, 6.0, 7.7);
-pub const SUN_COLOR: u32 = 0xffe6c4;
-pub const SUN_INTENSITY: f32 = 2.2 * 0.6 + 0.35;
+/// GameView FOG_NEAR / FOG_FAR: the view's fog, the same on every field.
+pub const FOG_NEAR: f32 = 24.0;
+pub const FOG_FAR: f32 = 46.0;
+
+/// "#rrggbb" (arenas.rs, forge looks) to 0xrrggbb.
+pub fn hex(s: &str) -> u32 {
+    u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0xff00ff)
+}
+
+/// sRGB hex to linear RGB.
+pub fn lin(hex: u32) -> [f32; 3] {
+    let c = |v: u32| {
+        let s = (v & 255) as f32 / 255.0;
+        if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+    };
+    [c(hex >> 16), c(hex >> 8), c(hex)]
+}
+
+/// The arena's key light as arenaBuilder makes it: min(2.4, i) * 0.6 + 0.35.
+pub fn sun_intensity(arena: &ringer_core::arenas::Arena) -> f32 {
+    (arena.sun.1.min(2.4) * 0.6 + 0.35) as f32
+}
+
+pub fn sun_dir(arena: &ringer_core::arenas::Arena) -> Vec3 {
+    let d = arena.sun.2;
+    Vec3::new(d[0] as f32, d[1] as f32, d[2] as f32)
+}
 
 // ---- groundArt.ts tileable noise, ported 1:1 -----------------------------------------------
 fn ghash(x: i32, y: i32, seed: i32) -> f32 {

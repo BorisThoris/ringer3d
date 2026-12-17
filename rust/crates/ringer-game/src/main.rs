@@ -1,11 +1,12 @@
-//! `ringer-game [--scene field|closeup] [--time S] [--out DIR] [--size WxH] [--frames N] [--assets DIR] [--no-ink]`
-//! On the web the same options come from the page URL: `?scene=closeup&time=1.3`.
+//! `ringer-game [--scene match|closeup] [--autoplay] [--seed N] [--time S] [--out DIR] [--size WxH]
+//!  [--frames N] [--warm N] [--assets DIR] [--no-ink]`
+//! On the web the same options come from the page URL: `?autoplay=1&seed=7&scene=closeup`.
 
-use ringer_game::{run, Config, SceneKind};
+use ringer_game::{Config, SceneKind, run};
 
 fn apply(cfg: &mut Config, key: &str, val: &str) {
     match key {
-        "scene" => cfg.scene = if val == "closeup" { SceneKind::Closeup } else { SceneKind::Field },
+        "scene" => cfg.scene = if val == "closeup" { SceneKind::Closeup } else { SceneKind::Match },
         "time" => cfg.time = if val == "live" { None } else { val.parse().ok() },
         "out" => cfg.out = Some(val.to_string()),
         "size" => {
@@ -18,6 +19,8 @@ fn apply(cfg: &mut Config, key: &str, val: &str) {
         "warm" => cfg.warm_frames = val.parse().unwrap_or(cfg.warm_frames),
         "assets" => cfg.asset_root = val.to_string(),
         "ink" => cfg.ink = val != "0",
+        "autoplay" => cfg.autoplay = val != "0",
+        "seed" => cfg.seed = val.parse().unwrap_or(cfg.seed),
         _ => {}
     }
 }
@@ -32,15 +35,17 @@ fn main() {
     let mut i = 0;
     while i < args.len() {
         let key = args[i].trim_start_matches("--");
-        if key == "no-ink" {
-            cfg.ink = false;
-            i += 1;
-            continue;
+        match key {
+            "no-ink" => cfg.ink = false,
+            "autoplay" => cfg.autoplay = true,
+            _ => {
+                if let Some(val) = args.get(i + 1) {
+                    apply(&mut cfg, key, val);
+                }
+                i += 1;
+            }
         }
-        if let Some(val) = args.get(i + 1) {
-            apply(&mut cfg, key, val);
-        }
-        i += 2;
+        i += 1;
     }
     run(cfg);
 }
@@ -50,7 +55,7 @@ fn main() {
     let mut cfg = Config::default();
     if let Some(search) = web_sys::window().and_then(|w| w.location().search().ok()) {
         if let Ok(params) = web_sys::UrlSearchParams::new_with_str(&search) {
-            for key in ["scene", "time", "size", "ink"] {
+            for key in ["scene", "time", "size", "ink", "autoplay", "seed"] {
                 if let Some(v) = params.get(key) {
                     apply(&mut cfg, key, &v);
                 }

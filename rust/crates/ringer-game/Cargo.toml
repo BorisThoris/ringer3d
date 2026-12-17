@@ -20,7 +20,7 @@ webgl2 = ["bevy/webgl2"]
 webgpu = ["bevy/webgpu"]
 
 [dependencies]
-# Lean: no audio, UI, text, gltf, gizmos, picking or scenes for the render spike.
+# Lean: no audio, gltf, gizmos, picking or scenes. UI and text draw the HUD (script-drawn art).
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std",
     "async_executor",
@@ -41,15 +41,17 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_shader",
     "bevy_material",
     "bevy_light",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_text",
+    "bevy_sprite",
     "png",
     "hdr",
 ] }
+ringer-core = { path = "../ringer-core" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 bevy = { version = "=0.20.1", default-features = false, features = ["x11"] }
-# Also build wgpu's GL backend natively: the fallback where Vulkan/DX12 is missing (and the
-# only GPU path inside WSL, via Mesa's d3d12 driver).
-wgpu = { version = "=30.0.2", default-features = false, features = ["gles"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
