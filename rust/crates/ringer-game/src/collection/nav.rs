@@ -1,8 +1,7 @@
 //! No-mouse play for the economy and online screens: every tappable control carries a
-//! [`Control`] with a stable id (the same id across rebuilds), focus moves between controls with
-//! [`MenuNav`] directions (Steam Input's menu set, the controls layer, or the arrow keys here),
-//! and Select presses the focused one by putting a tap at its centre, so it takes exactly the
-//! road a mouse click takes. The focused control gets an outline.
+//! [`Control`] with a stable id (the same id across rebuilds) and joins the controls layer's
+//! focus ([`crate::controls::Focusable`]: one focus, one ring, every device). Confirm on the
+//! focused one puts a tap at its centre, so it takes exactly the road a mouse click takes.
 //!
 //! Text entry goes through one function, [`request_text`]: a screen asks for a field, the
 //! hardware keyboard types into [`TextEntry`] here, and a Deck on-screen keyboard (Steam's
@@ -12,36 +11,19 @@
 use bevy::{
     input::{
         ButtonState,
-        keyboard::{Key, KeyCode, KeyboardInput},
+        keyboard::{Key, KeyboardInput},
     },
     prelude::*,
     ui::{ComputedNode, UiGlobalTransform},
 };
 
 use super::kit::{self, UiPointer};
-use crate::platform::MenuNav;
+use crate::controls::{FocusActivated, Focusable};
 
 /// A control the pad / keyboard can reach. `id` is stable across rebuilds of its screen.
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct Control {
     pub id: String,
-}
-
-/// The focused control's id.
-#[derive(Resource, Default, Debug)]
-pub struct NavFocus {
-    pub id: Option<String>,
-}
-
-/// Arrow keys / Enter here send [`MenuNav`] (set false when another layer already maps the
-/// keyboard to menu actions, so a key does not move twice).
-#[derive(Resource, Debug)]
-pub struct KeysToNav(pub bool);
-
-impl Default for KeysToNav {
-    fn default() -> Self {
-        KeysToNav(true)
-    }
 }
 
 /// One text field being edited.
@@ -102,19 +84,9 @@ pub struct NavPlugin;
 
 impl Plugin for NavPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<NavFocus>()
-            .init_resource::<KeysToNav>()
-            .init_resource::<TextEntry>()
-            .add_systems(
-                Update,
-                (keys, focus_move)
-                    .chain()
-                    .in_set(NavSet)
-                    .after(crate::session::SessionSet)
-                    .run_if(resource_exists::<Messages<MenuNav>>),
-            )
-            .add_systems(PreUpdate, hold_shell_keys)
-            .add_systems(PostUpdate, outline);
+        app.init_resource::<TextEntry>()
+            .add_systems(Update, (keys, adopt, press).chain().in_set(NavSet).after(crate::session::SessionSet))
+            .add_systems(PreUpdate, hold_shell_keys);
     }
 }
 
@@ -136,96 +108,45 @@ fn hold_shell_keys(entry: Res<TextEntry>, focus: Option<ResMut<crate::ui::UiFocu
 #[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NavSet;
 
-/// The hardware keyboard: into the text field being edited, else arrows / Enter as MenuNav.
-fn keys(mut input: Option<MessageReader<KeyboardInput>>, mut entry: ResMut<TextEntry>, to_nav: Res<KeysToNav>, mut nav: MessageWriter<MenuNav>) {
+/// The hardware keyboard into the text field being edited (navigation is the controls layer's).
+fn keys(mut input: Option<MessageReader<KeyboardInput>>, mut entry: ResMut<TextEntry>) {
     let Some(input) = input.as_mut() else { return };
     for k in input.read() {
         if k.state != ButtonState::Pressed {
             continue;
         }
-        if let Some(r) = entry.active.as_mut().filter(|r| !r.done) {
-            match &k.logical_key {
-                Key::Character(s) => {
-                    for ch in s.chars().filter(|c| r.allow.keep(*c)) {
-                        if r.text.chars().count() < r.max_len {
-                            r.text.push(ch);
-                        }
+        let Some(r) = entry.active.as_mut().filter(|r| !r.done) else { continue };
+        match &k.logical_key {
+            Key::Character(s) => {
+                for ch in s.chars().filter(|c| r.allow.keep(*c)) {
+                    if r.text.chars().count() < r.max_len {
+                        r.text.push(ch);
                     }
                 }
-                Key::Backspace => {
-                    r.text.pop();
-                }
-                Key::Enter | Key::Escape => r.done = true,
-                _ => {}
             }
-            continue;
-        }
-        if !to_nav.0 {
-            continue;
-        }
-        let n = match k.key_code {
-            KeyCode::ArrowUp => MenuNav::Up,
-            KeyCode::ArrowDown => MenuNav::Down,
-            KeyCode::ArrowLeft => MenuNav::Left,
-            KeyCode::ArrowRight => MenuNav::Right,
-            KeyCode::Enter | KeyCode::Space => MenuNav::Select,
-            KeyCode::KeyQ => MenuNav::PrevTab,
-            KeyCode::KeyE => MenuNav::NextTab,
-            _ => continue,
-        };
-        nav.write(n);
-    }
-}
-
-/// Directions move the focus to the nearest control that way; Select taps it.
-fn focus_move(mut nav: MessageReader<MenuNav>, mut focus: ResMut<NavFocus>, mut p: Option<ResMut<UiPointer>>, q: Query<(&Control, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>) {
-    let live: Vec<(&str, Vec2)> = q.iter().filter(|(_, n, _, v)| v.get() && n.size().x > 0.0).map(|(c, n, t, _)| (c.id.as_str(), kit::centre(n, t))).collect();
-    if live.is_empty() {
-        nav.clear();
-        return;
-    }
-    let cur = focus.id.as_deref().and_then(|id| live.iter().find(|(i, _)| *i == id)).map(|(_, p)| *p);
-    for n in nav.read() {
-        let dir = match n {
-            MenuNav::Up => Vec2::NEG_Y,
-            MenuNav::Down => Vec2::Y,
-            MenuNav::Left => Vec2::NEG_X,
-            MenuNav::Right => Vec2::X,
-            MenuNav::Select => {
-                if let (Some(at), Some(p)) = (cur, p.as_mut()) {
-                    p.tap = Some((at, at));
-                }
-                continue;
+            Key::Backspace => {
+                r.text.pop();
             }
-            _ => continue,
-        };
-        let Some(from) = cur else {
-            // Nothing focused yet: the top-left control.
-            focus.id = live.iter().min_by(|a, b| (a.1.y * 4.0 + a.1.x).total_cmp(&(b.1.y * 4.0 + b.1.x))).map(|(i, _)| i.to_string());
-            continue;
-        };
-        let best = live
-            .iter()
-            .filter_map(|(id, p)| {
-                let d = *p - from;
-                let along = d.dot(dir);
-                (along > 4.0).then(|| (*id, along + 2.5 * (d - dir * along).length()))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((id, _)) = best {
-            focus.id = Some(id.to_string());
+            Key::Enter | Key::Escape => r.done = true,
+            _ => {}
         }
     }
 }
 
-/// The focused control wears an outline (the skin may restyle it).
-fn outline(mut commands: Commands, focus: Res<NavFocus>, q: Query<(Entity, &Control, Has<Outline>)>) {
-    for (e, c, has) in &q {
-        let want = focus.id.as_deref() == Some(c.id.as_str());
-        if want && !has {
-            commands.entity(e).insert(Outline { width: Val::Px(4.0), offset: Val::Px(3.0), color: kit::color(kit::YELLOW) });
-        } else if !want && has {
-            commands.entity(e).remove::<Outline>();
+/// Every control joins the one focus (screen scope: these screens are the screen).
+fn adopt(mut commands: Commands, q: Query<Entity, (With<Control>, Without<Focusable>)>) {
+    for e in &q {
+        commands.entity(e).insert(Focusable::default());
+    }
+}
+
+/// Confirm on a focused control taps its centre.
+fn press(msgs: Option<MessageReader<FocusActivated>>, mut p: Option<ResMut<UiPointer>>, q: Query<(&ComputedNode, &UiGlobalTransform), With<Control>>) {
+    let Some(mut msgs) = msgs else { return };
+    for m in msgs.read() {
+        if let (Ok((n, t)), Some(p)) = (q.get(m.0), p.as_mut()) {
+            let at = kit::centre(n, t);
+            p.tap = Some((at, at));
         }
     }
 }

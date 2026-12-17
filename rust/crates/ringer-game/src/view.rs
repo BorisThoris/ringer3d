@@ -83,6 +83,11 @@ pub struct CamRig {
     pub ready: bool,
     /// Menus over the field: a slow orbit over the whole table.
     pub orbit: bool,
+    /// The player's own camera (the `Camera` stick, `Zoom`): yaw offset (reset each turn),
+    /// pitch offset and a zoom factor on top of where the game puts the camera.
+    pub user_yaw: f32,
+    pub user_pitch: f32,
+    pub user_zoom: f32,
 }
 
 pub struct ViewPlugin {
@@ -100,7 +105,7 @@ impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ViewOptions { ink: self.ink })
             .insert_resource(MatchView::default())
-            .insert_resource(CamRig { yaw: 0.0, pitch: 0.62, dist: 6.4, target: Vec3::ZERO, ready: false, orbit: false })
+            .insert_resource(CamRig { yaw: 0.0, pitch: 0.62, dist: 6.4, target: Vec3::ZERO, ready: false, orbit: false, user_yaw: 0.0, user_pitch: 0.0, user_zoom: 1.0 })
             .init_resource::<GuideCap>()
             .add_plugins(crate::arena_look::ArenaLookPlugin)
             .add_systems(Startup, spawn_camera);
@@ -148,7 +153,11 @@ pub fn cascades() -> CascadeShadowConfigBuilder {
 }
 
 /// The one camera (also the UI's), there from the first frame so menus draw before any field.
-fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<crate::Stats>) {
+fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<crate::Stats>, deck: Option<Res<crate::controls::DeckProfile>>) {
+    // The graphics preset (a Deck runs 2x MSAA and a 1024 shadow map; the desktop 4x / 2048).
+    let preset = deck.map(|d| d.preset).unwrap_or_default();
+    let msaa = if preset.msaa() >= 4 { Msaa::Sample4 } else { Msaa::Sample2 };
+    commands.insert_resource(bevy::light::DirectionalLightShadowMap { size: preset.shadow_map() });
     let fog = Color::srgb_u8(0xcd, 0xb7, 0x96);
     let mut cam = commands.spawn((
         Camera3d::default(),
@@ -157,7 +166,7 @@ fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: Res
         Projection::Perspective(PerspectiveProjection { fov: 48f32.to_radians(), near: 0.05, far: 400.0, ..default() }),
         Transform::from_xyz(0.0, 8.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
         Hdr,
-        Msaa::Sample4,
+        msaa,
         Tonemapping::AcesFitted,
         // three's ACESFilmic scales by exposure / 0.6 before the fit: ev100 -1 gives 1/0.6.
         bevy::camera::Exposure { ev100: -1.0 },
@@ -472,8 +481,29 @@ fn camera_rig(
     mut cams: Query<&mut Transform, With<MainCam>>,
     marbles: Query<&Transform, (With<MarbleBody>, Without<MainCam>)>,
     view: Res<MatchView>,
+    actions: Option<Res<crate::controls::ActionState>>,
+    set: Option<Res<crate::controls::ActiveActionSet>>,
+    mut turn: Local<Option<(usize, u32)>>,
 ) {
     let Ok(mut cam) = cams.single_mut() else { return };
+    // The player's camera: the right stick orbits and tilts, Zoom (d-pad up/down, R/F) zooms.
+    // The orbit goes back to the game's view on every new turn.
+    {
+        let dt = time.delta_secs().min(0.1);
+        let key = (s.m.current, s.m.shots_taken);
+        if *turn != Some(key) {
+            *turn = Some(key);
+            rig.user_yaw = 0.0;
+        }
+        let in_match = set.as_ref().is_none_or(|a| a.current() == crate::controls::ActionSetKind::Match);
+        if let (Some(a), true, false) = (actions.as_ref(), in_match, rig.orbit) {
+            let c = a.axis(crate::controls::Action::Camera);
+            rig.user_yaw += c.x * 1.8 * dt;
+            rig.user_pitch = (rig.user_pitch - c.y * 0.9 * dt).clamp(-0.35, 0.45);
+            let z = a.value(crate::controls::Action::Zoom);
+            rig.user_zoom = (rig.user_zoom * (1.0 - z * 0.9 * dt)).clamp(0.6, 1.8);
+        }
+    }
     // A held pointer pins the camera, so a drag maps steadily onto the table.
     if g.active() {
         return;
@@ -532,7 +562,7 @@ fn camera_rig(
     rig.yaw += dy * k;
     rig.pitch += (want_pitch - rig.pitch) * k;
     rig.dist += (want_dist - rig.dist) * k;
-    let (yaw, pitch, dist) = (rig.yaw, rig.pitch, rig.dist);
+    let (yaw, pitch, dist) = (rig.yaw + rig.user_yaw, (rig.pitch + rig.user_pitch).clamp(0.2, 1.3), rig.dist * rig.user_zoom);
     let pos = rig.target + Vec3::new(yaw.cos() * pitch.cos(), pitch.sin(), yaw.sin() * pitch.cos()) * dist;
     *cam = Transform::from_translation(pos).looking_at(rig.target, Vec3::Y);
 }

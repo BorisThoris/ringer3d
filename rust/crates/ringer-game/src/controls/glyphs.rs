@@ -363,7 +363,8 @@ fn build_prompts(
                 if let Some(f) = &g.fonts {
                     let dark = style == GlyphStyle::Keyboard;
                     let col = if dark { Color::srgb_u8(0x17, 0x12, 0x1f) } else { Color::WHITE };
-                    let fs = if text.chars().count() > 2 { hgt * 0.36 } else { hgt * 0.46 };
+                    // Never under 14 px (Deck legibility), even on the short bumper pills.
+                    let fs = (if text.chars().count() > 2 { hgt * 0.36 } else { hgt * 0.46 }).max(14.0);
                     let t = commands
                         .spawn((Text::new(text), TextFont { font: FontSource::Handle(f.title.clone()), font_size: FontSize::Px(fs), weight: FontWeight(800), ..default() }, TextColor(col), Node { margin: UiRect::bottom(Val::Px(hgt * 0.06)), ..default() }))
                         .id();

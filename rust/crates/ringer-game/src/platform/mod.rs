@@ -15,10 +15,9 @@
 //! - rich presence from [`PresenceState`] (screens set it; scores fill in during a match);
 //! - Steam Cloud: keep-newest sync of the three saves at start, write-through after changes
 //!   (2.5 s debounce, as the TS did) and a final push on exit;
-//! - Steam Input: the `ring` action set drives aim/power/shoot, the `menu` set becomes [`MenuNav`];
+//! - Steam Input is read by the controls layer (`crate::controls::actions`), one road for every pad;
 //! - Steam Deck: `UiScale(DECK_UI_SCALE)`; the overlay's invite dialog on [`InviteFriends`].
 
-pub mod pad;
 pub mod store;
 
 use bevy::prelude::*;
@@ -122,19 +121,6 @@ pub struct RaceFinished {
 /// Open the platform's invite dialog for the current lobby (Steam overlay), if any.
 #[derive(Message, Clone, Copy, Debug, Default)]
 pub struct InviteFriends;
-
-/// Menu navigation from a controller (Steam Input `menu` set), for any screen to read.
-#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MenuNav {
-    Up,
-    Down,
-    Left,
-    Right,
-    Select,
-    Back,
-    PrevTab,
-    NextTab,
-}
 
 // ---- Game events out (for the economy) --------------------------------------------------
 
@@ -251,19 +237,16 @@ impl Plugin for PlatformPlugin {
             .init_resource::<Awards>()
             .init_resource::<RaceRecord>()
             .init_resource::<MatchWatch>()
-            .init_resource::<pad::PadState>()
             .add_message::<PlatformMsg>()
             .add_message::<WalletChanged>()
             .add_message::<ProgressChanged>()
             .add_message::<TradedUp>()
             .add_message::<RaceFinished>()
             .add_message::<InviteFriends>()
-            .add_message::<MenuNav>()
             .add_message::<ShotResolved>()
             .add_message::<MatchFinished>()
             .add_systems(PreStartup, (cloud_pull, deck_scale, log_platform))
             .add_systems(First, poll)
-            .add_systems(Update, pad::pad_input.before(SessionSet))
             .add_systems(Update, race_bridge.run_if(resource_exists::<Messages<crate::race_mode::RaceFinished>>).before(PlatformSet))
             .add_systems(Update, (watch_match, game_events, presence_sync, invite).chain().in_set(PlatformSet).after(SessionSet))
             .add_systems(Last, cloud_push);
@@ -478,7 +461,7 @@ fn race_bridge(mut from: MessageReader<crate::race_mode::RaceFinished>, mut to: 
             star_total: r.star_total,
         };
         let log = serde_json::to_string(&*r.log).unwrap_or_default();
-        to.write(RaceFinished { result, course_version: r.course_version, log, beat_rival: false });
+        to.write(RaceFinished { result, course_version: r.course_version, log, beat_rival: r.beat_rival });
     }
 }
 

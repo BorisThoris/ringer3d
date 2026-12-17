@@ -104,6 +104,8 @@ pub struct RaceFinished {
     pub respawns: u32,
     pub new_best: bool,
     pub log: Arc<InputLog>,
+    /// A rival ghost ran and had not finished when this run did (ghosts step in lockstep).
+    pub beat_rival: bool,
 }
 
 /// What the person is pressing this frame (devices write it; the tick reads it).
@@ -618,7 +620,9 @@ fn finish(run: &mut RaceRun, saves: &mut RaceSaves, finished: &mut MessageWriter
         log.len()
     );
     run.result = Some(RaceResult { time, medal, coins, reduced, stars, star_total, new_best, prev_best, finish_split });
+    let beat_rival = run.ghosts.iter().find(|g| !g.best).is_some_and(|g| !g.p.st.finished);
     finished.write(RaceFinished {
+        beat_rival,
         course_version: track::VERSION,
         time,
         finish_tick: tick,

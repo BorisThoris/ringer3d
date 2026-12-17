@@ -212,8 +212,22 @@ fn navigate(
 
 /// Off the match screen, or with an overlay up, pointer input belongs to the UI only; the
 /// session is paused off the match screen.
-fn modal_state(state: Res<State<Screen>>, mut f: ResMut<UiFocus>, mut s: ResMut<Session>, mut rig: ResMut<crate::view::CamRig>, overlays: Query<(), With<crate::ui::OverlayRoot>>) {
+fn modal_state(
+    state: Res<State<Screen>>,
+    mut f: ResMut<UiFocus>,
+    mut s: ResMut<Session>,
+    mut rig: ResMut<crate::view::CamRig>,
+    overlays: Query<(), With<crate::ui::OverlayRoot>>,
+    set: Option<ResMut<crate::controls::ActiveActionSet>>,
+) {
     let in_match = *state.get() == Screen::Match;
+    // Menus everywhere but the match (the focus layer adds Menu over a match's overlays).
+    let want = if in_match { crate::controls::ActionSetKind::Match } else { crate::controls::ActionSetKind::Menu };
+    if let Some(mut set) = set {
+        if set.requested != want {
+            set.requested = want;
+        }
+    }
     if rig.orbit == in_match {
         rig.orbit = !in_match;
     }

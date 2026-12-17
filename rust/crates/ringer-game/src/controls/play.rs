@@ -1,6 +1,7 @@
 //! The match from a gamepad or the keyboard (the pointer road stays in input.rs):
 //!  - the aim starts at the nearest target from the shooter; the `Aim` stick's x turns it
-//!    (`AIM_RATE` rad/s at full tilt), `FineAim` held turns it at `FINE` of that;
+//!    (`AIM_RATE` rad/s at full tilt, times the settings' aim sensitivity 0.4..2), `FineAim`
+//!    held turns it at `FINE` of that;
 //!  - the `Power` trigger sets the power (the deepest pull since it was last released; a fresh
 //!    pull starts over) and the power stays latched when it is let go; `Shoot` fires;
 //!  - with nothing latched, hold `Shoot` to charge (`CHARGE_RATE`) and release to fire;
@@ -95,6 +96,11 @@ pub fn start_aim(s: &Session) -> f64 {
         .unwrap_or_else(|| (-sz).atan2(-sx))
 }
 
+/// The settings' aim sensitivity (1 without settings), kept in the slider's range.
+pub fn aim_sensitivity(s: Option<&crate::persist::GameSettings>) -> f64 {
+    s.map(|g| g.s.aim_sensitivity).filter(|v| v.is_finite()).unwrap_or(1.0).clamp(0.4, 2.0)
+}
+
 /// Who plays on this device (online: the platform's PlayContext; offline seat 0).
 fn local_seat(ctx: Option<&crate::platform::PlayContext>) -> usize {
     ctx.map(|c| c.local_seat).unwrap_or(HUMAN)
@@ -108,6 +114,7 @@ pub fn match_controls(
     last: Res<LastDevice>,
     ctx: Option<Res<crate::platform::PlayContext>>,
     ui: Option<Res<crate::ui::UiFocus>>,
+    settings: Option<Res<crate::persist::GameSettings>>,
     mut pad: ResMut<PadShot>,
     mut s: ResMut<Session>,
     mut gesture: Option<ResMut<Gesture>>,
@@ -161,7 +168,7 @@ pub fn match_controls(
     if eff == 0.0 {
         pad.acc = 0.0;
     } else {
-        let rate = AIM_RATE * if a.value(Action::FineAim) > 0.5 { FINE } else { 1.0 };
+        let rate = AIM_RATE * aim_sensitivity(settings.as_deref()) * if a.value(Action::FineAim) > 0.5 { FINE } else { 1.0 };
         pad.acc -= eff * rate * dt / quant::ANGLE;
         let step = pad.acc.trunc();
         pad.acc -= step;

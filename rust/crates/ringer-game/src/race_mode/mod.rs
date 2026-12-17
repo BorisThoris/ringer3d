@@ -129,6 +129,15 @@ pub fn run(cfg: crate::Config) {
         info!("ringer: race fx {fx:?}");
     }
     app.insert_resource(fx);
+    // The rest of the game round the race: saves, the platform (Steam, awards, boards, the
+    // economy's race pay), breakables (the marble shoves props, wall hits throw splinters), and
+    // the action layer in its Race set (Steam Input, pads, keyboard, the Deck).
+    app.insert_resource(crate::platform::Saves::new(crate::persist::store_for(cfg.data.as_deref(), cfg.automated())))
+        .insert_resource(crate::controls::ActiveActionSet::new(crate::controls::ActionSetKind::Race))
+        .add_plugins(crate::persist::PersistPlugin)
+        .add_plugins(crate::platform::GamePlatformPlugins { shell: false })
+        .add_plugins(crate::breakables::BreakablesPlugin)
+        .add_plugins(crate::controls::ControlsPlugin);
     app.insert_resource(FxClock { t: cfg.time.unwrap_or(0.0), fixed: cfg.time.is_some() })
         .insert_resource(crate::Stats::default())
         .add_plugins(RaceModePlugin { autoplay })

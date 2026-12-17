@@ -43,12 +43,6 @@ pub struct PadPlayPlugin {
 
 impl Plugin for PadPlayPlugin {
     fn build(&self, app: &mut App) {
-        // Offscreen match runs have no UiKit, but `audio::ui_sounds` reads `UiEvent` unguarded and
-        // panics there. Registering the (empty) message keeps this test driver running; the real
-        // fix belongs in audio.rs (run_if the message exists).
-        if !app.world().contains_resource::<Messages<crate::ui::UiEvent>>() {
-            app.add_message::<crate::ui::UiEvent>();
-        }
         app.insert_resource(PadPlay { style: self.style, turn: None, since: 0.0, step: 0, shots: 0, over_at: None, result_shot: false, confirmed: None })
             .add_systems(Startup, connect)
             .add_systems(PreUpdate, sim::flush.before(bevy::input::InputSystems))

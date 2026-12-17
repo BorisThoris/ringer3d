@@ -49,7 +49,9 @@ fn build(mut ui: UiKit, gs: Res<GameSettings>) {
     ui.label(row, "Your name");
     let t = ui.text(row, &s.player_name, 24.0, true, ink());
     ui.commands.entity(t).insert((NameField { editing: None, before: s.player_name.clone() }, Node { min_width: Val::Px(200.0), ..default() }));
-    ui.button_quiet(row, "Change", "set.name");
+    let change = ui.button_quiet(row, "Change", "set.name");
+    // Confirming it from a pad on a Deck brings up Steam's floating keyboard (controls/deck.rs).
+    ui.commands.entity(change).insert(crate::controls::TextField { mode: ringer_steam::input::KeyboardMode::SingleLine });
     ui.label(p, &format!("Shooter: {}", super::play::marble_name(&s.marble)));
     ui.choice(p, "Aim guide", &["Full", "Short", "Off"], GUIDES.iter().position(|g| *g == s.guide).unwrap_or(0), "set.guide");
     ui.heading(p, "Graphics");
@@ -130,7 +132,8 @@ pub fn type_key(name: &mut String, key: &Key) -> Option<bool> {
 fn typing(
     mut ev: MessageReader<UiEvent>,
     mut keys: MessageReader<KeyboardInput>,
-    pads: Query<&Gamepad>,
+    actions: Option<Res<crate::controls::ActionState>>,
+    last: Option<Res<crate::controls::LastDevice>>,
     mut f: ResMut<UiFocus>,
     mut gs: ResMut<GameSettings>,
     mut field: Query<(&mut NameField, &mut Text)>,
@@ -157,11 +160,14 @@ fn typing(
                 finish = type_key(name, &k.logical_key);
             }
         }
-        // (The press that opened the field is not also the one that closes it.)
-        for p in pads.iter().filter(|_| !started) {
-            if p.just_pressed(GamepadButton::South) || p.just_pressed(GamepadButton::Start) {
+        // A pad (any road: gilrs, Steam Input) keeps with A / Start and undoes with B. Only a
+        // pad's: the keyboard's Space and Backspace are typing here. (The press that opened the
+        // field is not also the one that closes it.)
+        let pad = last.is_some_and(|l| l.device == crate::controls::InputDevice::Gamepad);
+        if let (Some(a), true, false) = (actions.as_ref(), pad, started) {
+            if a.just_pressed(crate::controls::Action::Confirm) || a.just_pressed(crate::controls::Action::Pause) {
                 finish = Some(true);
-            } else if p.just_pressed(GamepadButton::East) {
+            } else if a.just_pressed(crate::controls::Action::Back) {
                 finish = Some(false);
             }
         }

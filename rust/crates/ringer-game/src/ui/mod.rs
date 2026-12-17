@@ -15,18 +15,16 @@
 //!     for e in ev.read() { if e.action == "race.start" { /* ... */ } }
 //! }
 //! ```
-//! Every widget sends a [`UiEvent`] (its action string and value) when used. Focus moves with
-//! the arrow keys / WASD / d-pad / left stick to the nearest widget in that direction; Enter,
-//! Space or the gamepad's south button presses; left/right change a focused slider or chip
-//! row; Esc or the east button sends [`NavBack`]. An [`overlay`](UiKit::overlay) (pause menu,
-//! result card, dialog) is modal: only its widgets take focus and pointer.
+//! Every widget sends a [`UiEvent`] (its action string and value) when used. Pad and keyboard
+//! focus is the controls layer's (`crate::controls::focus`): every widget is a `Focusable`
+//! (scope = its overlay layer, sliders claim left/right), so there is one focus and one ring
+//! for every screen; Confirm presses, Back sends [`NavBack`]. An [`overlay`](UiKit::overlay)
+//! (pause menu, result card, dialog) is modal: only its widgets take focus and pointer.
 
 use bevy::{
     ecs::system::SystemParam,
     input::{
         ButtonState,
-        gamepad::{Gamepad, GamepadButton},
-        keyboard::{KeyCode, KeyboardInput},
         mouse::{MouseButton, MouseButtonInput},
         touch::{TouchInput, TouchPhase},
     },
@@ -129,7 +127,6 @@ pub struct UiFocus {
     cursor: Vec2,
     touch: Option<u64>,
     dragging: Option<Entity>,
-    stick_ready: bool,
     /// A press landed on a widget, or a modal layer is up: the game must not aim with it.
     pub block_game: bool,
     /// Set by screens while a modal layer is open (pause menu, result card).
@@ -149,7 +146,7 @@ impl Plugin for UiKitPlugin {
             .add_message::<UiEvent>()
             .add_message::<NavBack>()
             .add_systems(PreStartup, make_theme)
-            .add_systems(Update, (ui_pointer, ui_keys, ui_visuals).chain().in_set(UiSet));
+            .add_systems(Update, (adopt_focus, ui_pointer, focus_events, ui_visuals).chain().in_set(UiSet).after(crate::controls::focus::FocusSet));
     }
 }
 
@@ -253,7 +250,7 @@ impl UiKit<'_, '_> {
     }
 
     fn widget(&mut self, parent: Entity, art: Handle<Image>, node: Node, w: Widget) -> Entity {
-        let e = self.commands.spawn((node, sliced(art), w, Outline::new(Val::Px(4.0), Val::Px(3.0), Color::NONE))).id();
+        let e = self.commands.spawn((node, sliced(art), w)).id();
         self.commands.entity(parent).add_child(e);
         e
     }
@@ -458,6 +455,7 @@ fn ui_pointer(
     mut buttons: MessageReader<MouseButtonInput>,
     mut touches: MessageReader<TouchInput>,
     mut f: ResMut<UiFocus>,
+    mut focus: Option<ResMut<crate::controls::FocusState>>,
     widgets: WidgetQ,
     parents: Query<&ChildOf>,
     layers: Query<(&Layer, &InheritedVisibility)>,
@@ -465,6 +463,9 @@ fn ui_pointer(
     mut rows: Query<&mut ChipRow>,
     mut out: MessageWriter<UiEvent>,
 ) {
+    if let Some(fs) = &focus {
+        f.focused = fs.focused;
+    }
     let mut evs = Vec::new();
     for c in cursor.read() {
         f.cursor = c.position;
@@ -504,6 +505,9 @@ fn ui_pointer(
                 f.pressed = h;
                 if let Some(e) = h {
                     f.focused = Some(e);
+                    if let Some(fs) = focus.as_mut() {
+                        fs.focused = Some(e);
+                    }
                     if ws.get(e).is_ok_and(|w| matches!(w.kind, WidgetKind::Slider { .. })) {
                         f.dragging = Some(e);
                         slide_to(e, p, &live, &mut ws, &mut out);
@@ -589,128 +593,45 @@ fn nudge(e: Entity, dir: i32, ws: &mut Query<&mut Widget>, rows: &mut Query<&mut
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Key {
-    Dir(Vec2),
-    Press,
-    Back,
+/// Every widget joins the controls layer's focus: scope = its overlay layer, sliders claim
+/// left/right (they arrive as `FocusNudge`).
+fn adopt_focus(mut commands: Commands, q: Query<(Entity, &Widget), Without<crate::controls::Focusable>>, parents: Query<&ChildOf>, layers: Query<(&Layer, &InheritedVisibility)>) {
+    for (e, w) in &q {
+        let scope = layer_of(e, &parents, &layers);
+        let claims_left_right = matches!(w.kind, WidgetKind::Slider { .. });
+        commands.entity(e).insert(crate::controls::Focusable { scope, claims_left_right, ..default() });
+    }
 }
 
+/// The controls layer's focus messages on UiKit widgets: Confirm presses, left/right nudge a
+/// slider, Back is [`NavBack`]. Nothing while a text field has the keyboard.
 #[allow(clippy::too_many_arguments)]
-fn ui_keys(
-    mut keys: MessageReader<KeyboardInput>,
-    pads: Query<&Gamepad>,
-    mut f: ResMut<UiFocus>,
-    widgets: WidgetQ,
-    parents: Query<&ChildOf>,
-    layers: Query<(&Layer, &InheritedVisibility)>,
+fn focus_events(
+    activated: Option<MessageReader<crate::controls::FocusActivated>>,
+    nudges: Option<MessageReader<crate::controls::FocusNudge>>,
+    backs: Option<MessageReader<crate::controls::FocusBack>>,
+    f: Res<UiFocus>,
     mut ws: Query<&mut Widget>,
     mut rows: Query<&mut ChipRow>,
     mut out: MessageWriter<UiEvent>,
     mut back: MessageWriter<NavBack>,
 ) {
+    let (Some(mut activated), Some(mut nudges), Some(mut backs)) = (activated, nudges, backs) else { return };
     if f.editing {
-        keys.clear();
+        activated.clear();
+        nudges.clear();
+        backs.clear();
         return;
     }
-    let mut got = Vec::new();
-    for k in keys.read() {
-        if k.state != ButtonState::Pressed {
-            continue;
-        }
-        got.push(match k.key_code {
-            KeyCode::ArrowUp | KeyCode::KeyW => Key::Dir(Vec2::new(0.0, -1.0)),
-            KeyCode::ArrowDown | KeyCode::KeyS => Key::Dir(Vec2::new(0.0, 1.0)),
-            KeyCode::ArrowLeft | KeyCode::KeyA => Key::Dir(Vec2::new(-1.0, 0.0)),
-            KeyCode::ArrowRight | KeyCode::KeyD => Key::Dir(Vec2::new(1.0, 0.0)),
-            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space => Key::Press,
-            KeyCode::Escape | KeyCode::Backspace => Key::Back,
-            _ => continue,
-        });
+    for a in activated.read() {
+        activate(a.0, &mut ws, &mut rows, &mut out);
     }
-    let mut stick = Vec2::ZERO;
-    for pad in &pads {
-        for (b, k) in [
-            (GamepadButton::DPadUp, Key::Dir(Vec2::new(0.0, -1.0))),
-            (GamepadButton::DPadDown, Key::Dir(Vec2::new(0.0, 1.0))),
-            (GamepadButton::DPadLeft, Key::Dir(Vec2::new(-1.0, 0.0))),
-            (GamepadButton::DPadRight, Key::Dir(Vec2::new(1.0, 0.0))),
-            (GamepadButton::South, Key::Press),
-            (GamepadButton::East, Key::Back),
-            (GamepadButton::Start, Key::Back),
-        ] {
-            if pad.just_pressed(b) {
-                got.push(k);
-            }
-        }
-        stick += pad.left_stick();
+    for n in nudges.read() {
+        nudge(n.entity, n.dir, &mut ws, &mut rows, &mut out);
     }
-    // The stick moves focus once per push past half-way.
-    if stick.length() > 0.6 {
-        if f.stick_ready {
-            f.stick_ready = false;
-            let d = if stick.x.abs() > stick.y.abs() { Vec2::new(stick.x.signum(), 0.0) } else { Vec2::new(0.0, -stick.y.signum()) };
-            got.push(Key::Dir(d));
-        }
-    } else if stick.length() < 0.3 {
-        f.stick_ready = true;
+    if backs.read().count() > 0 {
+        back.write(NavBack);
     }
-    if got.is_empty() {
-        return;
-    }
-    let live = live(&widgets, &parents, &layers);
-    // Focus lost (screen changed, widget gone): start at the first widget, top-left.
-    if f.focused.is_none_or(|e| !live.iter().any(|l| l.0 == e)) {
-        f.focused = None;
-    }
-    for k in got {
-        match k {
-            Key::Back => {
-                back.write(NavBack);
-            }
-            Key::Press => {
-                if let Some(e) = f.focused {
-                    activate(e, &mut ws, &mut rows, &mut out);
-                } else {
-                    f.focused = first(&live);
-                }
-            }
-            Key::Dir(d) => {
-                let Some(cur) = f.focused else {
-                    f.focused = first(&live);
-                    continue;
-                };
-                if d.y == 0.0 && nudge(cur, d.x as i32, &mut ws, &mut rows, &mut out) {
-                    continue;
-                }
-                if let Some(n) = neighbour(&live, cur, d) {
-                    f.focused = Some(n);
-                }
-            }
-        }
-    }
-}
-
-fn first(live: &[(Entity, Vec2, Vec2)]) -> Option<Entity> {
-    live.iter().min_by(|a, b| (a.1.y, a.1.x).partial_cmp(&(b.1.y, b.1.x)).unwrap_or(std::cmp::Ordering::Equal)).map(|l| l.0)
-}
-
-/// The nearest widget in direction `d` (a cone around it, distance weighted off-axis).
-pub fn neighbour(live: &[(Entity, Vec2, Vec2)], cur: Entity, d: Vec2) -> Option<Entity> {
-    let (_, c, _) = *live.iter().find(|l| l.0 == cur)?;
-    live.iter()
-        .filter(|l| l.0 != cur)
-        .filter_map(|(e, p, _)| {
-            let v = *p - c;
-            let along = v.dot(d);
-            if along <= 4.0 {
-                return None;
-            }
-            let side = (v - d * along).length();
-            Some((*e, along + side * 2.5))
-        })
-        .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
-        .map(|x| x.0)
 }
 
 /// Focus ring, chip and toggle art, slider fill and value text follow the widgets' state.
@@ -719,18 +640,12 @@ fn ui_visuals(
     f: Res<UiFocus>,
     theme: Option<Res<UiTheme>>,
     mut toggles: Query<(&Widget, &mut ImageNode), Changed<Widget>>,
-    mut outlines: Query<(Entity, &mut Outline), With<Widget>>,
     all: Query<&Widget>,
     mut texts: Query<(&ValueText, &mut Text)>,
     mut fills: Query<(&SliderFill, &mut Node)>,
 ) {
     let Some(theme) = theme else { return };
-    for (e, mut o) in &mut outlines {
-        let want = if f.focused == Some(e) { rgb(SUN) } else { Color::NONE };
-        if o.color != want {
-            o.color = want;
-        }
-    }
+    let _ = &f;
     for (w, mut img) in &mut toggles {
         if let WidgetKind::Toggle(on) = w.kind {
             let want = if on { &theme.chip_on } else { &theme.chip };
@@ -783,6 +698,7 @@ mod tests {
 
     #[test]
     fn focus_moves_to_the_nearest_widget_in_a_direction() {
+        use crate::controls::focus::{FocusRect, nearest};
         let mut w = World::new();
         let a = w.spawn_empty().id();
         let b = w.spawn_empty().id();
@@ -790,11 +706,12 @@ mod tests {
         let d = w.spawn_empty().id();
         // a b
         // c   d (d further right)
-        let live = vec![(a, Vec2::new(100.0, 100.0), Vec2::splat(50.0)), (b, Vec2::new(300.0, 100.0), Vec2::splat(50.0)), (c, Vec2::new(100.0, 250.0), Vec2::splat(50.0)), (d, Vec2::new(500.0, 260.0), Vec2::splat(50.0))];
-        assert_eq!(neighbour(&live, a, Vec2::X), Some(b));
-        assert_eq!(neighbour(&live, a, Vec2::Y), Some(c));
-        assert_eq!(neighbour(&live, c, Vec2::X), Some(d));
-        assert_eq!(neighbour(&live, b, Vec2::NEG_Y), None);
+        let r = |e: Entity, x: f32, y: f32| FocusRect { entity: e, rect: Rect::from_center_size(Vec2::new(x, y), Vec2::splat(50.0)), anchor: Vec2::new(x, y), order: 0, claims_left_right: false };
+        let live = vec![r(a, 100.0, 100.0), r(b, 300.0, 100.0), r(c, 100.0, 250.0), r(d, 500.0, 260.0)];
+        assert_eq!(nearest(&live, a, Vec2::X), Some(b));
+        assert_eq!(nearest(&live, a, Vec2::Y), Some(c));
+        assert_eq!(nearest(&live, c, Vec2::X), Some(d));
+        assert_eq!(nearest(&live, b, Vec2::NEG_Y), None);
         assert_eq!(snap(0.8 + 0.05, 0.0, 1.0, 0.05), 0.85);
         assert_eq!(snap(1.2, 0.0, 1.0, 0.05), 1.0);
     }

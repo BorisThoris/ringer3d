@@ -354,3 +354,52 @@ fn rumble_and_the_deck_keyboard_go_through_steam_input_when_present() {
     assert_eq!(app.world().resource::<KeyboardRequests>().shown, vec![(KeyboardMode::SingleLine, [400, 300, 480, 60])]);
     assert!(pads.calls().contains(&PadCall::Keyboard(KeyboardMode::SingleLine, [400, 300, 480, 60])));
 }
+
+// ---- Steam Input drives one shot, once -------------------------------------------------------
+
+#[derive(Resource, Default)]
+struct Intents(Vec<(usize, f64)>);
+
+fn count_intents(mut msgs: MessageReader<ringer_game::session::ShotIntent>, mut out: ResMut<Intents>) {
+    for m in msgs.read() {
+        out.0.push((m.seat, m.shot.power));
+    }
+}
+
+/// A Steam Input controller (the `ring` set) pulls the power trigger, presses and releases
+/// shoot: exactly one ShotIntent goes out (the platform layer once wrote its own as well), at the
+/// trigger's power.
+#[test]
+fn a_steam_input_shot_is_sent_once() {
+    use ringer_game::platform::{PlatformPlugin, PlatformRes, Saves};
+    use ringer_steam::{NullPlatform, PadFrame, catalog::SET_RING};
+    let setup = MatchSetup { seed: 7, ..default() };
+    let p = NullPlatform::default();
+    let feed = p.pad_feed();
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, InputPlugin)).insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
+    app.insert_resource(PlatformRes(Box::new(p))).insert_resource(Saves::new(Box::new(ringer_game::platform::MemStore::default())));
+    app.add_plugins(SessionPlugin { setup: setup.clone() });
+    app.world_mut().resource_mut::<Session>().bot_budget_ms = 0.0;
+    app.add_plugins((PlatformPlugin, ControlsCorePlugin));
+    app.init_resource::<Intents>().add_systems(Update, count_intents.after(ringer_game::session::SessionSet));
+    let frame = |power: f32, shoot: bool, stick: f32| PadFrame { analog: vec![("aim", [stick, 0.0]), ("power", [power, 0.0])], buttons: vec![("shoot", shoot)] };
+    // Wait for the person's turn.
+    for _ in 0..600 {
+        app.update();
+        let s = app.world().resource::<Session>();
+        if s.m.phase == Phase::Aim && s.m.current == HUMAN {
+            break;
+        }
+    }
+    // Engage with the stick, pull the trigger to 0.6, let go, press and release shoot.
+    let script: Vec<PadFrame> = [(0.0, false, 0.4)].into_iter().chain(std::iter::repeat_n((0.6, false, 0.0), 5)).chain(std::iter::repeat_n((0.0, false, 0.0), 3)).chain(std::iter::repeat_n((0.0, true, 0.0), 3)).chain(std::iter::repeat_n((0.0, false, 0.0), 30)).map(|(p, s, x)| frame(p, s, x)).collect();
+    for f in script {
+        feed.set(&SET_RING, Some(f));
+        app.update();
+    }
+    let mine: Vec<_> = app.world().resource::<Intents>().0.iter().filter(|(seat, _)| *seat == HUMAN).cloned().collect();
+    assert_eq!(mine.len(), 1, "one press, one shot: {mine:?}");
+    assert!((mine[0].1 - 0.6).abs() < 2e-3, "the trigger's power: {mine:?}");
+    assert_eq!(app.world().resource::<Session>().shots.len(), 1);
+}

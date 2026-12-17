@@ -71,6 +71,29 @@ fn apply_settings_events(mut ev: MessageReader<crate::ui::UiEvent>, mut s: ResMu
     }
 }
 
+/// Marble Mountain from the action layer: Steer, Throttle, Brake, Jump and Respawn under the
+/// Race set (Steam Input's race set, gilrs pads, the keyboard), Confirm / Back on the results.
+/// The race's own raw gamepad read steps aside (`owns_gamepad`).
+fn race_controls(actions: Res<ActionState>, set: Res<ActiveActionSet>, run: Option<Res<crate::race_mode::RaceRun>>, mut race: ResMut<crate::race_mode::RaceActions>) {
+    race.owns_gamepad = true;
+    if set.current() != ActionSetKind::Race {
+        return;
+    }
+    let finished = run.is_some_and(|r| r.phase == crate::race_mode::RacePhase::Finished);
+    let a = &*actions;
+    let i = crate::race_mode::RaceIntent {
+        steer: a.value(Action::Steer),
+        push: a.value(Action::Throttle),
+        brake: a.value(Action::Brake),
+        jump: a.pressed(Action::Jump),
+        jump_pressed: a.just_pressed(Action::Jump),
+        respawn_pressed: a.just_pressed(Action::Respawn),
+        again: finished && (a.just_pressed(Action::Confirm) || a.just_pressed(Action::Pause)),
+        leave: finished && a.just_pressed(Action::Back),
+    };
+    race.intent.merge(&i);
+}
+
 /// Actions, device tracking, match controls, rumble and the Deck layer: no UI, no assets, so a
 /// headless test app (MinimalPlugins + InputPlugin) can run it.
 pub struct ControlsCorePlugin;
@@ -100,7 +123,8 @@ impl Plugin for ControlsCorePlugin {
                     rumble::play_rumble.after(rumble::from_session).after(play::match_controls),
                 ),
             )
-            .add_systems(Update, apply_settings_events.run_if(resource_exists::<Messages<crate::ui::UiEvent>>));
+            .add_systems(Update, apply_settings_events.run_if(resource_exists::<Messages<crate::ui::UiEvent>>))
+            .add_systems(Update, race_controls.run_if(resource_exists::<crate::race_mode::RaceActions>).before(crate::race_mode::RaceSet::Input));
     }
 }
 

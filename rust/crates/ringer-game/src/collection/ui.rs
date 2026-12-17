@@ -214,39 +214,36 @@ fn taps(
     }
 }
 
-/// A gamepad (Steam Input's menu set) on these screens: shoulder buttons change tab, B closes
-/// the reveal, then the screens. The d-pad / stick and A move and press the focus (nav.rs).
+/// Pad and keyboard on these screens (the controls layer): the tab buttons (shoulders, Q/E)
+/// change tab, Back closes the reveal, then the screens; Confirm also closes the reveal. The
+/// d-pad / stick and Confirm move and press the focus (nav.rs).
 fn pad_nav(
-    mut nav: MessageReader<crate::platform::MenuNav>,
+    tabs: Option<MessageReader<crate::controls::TabStep>>,
+    backs: Option<MessageReader<crate::controls::FocusBack>>,
+    actions: Option<Res<crate::controls::ActionState>>,
     mut screen: ResMut<CollectionScreen>,
     mut presence: ResMut<PresenceState>,
     mut reveal: ResMut<Reveal>,
 ) {
-    use crate::platform::MenuNav as N;
-    for n in nav.read() {
-        if !screen.open || screen.spin.is_some() {
-            continue;
+    let steps: Vec<i32> = tabs.map(|mut t| t.read().map(|s| s.0).collect()).unwrap_or_default();
+    let back = backs.is_some_and(|mut b| b.read().count() > 0);
+    if !screen.open || screen.spin.is_some() {
+        return;
+    }
+    if reveal.id.is_some() {
+        if back || actions.is_some_and(|a| a.just_pressed(crate::controls::Action::Confirm)) {
+            reveal.id = None;
         }
-        if reveal.id.is_some() {
-            if matches!(n, N::Select | N::Back) {
-                reveal.id = None;
-            }
-            continue;
-        }
-        let at = TABS.iter().position(|(t, _)| *t == screen.tab).unwrap_or(0);
-        match n {
-            N::PrevTab => {
-                screen.tab = TABS[(at + TABS.len() - 1) % TABS.len()].0;
-                screen.selected.clear();
-            }
-            N::NextTab => {
-                screen.tab = TABS[(at + 1) % TABS.len()].0;
-                screen.selected.clear();
-            }
-            N::Back => close(&mut screen, &mut presence),
-            // Directions and Select move / press the focus (nav.rs).
-            _ => {}
-        }
+        return;
+    }
+    for step in steps {
+        let at = TABS.iter().position(|(t, _)| *t == screen.tab).unwrap_or(0) as i32;
+        let n = TABS.len() as i32;
+        screen.tab = TABS[((at + step) % n + n) as usize % TABS.len()].0;
+        screen.selected.clear();
+    }
+    if back {
+        close(&mut screen, &mut presence);
     }
 }
 

@@ -71,6 +71,26 @@ struct Local {
     events: Vec<PlatformEvent>,
 }
 
+/// A scripted Steam Input controller for tests: what [`Platform::input_frame`] answers for an
+/// action set (by name). Empty = no Steam controller (the default).
+#[derive(Clone, Default)]
+pub struct PadFeed(Arc<Mutex<BTreeMap<&'static str, PadFrame>>>);
+
+impl PadFeed {
+    /// The frame the set answers from now on (None: the set has no controller).
+    pub fn set(&self, set: &ActionSet, frame: Option<PadFrame>) {
+        let mut m = self.0.lock().unwrap();
+        match frame {
+            Some(f) => {
+                m.insert(set.name, f);
+            }
+            None => {
+                m.remove(set.name);
+            }
+        }
+    }
+}
+
 /// See the module docs. `NullPlatform::default()` is a lone, signed-out player (id 0) on its own hub.
 #[derive(Default)]
 pub struct NullPlatform {
@@ -79,9 +99,14 @@ pub struct NullPlatform {
     me: u64,
     signed_in: bool,
     local: Mutex<Local>,
+    pad: PadFeed,
 }
 
 impl NullPlatform {
+    /// The scripted controller this platform reports through `input_frame` (tests).
+    pub fn pad_feed(&self) -> PadFeed {
+        self.pad.clone()
+    }
     fn id(&self) -> RequestId {
         RequestId(self.next.fetch_add(1, Ordering::Relaxed) + 1)
     }
@@ -407,8 +432,8 @@ impl Platform for NullPlatform {
     }
     fn timeline_state(&self, _: &str) {}
 
-    fn input_frame(&self, _: &ActionSet) -> Option<PadFrame> {
-        None
+    fn input_frame(&self, set: &ActionSet) -> Option<PadFrame> {
+        self.pad.0.lock().unwrap().get(set.name).cloned()
     }
     fn input_bindings(&self) -> bool {
         false

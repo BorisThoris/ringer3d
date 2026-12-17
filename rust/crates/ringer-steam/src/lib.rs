@@ -32,7 +32,7 @@ pub mod presence;
 
 pub use lobby::{LobbyMeta, LobbyMode, LobbyQuery, LobbySummary};
 pub use moments::Marker;
-pub use null::{NullHub, NullPlatform};
+pub use null::{NullHub, NullPlatform, PadFeed};
 
 #[cfg(all(feature = "steam", not(target_arch = "wasm32")))]
 mod steam;

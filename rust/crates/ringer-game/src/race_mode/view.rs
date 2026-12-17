@@ -342,7 +342,7 @@ fn per_run(
     let u = uniform_for(&look, r, 0.5, &scene.lit);
     let material = marble_mats.add(MarbleMaterial { u, sky: scene.sky.clone(), ground: scene.ground.clone() });
     commands
-        .spawn((Transform::from_translation(run.cur), Visibility::default(), RaceMarble { material: material.clone(), rot: Quat::IDENTITY, ground_y: run.cur.y - r }, PerRun, RaceEntity))
+        .spawn((Transform::from_translation(run.cur), Visibility::default(), RaceMarble { material: material.clone(), rot: Quat::IDENTITY, ground_y: run.cur.y - r }, crate::breakables::BreakPusher { radius: r }, PerRun, RaceEntity))
         .with_children(|p| {
             p.spawn((Mesh3d(scene.kit.proxy.clone()), MeshMaterial3d(material), Transform::from_scale(Vec3::splat(r))));
             p.spawn((Mesh3d(scene.kit.hull.clone()), MeshMaterial3d(scene.kit.ink.clone()), Transform::from_scale(Vec3::splat(r * 1.14)), NotShadowCaster));

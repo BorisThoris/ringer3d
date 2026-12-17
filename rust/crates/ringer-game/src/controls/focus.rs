@@ -187,6 +187,7 @@ pub fn focus_nav(
     mut tabs: MessageWriter<TabStep>,
     mut nudge: MessageWriter<FocusNudge>,
     mut osk: MessageWriter<OnScreenKeyboard>,
+    ui: Option<Res<crate::ui::UiFocus>>,
     mut seen_device_changes: Local<u32>,
 ) {
     let (live, top) = gather(&q);
@@ -203,7 +204,9 @@ pub fn focus_nav(
         f.ring = last.device == InputDevice::Gamepad;
     }
     let menu = set.current() == ActionSetKind::Menu;
-    if live.is_empty() || !menu {
+    // A text field has the keyboard: WASD, Backspace and Enter are typing, not navigation.
+    let typing = ui.as_ref().is_some_and(|u| u.editing);
+    if live.is_empty() || !menu || typing {
         f.live = live;
         return;
     }
