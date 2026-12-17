@@ -1,0 +1,403 @@
+{
+ "protocolVersion": 2,
+ "messages": [
+  {
+   "name": "start-minigolf",
+   "json": "{\"t\":\"start\",\"config\":{\"seed\":123456789,\"arena\":\"minigolf\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}],\"map\":{\"arena\":\"minigolf\",\"difficulty\":\"hard\",\"seed\":7,\"name\":\"Windmill Putt\",\"pieces\":[{\"kind\":\"wall\",\"x\":-2.275,\"z\":-2.337,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":-0.772,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":2.337,\"z\":-2.275,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":0.799,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":2.275,\"z\":2.337,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":2.37,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":-2.337,\"z\":2.275,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":3.94,\"skin\":\"rail\"},{\"kind\":\"hole\",\"x\":0.664,\"z\":3.25,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"hole\",\"x\":-3.25,\"z\":0.664,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"hole\",\"x\":-0.664,\"z\":-3.25,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"hole\",\"x\":3.25,\"z\":-0.664,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"bumper\",\"x\":-6.329,\"z\":5.551,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"bumper\",\"x\":-5.551,\"z\":-6.329,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"bumper\",\"x\":6.329,\"z\":-5.551,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"bumper\",\"x\":5.551,\"z\":6.329,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"zone\",\"x\":4.328,\"z\":-0.24,\"r\":0.45,\"effect\":\"boost\",\"a\":1.515,\"skin\":\"pad\"},{\"kind\":\"zone\",\"x\":0.24,\"z\":4.328,\"r\":0.45,\"effect\":\"boost\",\"a\":3.086,\"skin\":\"pad\"},{\"kind\":\"zone\",\"x\":-4.328,\"z\":0.24,\"r\":0.45,\"effect\":\"boost\",\"a\":4.657,\"skin\":\"pad\"},{\"kind\":\"zone\",\"x\":-0.24,\"z\":-4.328,\"r\":0.45,\"effect\":\"boost\",\"a\":6.227,\"skin\":\"pad\"},{\"kind\":\"wall\",\"x\":0.995,\"z\":7.131,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":3.003,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":-7.131,\"z\":0.995,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":4.574,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":-0.995,\"z\":-7.131,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":6.145,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":7.131,\"z\":-0.995,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":7.715,\"skin\":\"rail\"}]}},\"seats\":{\"host-1\":0,\"guest-2\":1,\"bot-1\":2}}"
+  },
+  {
+   "name": "sync-minigolf",
+   "json": "{\"t\":\"sync\",\"n\":6,\"snapshot\":{\"layout\":{\"targets\":[{\"id\":0,\"x\":0.32555,\"y\":0.15979,\"z\":-0.37448},{\"id\":1,\"x\":0.03266,\"y\":0.15979,\"z\":0.36358},{\"id\":2,\"x\":-0.38687,\"y\":0.15979,\"z\":2.61535},{\"id\":4,\"x\":-0.6022,\"y\":0.15979,\"z\":0.11469},{\"id\":5,\"x\":-5.34832,\"y\":0.15979,\"z\":-1.09983},{\"id\":6,\"x\":-1.35349,\"y\":0.15979,\"z\":2.23928},{\"id\":7,\"x\":0.13926,\"y\":0.15979,\"z\":0.68785},{\"id\":8,\"x\":3.37325,\"y\":0.15979,\"z\":1.68349},{\"id\":9,\"x\":-1.92862,\"y\":0.15979,\"z\":2.84066},{\"id\":10,\"x\":-0.02647,\"y\":0.15979,\"z\":-0.50404},{\"id\":12,\"x\":0,\"y\":0.15979,\"z\":-1.5}],\"shooter\":{\"id\":100,\"x\":2.35537,\"y\":0.20979,\"z\":0.91287}},\"scores\":[0,2,0],\"captured\":[[],[11,3],[]],\"current\":1,\"firstShotOfTurn\":false,\"shotsTaken\":6,\"dryShots\":0,\"phase\":\"aim\",\"winners\":[]}}"
+  },
+  {
+   "name": "hash-minigolf",
+   "json": "{\"t\":\"hash\",\"n\":6,\"hash\":\"d625edb5:0,2,0:1\"}"
+  },
+  {
+   "name": "shot-minigolf",
+   "json": "{\"t\":\"shot\",\"seat\":0,\"n\":0,\"shot\":{\"placeAngle\":1.4207963267948966,\"aimAngle\":4.4372889803846896,\"power\":0.55,\"spin\":-0.42}}"
+  },
+  {
+   "name": "start-desk",
+   "json": "{\"t\":\"start\",\"config\":{\"seed\":2024,\"arena\":\"desk\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}],\"map\":{\"arena\":\"desk\",\"difficulty\":\"medium\",\"seed\":3,\"name\":\"Midnight Ledger\",\"pieces\":[{\"kind\":\"zone\",\"x\":1.867,\"z\":-4.921,\"r\":0.926,\"effect\":\"slick\",\"a\":0,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"zone\",\"x\":-1.867,\"z\":4.921,\"r\":0.926,\"effect\":\"slick\",\"a\":3.142,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"zone\",\"x\":2.744,\"z\":2.478,\"r\":1.011,\"effect\":\"slick\",\"a\":0,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"zone\",\"x\":-2.744,\"z\":-2.478,\"r\":1.011,\"effect\":\"slick\",\"a\":3.142,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"bump\",\"x\":0.408,\"z\":6.413,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin-silver\"},{\"kind\":\"bump\",\"x\":-0.408,\"z\":-6.413,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin-silver\"},{\"kind\":\"bump\",\"x\":-2.14,\"z\":-6.279,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"bump\",\"x\":2.14,\"z\":6.279,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"bump\",\"x\":-1.111,\"z\":7.348,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"bump\",\"x\":1.111,\"z\":-7.348,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"ridge\",\"x1\":-3.31,\"z1\":2.754,\"x2\":-3.218,\"z2\":3.164,\"r\":0.028,\"skin\":\"paperclip\"},{\"kind\":\"ridge\",\"x1\":3.31,\"z1\":-2.754,\"x2\":3.218,\"z2\":-3.164,\"r\":0.028,\"skin\":\"paperclip\"},{\"kind\":\"ridge\",\"x1\":4.917,\"z1\":1.357,\"x2\":3.523,\"z2\":2.497,\"r\":0.07,\"skin\":\"pencil\"},{\"kind\":\"ridge\",\"x1\":-4.917,\"z1\":-1.357,\"x2\":-3.523,\"z2\":-2.497,\"r\":0.07,\"skin\":\"pencil\"},{\"kind\":\"zone\",\"x\":6.103,\"z\":2.883,\"r\":0.611,\"effect\":\"sticky\",\"a\":0,\"k\":1.7,\"skin\":\"coffee\"},{\"kind\":\"zone\",\"x\":-6.103,\"z\":-2.883,\"r\":0.611,\"effect\":\"sticky\",\"a\":3.142,\"k\":1.7,\"skin\":\"coffee\"},{\"kind\":\"wall\",\"x\":-3.525,\"z\":2.054,\"len\":1.176,\"thick\":0.38,\"h\":0.5,\"a\":4.185,\"skin\":\"book\"},{\"kind\":\"wall\",\"x\":3.525,\"z\":-2.054,\"len\":1.176,\"thick\":0.38,\"h\":0.5,\"a\":7.327,\"skin\":\"book\"},{\"kind\":\"post\",\"x\":-2.839,\"z\":-2.429,\"r\":0.38,\"h\":0.85,\"skin\":\"mug\"},{\"kind\":\"post\",\"x\":2.839,\"z\":2.429,\"r\":0.38,\"h\":0.85,\"skin\":\"mug\"},{\"kind\":\"wall\",\"x\":-1.687,\"z\":-7.977,\"len\":1.117,\"thick\":0.38,\"h\":0.5,\"a\":-0.208,\"skin\":\"book\"},{\"kind\":\"wall\",\"x\":1.687,\"z\":7.977,\"len\":1.117,\"thick\":0.38,\"h\":0.5,\"a\":2.934,\"skin\":\"book\"}]}},\"seats\":{\"host-1\":0,\"guest-2\":1,\"bot-1\":2}}"
+  },
+  {
+   "name": "sync-desk",
+   "json": "{\"t\":\"sync\",\"n\":6,\"snapshot\":{\"layout\":{\"targets\":[{\"id\":0,\"x\":1.81329,\"y\":0.15979,\"z\":1.42344},{\"id\":1,\"x\":0.3228,\"y\":0.15979,\"z\":-0.64939},{\"id\":2,\"x\":2.55313,\"y\":0.15979,\"z\":-1.4147},{\"id\":3,\"x\":3.86414,\"y\":0.15979,\"z\":-0.96868},{\"id\":4,\"x\":-2.201,\"y\":0.15979,\"z\":-1.64734},{\"id\":5,\"x\":-3.48201,\"y\":0.15979,\"z\":-0.28467},{\"id\":6,\"x\":-1.06019,\"y\":0.15979,\"z\":-1.25961},{\"id\":7,\"x\":1.95436,\"y\":0.15979,\"z\":-1.25809},{\"id\":8,\"x\":1.35104,\"y\":0.15979,\"z\":-0.17351},{\"id\":9,\"x\":-2.60153,\"y\":0.15979,\"z\":0.20021},{\"id\":10,\"x\":-0.67588,\"y\":0.15979,\"z\":-3.58541},{\"id\":11,\"x\":2.18656,\"y\":0.15979,\"z\":-1.58807},{\"id\":12,\"x\":0,\"y\":0.15979,\"z\":-1.5}],\"shooter\":null,\"props\":[{\"i\":16,\"x\":-3.525,\"z\":2.054,\"a\":4.185},{\"i\":17,\"x\":3.35693,\"z\":-1.92084,\"a\":-5.95587},{\"i\":18,\"x\":-2.6608,\"z\":-2.37651,\"a\":0},{\"i\":19,\"x\":2.839,\"z\":2.429,\"a\":0},{\"i\":20,\"x\":-1.687,\"z\":-7.977,\"a\":-0.208},{\"i\":21,\"x\":1.687,\"z\":7.977,\"a\":2.934}]},\"scores\":[0,0,0],\"captured\":[[],[],[]],\"current\":2,\"firstShotOfTurn\":true,\"shotsTaken\":6,\"dryShots\":6,\"phase\":\"aim\",\"winners\":[]}}"
+  },
+  {
+   "name": "hash-desk",
+   "json": "{\"t\":\"hash\",\"n\":6,\"hash\":\"db571aba:0,0,0:2\"}"
+  },
+  {
+   "name": "shot-desk",
+   "json": "{\"t\":\"shot\",\"seat\":2,\"n\":0,\"shot\":{\"placeAngle\":5.609586531581287,\"aimAngle\":8.62607918517108,\"power\":0.55,\"spin\":-0.42}}"
+  },
+  {
+   "name": "start-sand",
+   "json": "{\"t\":\"start\",\"config\":{\"seed\":99,\"arena\":\"sand\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}],\"map\":{\"arena\":\"sand\",\"difficulty\":\"easy\",\"seed\":11,\"name\":\"Dune Shore\",\"pieces\":[{\"kind\":\"zone\",\"x\":0.928,\"z\":6.467,\"r\":1.001,\"effect\":\"sticky\",\"a\":0,\"k\":1.8,\"skin\":\"wetsand\"},{\"kind\":\"zone\",\"x\":-0.928,\"z\":-6.467,\"r\":1.001,\"effect\":\"sticky\",\"a\":3.142,\"k\":1.8,\"skin\":\"wetsand\"},{\"kind\":\"bump\",\"x\":-6.583,\"z\":-6.63,\"r\":0.132,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":6.583,\"z\":6.63,\"r\":0.132,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":2.222,\"z\":-7.556,\"r\":0.145,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":-2.222,\"z\":7.556,\"r\":0.145,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":1.485,\"z\":-8.591,\"r\":0.088,\"sink\":0.6,\"skin\":\"pebble\"},{\"kind\":\"bump\",\"x\":-1.485,\"z\":8.591,\"r\":0.088,\"sink\":0.6,\"skin\":\"pebble\"},{\"kind\":\"wall\",\"x\":7.637,\"z\":-3.002,\"len\":1.837,\"thick\":0.24,\"h\":0.24,\"a\":1.196,\"skin\":\"driftwood\"},{\"kind\":\"wall\",\"x\":-7.637,\"z\":3.002,\"len\":1.837,\"thick\":0.24,\"h\":0.24,\"a\":4.338,\"skin\":\"driftwood\"}]}},\"seats\":{\"host-1\":0,\"guest-2\":1,\"bot-1\":2}}"
+  },
+  {
+   "name": "sync-sand",
+   "json": "{\"t\":\"sync\",\"n\":6,\"snapshot\":{\"layout\":{\"targets\":[{\"id\":0,\"x\":0.97491,\"y\":0.15979,\"z\":0.92311},{\"id\":1,\"x\":0.37797,\"y\":0.15979,\"z\":-1.88913},{\"id\":2,\"x\":0.99678,\"y\":0.15979,\"z\":-0.08534},{\"id\":3,\"x\":1.19731,\"y\":0.15979,\"z\":1.26269},{\"id\":4,\"x\":-0.31589,\"y\":0.15979,\"z\":0.3326},{\"id\":5,\"x\":-0.72479,\"y\":0.15979,\"z\":0.75268},{\"id\":6,\"x\":-1.5,\"y\":0.15979,\"z\":0},{\"id\":7,\"x\":-0.08272,\"y\":0.15979,\"z\":0.57339},{\"id\":8,\"x\":0,\"y\":0.15979,\"z\":1},{\"id\":9,\"x\":0,\"y\":0.15979,\"z\":1.5},{\"id\":10,\"x\":4.0347,\"y\":0.15979,\"z\":-0.21578},{\"id\":11,\"x\":0,\"y\":0.15979,\"z\":-1},{\"id\":12,\"x\":0,\"y\":0.15979,\"z\":-1.5}],\"shooter\":null,\"props\":[{\"i\":8,\"x\":7.637,\"z\":-3.002,\"a\":1.196},{\"i\":9,\"x\":-7.637,\"z\":3.002,\"a\":4.338}]},\"scores\":[0,0,0],\"captured\":[[],[],[]],\"current\":0,\"firstShotOfTurn\":true,\"shotsTaken\":6,\"dryShots\":6,\"phase\":\"aim\",\"winners\":[]}}"
+  },
+  {
+   "name": "hash-sand",
+   "json": "{\"t\":\"hash\",\"n\":6,\"hash\":\"dd556b67:0,0,0:0\"}"
+  },
+  {
+   "name": "shot-sand",
+   "json": "{\"t\":\"shot\",\"seat\":0,\"n\":0,\"shot\":{\"placeAngle\":1.4207963267948966,\"aimAngle\":4.4372889803846896,\"power\":0.55,\"spin\":-0.42}}"
+  },
+  {
+   "name": "start-nomap",
+   "json": "{\"t\":\"start\",\"config\":{\"seed\":5,\"arena\":\"schoolyard\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}]},\"seats\":{\"host-1\":0,\"guest-2\":1}}"
+  },
+  {
+   "name": "hello",
+   "json": "{\"t\":\"hello\",\"name\":\"Gus\",\"marble\":\"tide\",\"version\":2}"
+  },
+  {
+   "name": "hello-v1",
+   "json": "{\"t\":\"hello\",\"name\":\"Old\",\"marble\":\"tide\",\"version\":1}"
+  },
+  {
+   "name": "roster",
+   "json": "{\"t\":\"roster\",\"roster\":[{\"peerId\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"ready\":true,\"isHost\":true},{\"peerId\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"ready\":false,\"isHost\":false},{\"peerId\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"ready\":true,\"isHost\":false,\"isBot\":true,\"botProfile\":\"skilled\"}],\"arena\":\"culdesac\",\"difficulty\":\"hard\",\"mapSeed\":42}"
+  },
+  {
+   "name": "roster-old",
+   "json": "{\"t\":\"roster\",\"roster\":[{\"peerId\":\"h\",\"name\":\"H\",\"marble\":\"ember\",\"ready\":true,\"isHost\":true}],\"arena\":\"schoolyard\"}"
+  },
+  {
+   "name": "ready",
+   "json": "{\"t\":\"ready\",\"ready\":true}"
+  },
+  {
+   "name": "aim",
+   "json": "{\"t\":\"aim\",\"seat\":1,\"aim\":{\"placeAngle\":1.5707963267948966,\"aimAngle\":-1.2345678901234567,\"power\":0.3333333333333333,\"spin\":-0.5}}"
+  },
+  {
+   "name": "emote",
+   "json": "{\"t\":\"emote\",\"seat\":0,\"id\":\"gg\"}"
+  },
+  {
+   "name": "seatLost",
+   "json": "{\"t\":\"seatLost\",\"seat\":1,\"botProfile\":\"skilled\"}"
+  },
+  {
+   "name": "kick",
+   "json": "{\"t\":\"kick\",\"reason\":\"Your game version is different from the host's. Update and try again.\"}"
+  },
+  {
+   "name": "ping",
+   "json": "{\"t\":\"ping\",\"ts\":1234.5678}"
+  },
+  {
+   "name": "pong",
+   "json": "{\"t\":\"pong\",\"ts\":1e+21}"
+  },
+  {
+   "name": "pong-tiny",
+   "json": "{\"t\":\"pong\",\"ts\":1e-7}"
+  },
+  {
+   "name": "c-list",
+   "json": "{\"t\":\"list\"}"
+  },
+  {
+   "name": "c-create",
+   "json": "{\"t\":\"create\",\"name\":\"Test ring\",\"hostName\":\"Hosty\",\"arena\":\"sand\",\"maxPlayers\":2,\"private\":false,\"version\":2}"
+  },
+  {
+   "name": "c-join-code",
+   "json": "{\"t\":\"join\",\"code\":\"ABCD\",\"name\":\"Gus\",\"version\":2}"
+  },
+  {
+   "name": "c-join-id",
+   "json": "{\"t\":\"join\",\"roomId\":\"r-1\",\"name\":\"Gus\",\"version\":2}"
+  },
+  {
+   "name": "c-update",
+   "json": "{\"t\":\"update\",\"players\":2,\"started\":true,\"arena\":\"sand\"}"
+  },
+  {
+   "name": "c-relay",
+   "json": "{\"t\":\"relay\",\"to\":\"host-1\",\"data\":{\"t\":\"ping\",\"ts\":1}}"
+  },
+  {
+   "name": "c-leave",
+   "json": "{\"t\":\"leave\"}"
+  },
+  {
+   "name": "s-welcome",
+   "json": "{\"t\":\"welcome\",\"peerId\":\"p-1\",\"iceServers\":[{\"urls\":[\"stun:stun.l.google.com:19302\"]}]}"
+  },
+  {
+   "name": "s-welcome-bare",
+   "json": "{\"t\":\"welcome\",\"peerId\":\"p-1\"}"
+  },
+  {
+   "name": "s-rooms",
+   "json": "{\"t\":\"rooms\",\"rooms\":[{\"id\":\"r-1\",\"code\":\"ABCD\",\"name\":\"Test ring\",\"arena\":\"sand\",\"players\":1,\"maxPlayers\":2,\"private\":false,\"started\":false,\"hostName\":\"Hosty\",\"version\":2}]}"
+  },
+  {
+   "name": "s-created",
+   "json": "{\"t\":\"created\",\"room\":{\"id\":\"r-1\",\"code\":\"ABCD\",\"name\":\"Test ring\",\"arena\":\"sand\",\"players\":1,\"maxPlayers\":2,\"private\":false,\"started\":false,\"hostName\":\"Hosty\",\"version\":2}}"
+  },
+  {
+   "name": "s-joined",
+   "json": "{\"t\":\"joined\",\"room\":{\"id\":\"r-1\",\"code\":\"ABCD\",\"name\":\"Test ring\",\"arena\":\"sand\",\"players\":1,\"maxPlayers\":2,\"private\":false,\"started\":false,\"hostName\":\"Hosty\",\"version\":2},\"hostId\":\"host-1\"}"
+  },
+  {
+   "name": "s-peer-joined",
+   "json": "{\"t\":\"peer-joined\",\"peerId\":\"guest-2\",\"name\":\"Gus\"}"
+  },
+  {
+   "name": "s-peer-left",
+   "json": "{\"t\":\"peer-left\",\"peerId\":\"guest-2\"}"
+  },
+  {
+   "name": "s-room-closed",
+   "json": "{\"t\":\"room-closed\"}"
+  },
+  {
+   "name": "s-signal",
+   "json": "{\"t\":\"signal\",\"from\":\"host-1\",\"data\":{\"kind\":\"offer\",\"sdp\":{\"type\":\"offer\",\"sdp\":\"v=0\"}}}"
+  },
+  {
+   "name": "s-relay",
+   "json": "{\"t\":\"relay\",\"from\":\"host-1\",\"data\":{\"t\":\"shot\",\"seat\":0,\"n\":0,\"shot\":{\"placeAngle\":0.1,\"aimAngle\":3.2,\"power\":0.7,\"spin\":0}}}"
+  },
+  {
+   "name": "s-error",
+   "json": "{\"t\":\"error\",\"message\":\"No room with that code. Check it and try again.\"}"
+  },
+  {
+   "name": "steam-msg",
+   "json": "{\"k\":\"msg\",\"m\":{\"t\":\"hash\",\"n\":3,\"hash\":\"x\"}}"
+  },
+  {
+   "name": "steam-bye",
+   "json": "{\"k\":\"bye\"}"
+  }
+ ],
+ "matches": [
+  {
+   "config": "{\"t\":\"start\",\"config\":{\"seed\":123456789,\"arena\":\"minigolf\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}],\"map\":{\"arena\":\"minigolf\",\"difficulty\":\"hard\",\"seed\":7,\"name\":\"Windmill Putt\",\"pieces\":[{\"kind\":\"wall\",\"x\":-2.275,\"z\":-2.337,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":-0.772,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":2.337,\"z\":-2.275,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":0.799,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":2.275,\"z\":2.337,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":2.37,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":-2.337,\"z\":2.275,\"len\":0.961,\"thick\":0.16,\"h\":0.36,\"a\":3.94,\"skin\":\"rail\"},{\"kind\":\"hole\",\"x\":0.664,\"z\":3.25,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"hole\",\"x\":-3.25,\"z\":0.664,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"hole\",\"x\":-0.664,\"z\":-3.25,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"hole\",\"x\":3.25,\"z\":-0.664,\"r\":0.3,\"skin\":\"cup\"},{\"kind\":\"bumper\",\"x\":-6.329,\"z\":5.551,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"bumper\",\"x\":-5.551,\"z\":-6.329,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"bumper\",\"x\":6.329,\"z\":-5.551,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"bumper\",\"x\":5.551,\"z\":6.329,\"r\":0.311,\"skin\":\"bumper\"},{\"kind\":\"zone\",\"x\":4.328,\"z\":-0.24,\"r\":0.45,\"effect\":\"boost\",\"a\":1.515,\"skin\":\"pad\"},{\"kind\":\"zone\",\"x\":0.24,\"z\":4.328,\"r\":0.45,\"effect\":\"boost\",\"a\":3.086,\"skin\":\"pad\"},{\"kind\":\"zone\",\"x\":-4.328,\"z\":0.24,\"r\":0.45,\"effect\":\"boost\",\"a\":4.657,\"skin\":\"pad\"},{\"kind\":\"zone\",\"x\":-0.24,\"z\":-4.328,\"r\":0.45,\"effect\":\"boost\",\"a\":6.227,\"skin\":\"pad\"},{\"kind\":\"wall\",\"x\":0.995,\"z\":7.131,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":3.003,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":-7.131,\"z\":0.995,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":4.574,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":-0.995,\"z\":-7.131,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":6.145,\"skin\":\"rail\"},{\"kind\":\"wall\",\"x\":7.131,\"z\":-0.995,\"len\":1.475,\"thick\":0.16,\"h\":0.36,\"a\":7.715,\"skin\":\"rail\"}]}},\"seats\":{\"host-1\":0,\"guest-2\":1,\"bot-1\":2}}",
+   "steps": [
+    {
+     "n": 0,
+     "seat": 0,
+     "shot": {
+      "placeAngle": 1.4207963267948966,
+      "aimAngle": 4.4372889803846896,
+      "power": 0.55,
+      "spin": -0.42
+     },
+     "hash": "0bad50b1:0,0,0:1"
+    },
+    {
+     "n": 1,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.639191429188092,
+      "aimAngle": 6.822484082777884,
+      "power": 0.6366,
+      "spin": 0.21
+     },
+     "hash": "254ea158:0,0,0:2"
+    },
+    {
+     "n": 2,
+     "seat": 2,
+     "shot": {
+      "placeAngle": 5.857586531581287,
+      "aimAngle": 8.91577918517108,
+      "power": 0.7232000000000001,
+      "spin": -0.21
+     },
+     "hash": "55fa7d5e:0,0,0:0"
+    },
+    {
+     "n": 3,
+     "seat": 0,
+     "shot": {
+      "placeAngle": 1.4517963267948966,
+      "aimAngle": 4.67678898038469,
+      "power": 0.8098000000000001,
+      "spin": 0.42
+     },
+     "hash": "2fc58e73:0,0,0:1"
+    },
+    {
+     "n": 4,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.6701914291880917,
+      "aimAngle": 6.770084082777886,
+      "power": 0.8964000000000001,
+      "spin": 0
+     },
+     "hash": "8cdadcc9:0,1,0:1"
+    },
+    {
+     "n": 5,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.794191429188092,
+      "aimAngle": 7.060884082777885,
+      "power": 0.5933,
+      "spin": -0.42
+     },
+     "hash": "d625edb5:0,2,0:1"
+    }
+   ],
+   "snapshot": "{\"layout\":{\"targets\":[{\"id\":0,\"x\":0.32555,\"y\":0.15979,\"z\":-0.37448},{\"id\":1,\"x\":0.03266,\"y\":0.15979,\"z\":0.36358},{\"id\":2,\"x\":-0.38687,\"y\":0.15979,\"z\":2.61535},{\"id\":4,\"x\":-0.6022,\"y\":0.15979,\"z\":0.11469},{\"id\":5,\"x\":-5.34832,\"y\":0.15979,\"z\":-1.09983},{\"id\":6,\"x\":-1.35349,\"y\":0.15979,\"z\":2.23928},{\"id\":7,\"x\":0.13926,\"y\":0.15979,\"z\":0.68785},{\"id\":8,\"x\":3.37325,\"y\":0.15979,\"z\":1.68349},{\"id\":9,\"x\":-1.92862,\"y\":0.15979,\"z\":2.84066},{\"id\":10,\"x\":-0.02647,\"y\":0.15979,\"z\":-0.50404},{\"id\":12,\"x\":0,\"y\":0.15979,\"z\":-1.5}],\"shooter\":{\"id\":100,\"x\":2.35537,\"y\":0.20979,\"z\":0.91287}},\"scores\":[0,2,0],\"captured\":[[],[11,3],[]],\"current\":1,\"firstShotOfTurn\":false,\"shotsTaken\":6,\"dryShots\":0,\"phase\":\"aim\",\"winners\":[]}"
+  },
+  {
+   "config": "{\"t\":\"start\",\"config\":{\"seed\":2024,\"arena\":\"desk\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}],\"map\":{\"arena\":\"desk\",\"difficulty\":\"medium\",\"seed\":3,\"name\":\"Midnight Ledger\",\"pieces\":[{\"kind\":\"zone\",\"x\":1.867,\"z\":-4.921,\"r\":0.926,\"effect\":\"slick\",\"a\":0,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"zone\",\"x\":-1.867,\"z\":4.921,\"r\":0.926,\"effect\":\"slick\",\"a\":3.142,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"zone\",\"x\":2.744,\"z\":2.478,\"r\":1.011,\"effect\":\"slick\",\"a\":0,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"zone\",\"x\":-2.744,\"z\":-2.478,\"r\":1.011,\"effect\":\"slick\",\"a\":3.142,\"k\":0.6,\"skin\":\"paper\"},{\"kind\":\"bump\",\"x\":0.408,\"z\":6.413,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin-silver\"},{\"kind\":\"bump\",\"x\":-0.408,\"z\":-6.413,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin-silver\"},{\"kind\":\"bump\",\"x\":-2.14,\"z\":-6.279,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"bump\",\"x\":2.14,\"z\":6.279,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"bump\",\"x\":-1.111,\"z\":7.348,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"bump\",\"x\":1.111,\"z\":-7.348,\"r\":0.6,\"sink\":0.96,\"skin\":\"coin\"},{\"kind\":\"ridge\",\"x1\":-3.31,\"z1\":2.754,\"x2\":-3.218,\"z2\":3.164,\"r\":0.028,\"skin\":\"paperclip\"},{\"kind\":\"ridge\",\"x1\":3.31,\"z1\":-2.754,\"x2\":3.218,\"z2\":-3.164,\"r\":0.028,\"skin\":\"paperclip\"},{\"kind\":\"ridge\",\"x1\":4.917,\"z1\":1.357,\"x2\":3.523,\"z2\":2.497,\"r\":0.07,\"skin\":\"pencil\"},{\"kind\":\"ridge\",\"x1\":-4.917,\"z1\":-1.357,\"x2\":-3.523,\"z2\":-2.497,\"r\":0.07,\"skin\":\"pencil\"},{\"kind\":\"zone\",\"x\":6.103,\"z\":2.883,\"r\":0.611,\"effect\":\"sticky\",\"a\":0,\"k\":1.7,\"skin\":\"coffee\"},{\"kind\":\"zone\",\"x\":-6.103,\"z\":-2.883,\"r\":0.611,\"effect\":\"sticky\",\"a\":3.142,\"k\":1.7,\"skin\":\"coffee\"},{\"kind\":\"wall\",\"x\":-3.525,\"z\":2.054,\"len\":1.176,\"thick\":0.38,\"h\":0.5,\"a\":4.185,\"skin\":\"book\"},{\"kind\":\"wall\",\"x\":3.525,\"z\":-2.054,\"len\":1.176,\"thick\":0.38,\"h\":0.5,\"a\":7.327,\"skin\":\"book\"},{\"kind\":\"post\",\"x\":-2.839,\"z\":-2.429,\"r\":0.38,\"h\":0.85,\"skin\":\"mug\"},{\"kind\":\"post\",\"x\":2.839,\"z\":2.429,\"r\":0.38,\"h\":0.85,\"skin\":\"mug\"},{\"kind\":\"wall\",\"x\":-1.687,\"z\":-7.977,\"len\":1.117,\"thick\":0.38,\"h\":0.5,\"a\":-0.208,\"skin\":\"book\"},{\"kind\":\"wall\",\"x\":1.687,\"z\":7.977,\"len\":1.117,\"thick\":0.38,\"h\":0.5,\"a\":2.934,\"skin\":\"book\"}]}},\"seats\":{\"host-1\":0,\"guest-2\":1,\"bot-1\":2}}",
+   "steps": [
+    {
+     "n": 0,
+     "seat": 2,
+     "shot": {
+      "placeAngle": 5.609586531581287,
+      "aimAngle": 8.62607918517108,
+      "power": 0.55,
+      "spin": -0.42
+     },
+     "hash": "6c0d5b47:0,0,0:0"
+    },
+    {
+     "n": 1,
+     "seat": 0,
+     "shot": {
+      "placeAngle": 1.5447963267948968,
+      "aimAngle": 4.7280889803846895,
+      "power": 0.6366,
+      "spin": 0.21
+     },
+     "hash": "b1eb82ee:0,0,0:1"
+    },
+    {
+     "n": 2,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.7631914291880917,
+      "aimAngle": 6.821384082777885,
+      "power": 0.7232000000000001,
+      "spin": -0.21
+     },
+     "hash": "a7542994:0,0,0:2"
+    },
+    {
+     "n": 3,
+     "seat": 2,
+     "shot": {
+      "placeAngle": 5.640586531581286,
+      "aimAngle": 8.865579185171079,
+      "power": 0.8098000000000001,
+      "spin": 0.42
+     },
+     "hash": "e29a34f0:0,0,0:0"
+    },
+    {
+     "n": 4,
+     "seat": 0,
+     "shot": {
+      "placeAngle": 1.5757963267948967,
+      "aimAngle": 4.67568898038469,
+      "power": 0.8964000000000001,
+      "spin": 0
+     },
+     "hash": "8e0b5129:0,0,0:1"
+    },
+    {
+     "n": 5,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.794191429188092,
+      "aimAngle": 7.060884082777885,
+      "power": 0.5933,
+      "spin": -0.42
+     },
+     "hash": "db571aba:0,0,0:2"
+    }
+   ],
+   "snapshot": "{\"layout\":{\"targets\":[{\"id\":0,\"x\":1.81329,\"y\":0.15979,\"z\":1.42344},{\"id\":1,\"x\":0.3228,\"y\":0.15979,\"z\":-0.64939},{\"id\":2,\"x\":2.55313,\"y\":0.15979,\"z\":-1.4147},{\"id\":3,\"x\":3.86414,\"y\":0.15979,\"z\":-0.96868},{\"id\":4,\"x\":-2.201,\"y\":0.15979,\"z\":-1.64734},{\"id\":5,\"x\":-3.48201,\"y\":0.15979,\"z\":-0.28467},{\"id\":6,\"x\":-1.06019,\"y\":0.15979,\"z\":-1.25961},{\"id\":7,\"x\":1.95436,\"y\":0.15979,\"z\":-1.25809},{\"id\":8,\"x\":1.35104,\"y\":0.15979,\"z\":-0.17351},{\"id\":9,\"x\":-2.60153,\"y\":0.15979,\"z\":0.20021},{\"id\":10,\"x\":-0.67588,\"y\":0.15979,\"z\":-3.58541},{\"id\":11,\"x\":2.18656,\"y\":0.15979,\"z\":-1.58807},{\"id\":12,\"x\":0,\"y\":0.15979,\"z\":-1.5}],\"shooter\":null,\"props\":[{\"i\":16,\"x\":-3.525,\"z\":2.054,\"a\":4.185},{\"i\":17,\"x\":3.35693,\"z\":-1.92084,\"a\":-5.95587},{\"i\":18,\"x\":-2.6608,\"z\":-2.37651,\"a\":0},{\"i\":19,\"x\":2.839,\"z\":2.429,\"a\":0},{\"i\":20,\"x\":-1.687,\"z\":-7.977,\"a\":-0.208},{\"i\":21,\"x\":1.687,\"z\":7.977,\"a\":2.934}]},\"scores\":[0,0,0],\"captured\":[[],[],[]],\"current\":2,\"firstShotOfTurn\":true,\"shotsTaken\":6,\"dryShots\":6,\"phase\":\"aim\",\"winners\":[]}"
+  },
+  {
+   "config": "{\"t\":\"start\",\"config\":{\"seed\":99,\"arena\":\"sand\",\"players\":[{\"id\":\"host-1\",\"name\":\"Hosty\",\"marble\":\"ember\",\"kind\":\"human\"},{\"id\":\"guest-2\",\"name\":\"Gus\",\"marble\":\"tide\",\"kind\":\"human\"},{\"id\":\"bot-1\",\"name\":\"Robo\",\"marble\":\"jade\",\"kind\":\"bot\",\"botProfile\":\"skilled\"}],\"map\":{\"arena\":\"sand\",\"difficulty\":\"easy\",\"seed\":11,\"name\":\"Dune Shore\",\"pieces\":[{\"kind\":\"zone\",\"x\":0.928,\"z\":6.467,\"r\":1.001,\"effect\":\"sticky\",\"a\":0,\"k\":1.8,\"skin\":\"wetsand\"},{\"kind\":\"zone\",\"x\":-0.928,\"z\":-6.467,\"r\":1.001,\"effect\":\"sticky\",\"a\":3.142,\"k\":1.8,\"skin\":\"wetsand\"},{\"kind\":\"bump\",\"x\":-6.583,\"z\":-6.63,\"r\":0.132,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":6.583,\"z\":6.63,\"r\":0.132,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":2.222,\"z\":-7.556,\"r\":0.145,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":-2.222,\"z\":7.556,\"r\":0.145,\"sink\":0.55,\"skin\":\"shell\"},{\"kind\":\"bump\",\"x\":1.485,\"z\":-8.591,\"r\":0.088,\"sink\":0.6,\"skin\":\"pebble\"},{\"kind\":\"bump\",\"x\":-1.485,\"z\":8.591,\"r\":0.088,\"sink\":0.6,\"skin\":\"pebble\"},{\"kind\":\"wall\",\"x\":7.637,\"z\":-3.002,\"len\":1.837,\"thick\":0.24,\"h\":0.24,\"a\":1.196,\"skin\":\"driftwood\"},{\"kind\":\"wall\",\"x\":-7.637,\"z\":3.002,\"len\":1.837,\"thick\":0.24,\"h\":0.24,\"a\":4.338,\"skin\":\"driftwood\"}]}},\"seats\":{\"host-1\":0,\"guest-2\":1,\"bot-1\":2}}",
+   "steps": [
+    {
+     "n": 0,
+     "seat": 0,
+     "shot": {
+      "placeAngle": 1.4207963267948966,
+      "aimAngle": 4.4372889803846896,
+      "power": 0.55,
+      "spin": -0.42
+     },
+     "hash": "87e36227:0,0,0:1"
+    },
+    {
+     "n": 1,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.639191429188092,
+      "aimAngle": 6.822484082777884,
+      "power": 0.6366,
+      "spin": 0.21
+     },
+     "hash": "51f59c69:0,0,0:2"
+    },
+    {
+     "n": 2,
+     "seat": 2,
+     "shot": {
+      "placeAngle": 5.857586531581287,
+      "aimAngle": 8.91577918517108,
+      "power": 0.7232000000000001,
+      "spin": -0.21
+     },
+     "hash": "acb3d48a:0,0,0:0"
+    },
+    {
+     "n": 3,
+     "seat": 0,
+     "shot": {
+      "placeAngle": 1.4517963267948966,
+      "aimAngle": 4.67678898038469,
+      "power": 0.8098000000000001,
+      "spin": 0.42
+     },
+     "hash": "b0c437ed:0,0,0:1"
+    },
+    {
+     "n": 4,
+     "seat": 1,
+     "shot": {
+      "placeAngle": 3.6701914291880917,
+      "aimAngle": 6.770084082777886,
+      "power": 0.8964000000000001,
+      "spin": 0
+     },
+     "hash": "dd556b67:0,0,0:2"
+    },
+    {
+     "n": 5,
+     "seat": 2,
+     "shot": {
+      "placeAngle": 5.888586531581287,
+      "aimAngle": 9.155279185171079,
+      "power": 0.5933,
+      "spin": -0.42
+     },
+     "hash": "dd556b67:0,0,0:0"
+    }
+   ],
+   "snapshot": "{\"layout\":{\"targets\":[{\"id\":0,\"x\":0.97491,\"y\":0.15979,\"z\":0.92311},{\"id\":1,\"x\":0.37797,\"y\":0.15979,\"z\":-1.88913},{\"id\":2,\"x\":0.99678,\"y\":0.15979,\"z\":-0.08534},{\"id\":3,\"x\":1.19731,\"y\":0.15979,\"z\":1.26269},{\"id\":4,\"x\":-0.31589,\"y\":0.15979,\"z\":0.3326},{\"id\":5,\"x\":-0.72479,\"y\":0.15979,\"z\":0.75268},{\"id\":6,\"x\":-1.5,\"y\":0.15979,\"z\":0},{\"id\":7,\"x\":-0.08272,\"y\":0.15979,\"z\":0.57339},{\"id\":8,\"x\":0,\"y\":0.15979,\"z\":1},{\"id\":9,\"x\":0,\"y\":0.15979,\"z\":1.5},{\"id\":10,\"x\":4.0347,\"y\":0.15979,\"z\":-0.21578},{\"id\":11,\"x\":0,\"y\":0.15979,\"z\":-1},{\"id\":12,\"x\":0,\"y\":0.15979,\"z\":-1.5}],\"shooter\":null,\"props\":[{\"i\":8,\"x\":7.637,\"z\":-3.002,\"a\":1.196},{\"i\":9,\"x\":-7.637,\"z\":3.002,\"a\":4.338}]},\"scores\":[0,0,0],\"captured\":[[],[],[]],\"current\":0,\"firstShotOfTurn\":true,\"shotsTaken\":6,\"dryShots\":6,\"phase\":\"aim\",\"winners\":[]}"
+  }
+ ]
+}

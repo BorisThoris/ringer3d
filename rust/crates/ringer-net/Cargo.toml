@@ -1,0 +1,25 @@
+[package]
+name = "ringer-net"
+description = "Ringer 3D online play: the TS game's peer protocol (JSON, wire-compatible), a sans-io session state machine and transport adapters."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ringer-core = { path = "../ringer-core" }
+serde.workspace = true
+# float_roundtrip: snapshots and shots must parse to the exact f64 the sender had (the default
+# fast path can land one ULP off, which is a desync). raw_value: relay frames carry the peer
+# message as an opaque JSON value that is forwarded without re-encoding.
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
+
+# The browser build talks to the lobby relay with the page's own WebSocket (no new crates:
+# web-sys/js-sys/wasm-bindgen are already in the lockfile through Bevy).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["WebSocket", "MessageEvent", "CloseEvent", "Event", "BinaryType"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test = "0.3"
