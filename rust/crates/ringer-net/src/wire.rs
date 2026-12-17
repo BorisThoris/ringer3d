@@ -43,6 +43,11 @@ pub struct RosterEntry {
     pub is_bot: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bot_profile: Option<String>,
+    /// Rust extension: the player's versus tag (`ringer_core::profile::Tag::encode`: level,
+    /// aura, rarest marble, supporter), checked with `Tag::decode` by the host. Absent from TS
+    /// clients, ignored by them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
 }
 
 /// A remote player's live aim (`AimPreview`), sent at most ~11 times a second.
@@ -154,6 +159,9 @@ pub enum PeerMsg {
         /// Rust extension: take back a seat in a running match.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         resume: Option<Resume>,
+        /// Rust extension: the guest's versus tag (see [`RosterEntry::tag`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tag: Option<String>,
     },
     /// Host to everyone: the lobby.
     #[serde(rename = "roster")]

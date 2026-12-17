@@ -135,7 +135,7 @@ fn rebuild(
         "{}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}",
         screen.open,
         st.phase,
-        st.roster.iter().map(|r| (&r.name, r.ready, r.is_bot)).collect::<Vec<_>>(),
+        st.roster.iter().map(|r| (&r.name, r.ready, r.is_bot, &r.tag)).collect::<Vec<_>>(),
         st.can_start,
         st.ready,
         st.code,
@@ -156,6 +156,16 @@ fn rebuild(
     // Over the table during a match: notices, and Rematch / Leave after it.
     if playing {
         let root = c.spawn((LobbyRoot, Node { position_type: PositionType::Absolute, width: Val::Percent(100.0), height: Val::Percent(100.0), ..default() }, GlobalZIndex(15))).id();
+        // Who you are playing: their level and title, and their rarest marble in its tier's colour.
+        for r in st.roster.iter().filter(|r| r.peer_id != st.my_id && !r.is_bot) {
+            let Some(t) = r.tag.as_deref().and_then(ringer_core::profile::Tag::decode) else { continue };
+            let pill = spawn(c, root, (Node { position_type: PositionType::Absolute, right: Val::Px(24.0), top: Val::Px(96.0), flex_direction: FlexDirection::Column, align_items: AlignItems::End, padding: UiRect::axes(Val::Px(20.0), Val::Px(10.0)), row_gap: Val::Px(2.0), ..default() }, kit::sliced(kit.dark.clone())));
+            spawn(c, pill, title(&kit, 20.0, color(kit::CREAM), &r.name));
+            spawn(c, pill, body(&kit, 18.0, color(kit::CREAM), &format!("{}Lv {} - {}", if t.supporter { "Supporter - " } else { "" }, t.level, t.title())));
+            if let Some((name, tier)) = t.best_marble() {
+                spawn(c, pill, body(&kit, 18.0, crate::hooks::tier_rgb(tier), &name));
+            }
+        }
         if !notices.is_empty() {
             let wrap = spawn(c, root, Node { position_type: PositionType::Absolute, top: Val::Px(118.0), width: Val::Percent(100.0), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(6.0), ..default() });
             for n in &notices {
@@ -201,7 +211,7 @@ fn rebuild(
                 spawn(c, card, title(&kit, 20.0, ink(), "Room code"));
                 let r = spawn(c, card, Node { column_gap: Val::Px(12.0), align_items: AlignItems::Center, ..default() });
                 let editing = entry.text_of(CODE_FIELD).is_some();
-                let field = spawn(c, r, (Node { width: Val::Px(220.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(12.0)), ..default() }, kit::sliced(if editing { kit.dark.clone() } else { kit.well.clone() }), LobbyAct::EditCode));
+                let field = spawn(c, r, (Node { width: Val::Px(220.0), padding: UiRect::axes(Val::Px(22.0), Val::Px(12.0)), ..default() }, kit::sliced(if editing { kit.dark.clone() } else { kit.well.clone() }), LobbyAct::EditCode, crate::controls::TextField { mode: ringer_steam::input::KeyboardMode::SingleLine }));
                 let shown = format!("{:_<4}", screen.code);
                 spawn(c, field, title(&kit, 32.0, color(kit::CREAM), &shown));
                 let img = if screen.code.len() == 4 { &kit.blue } else { &kit.grey };

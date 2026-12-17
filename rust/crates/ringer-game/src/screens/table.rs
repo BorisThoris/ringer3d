@@ -62,7 +62,10 @@ fn react(
     menus: Query<(), With<PauseMenu>>,
     mut go: MessageWriter<Go>,
     mut restart: MessageWriter<Restart>,
+    ctx: Option<Res<crate::platform::PlayContext>>,
+    online: Option<ResMut<Messages<crate::online::OnlineCmd>>>,
 ) {
+    let mut online = online;
     for e in ev.read() {
         if e.value != UiValue::Pressed {
             continue;
@@ -77,9 +80,15 @@ fn react(
             "pause.quit" | "result.menu" => {
                 go.write(Go::home());
             }
-            "result.rematch" => {
-                restart.write(Restart);
-            }
+            // Online, a rematch is a vote: the host starts it when everyone agrees.
+            "result.rematch" => match (ctx.as_ref().is_some_and(|c| c.online), online.as_mut()) {
+                (true, Some(cmds)) => {
+                    cmds.write(crate::online::OnlineCmd::Rematch);
+                }
+                _ => {
+                    restart.write(Restart);
+                }
+            },
             _ => {}
         }
     }

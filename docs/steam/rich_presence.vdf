@@ -4,9 +4,9 @@
 	{
 		"tokens"
 		{
-			"#Menu"	"In the menu"
-			"#Collection"	"Opening Marble Bags"
-			"#Tower"	"Climbing the Tower: floor %floor% of 8"
+			"#Menu"	"Level %level% - %title%"
+			"#Collection"	"Level %level% - Opening Marble Bags"
+			"#Tower"	"Level %level% - Tower floor %floor% of 8"
 			"#Match"	"Playing on {#Arena_%arena%}: %score%"
 			"#Online"	"Playing online on {#Arena_%arena%}: %score%"
 			"#Browsing"	"Looking for a game"

@@ -53,7 +53,7 @@ Stats & Achievements > Stats. Set by the game client ("SetBy: client"), default 
 | `player_level` | INT | Level | yes | ringer_core::progression::player_level from match stats; progress for LEVEL_20 |
 | `race_best_time` | FLOAT | Best Marble Mountain time | no | Seconds, best run (0 = none yet); the board keeps milliseconds |
 
-## Leaderboards (5)
+## Leaderboards (6)
 
 Stats & Achievements > Leaderboards. Community name = the title; writes: "trusted" is not needed (client
 uploads). The game creates a missing board on first submit with these settings if the app allows it.
@@ -65,6 +65,7 @@ uploads). The game creates a missing board on first submit with these settings i
 | `ringer_collection` | Best collection | Descending | Numeric | force update | marbles owned; Legendary or better; Shiny; with a phenomenon |
 | `ringer_aura` | Most aura | Descending | Numeric | force update | aura rank (0 NPC .. 4 Infinite Aura) |
 | `marble_mountain_v2` | Marble Mountain (fastest) | Ascending | Time (milliseconds) | keep best | finish tick (60 Hz); stars; stars on the course; respawns; medal (0 none, 1 bronze, 2 silver, 3 gold); course version |
+| `ringer_tower` | Tower (highest floor) | Descending | Numeric | keep best | best floor (1..8); fighters who cleared the Tower |
 
 ## Steam Cloud
 
@@ -73,6 +74,7 @@ Enable Steam Cloud; byte quota 1 MB, 10 files. Files (in the game's Remote Stora
 - `settings.json` ← save key `ringer3d.settings.v1` (envelope `{"at": ms, "data": ...}`, newest wins)
 - `progress.json` ← save key `ringer3d.progress.v1` (envelope `{"at": ms, "data": ...}`, newest wins)
 - `wallet.json` ← save key `ringer3d.wallet.v1` (envelope `{"at": ms, "data": ...}`, newest wins)
+- `hooks.json` ← save key `ringer3d.hooks.v1` (envelope `{"at": ms, "data": ...}`, newest wins)
 
 ## Rich presence
 

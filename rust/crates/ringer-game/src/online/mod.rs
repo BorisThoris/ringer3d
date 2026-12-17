@@ -61,6 +61,8 @@ pub struct OnlineSettings {
     /// The host bot's minimum think time (s) and per-frame budget (ms).
     pub bot_min_think: f64,
     pub bot_budget_ms: f64,
+    /// The versus tag the others see (`ringer_core::profile::Tag::encode`; hooks keeps it).
+    pub tag: Option<String>,
 }
 
 impl Default for OnlineSettings {
@@ -76,6 +78,7 @@ impl Default for OnlineSettings {
             silence_ms: 10_000,
             bot_min_think: 0.8,
             bot_budget_ms: 5.0,
+            tag: None,
         }
     }
 }
@@ -184,7 +187,28 @@ fn net_config(set: &OnlineSettings, my_id: &str, secret: u64) -> SessionConfig {
     c.reconnect_grace_ms = set.reconnect_grace_ms;
     c.silence_ms = set.silence_ms;
     c.secret = secret;
+    c.tag = set.tag.clone();
     c
+}
+
+/// Who we are online follows the player: the profile's name (Steam name, else the settings'
+/// name), the marble played and the versus tag. Only while no room is open.
+fn sync_identity(profile: Option<Res<crate::hooks::ProfileNow>>, st: Res<OnlineState>, mut set: ResMut<OnlineSettings>) {
+    let Some(p) = profile.filter(|p| p.is_changed()) else { return };
+    if !matches!(st.phase, OnlinePhase::Off | OnlinePhase::Closed) {
+        return;
+    }
+    let name = p.card.name.trim();
+    if !name.is_empty() && set.name != name {
+        set.name = name.to_string();
+    }
+    if !p.equipped.is_empty() && set.marble != p.equipped {
+        set.marble = p.equipped.clone();
+    }
+    let tag = Some(p.card.tag().encode());
+    if set.tag != tag {
+        set.tag = tag;
+    }
 }
 
 /// Host a room over `transport` (the matchmaker has created it; `my_id` is our peer id there).
@@ -213,6 +237,7 @@ impl Plugin for OnlinePlugin {
             .add_systems(Startup, join_from_url)
             .add_systems(Update, (online_cmds, online_pre).chain().before(SessionSet))
             .add_systems(Update, (online_post, own_result_card).after(SessionSet))
+            .add_systems(Update, sync_identity.before(online_cmds))
             .add_plugins(guest_input::GuestInputPlugin);
     }
 }

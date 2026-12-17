@@ -37,9 +37,21 @@ impl Presence {
         out
     }
 
-    /// The line in English, as Steam will render the token.
+    /// The line in English, as Steam will render the token, without the player's level (the
+    /// `Level %level% - ` lead is dropped; Menu reads "In the menu").
     pub fn english(&self) -> String {
-        let text = crate::catalog::PRESENCE_TOKENS.iter().find(|(t, _)| *t == self.keys_token()).map(|(_, e)| *e).unwrap_or("");
+        self.english_with(None)
+    }
+
+    /// The line in English with the player's level and title filled in (`%level%`, `%title%`).
+    pub fn english_with(&self, level: Option<(u32, &str)>) -> String {
+        let mut text = crate::catalog::PRESENCE_TOKENS.iter().find(|(t, _)| *t == self.keys_token()).map(|(_, e)| *e).unwrap_or("").to_string();
+        match level {
+            Some((l, title)) => text = text.replace("%level%", &l.to_string()).replace("%title%", title),
+            None if *self == Presence::Menu => text = "In the menu".into(),
+            None => text = text.replace("Level %level% - ", ""),
+        }
+        let text = text.as_str();
         match self {
             Presence::Tower { floor } => text.replace("%floor%", &floor.to_string()),
             Presence::Match { arena: a, mine, theirs } | Presence::Online { arena: a, mine, theirs } => {
@@ -117,8 +129,18 @@ mod tests {
     #[test]
     fn english_lines() {
         assert_eq!(Presence::Match { arena: ArenaId::Ice, mine: 7, theirs: 4 }.english(), format!("Playing on {}: 7 to 4", arena(ArenaId::Ice).name));
-        assert_eq!(Presence::Tower { floor: 3 }.english(), "Climbing the Tower: floor 3 of 8");
+        assert_eq!(Presence::Tower { floor: 3 }.english(), "Tower floor 3 of 8");
         assert_eq!(Presence::Menu.english(), "In the menu");
+        assert_eq!(Presence::Collection.english(), "Opening Marble Bags");
+        // With the player's level (hooks/presence.rs sends these).
+        assert_eq!(Presence::Menu.english_with(Some((12, "Sharpshooter"))), "Level 12 - Sharpshooter");
+        assert_eq!(Presence::Tower { floor: 3 }.english_with(Some((4, "Rookie"))), "Level 4 - Tower floor 3 of 8");
+        assert_eq!(Presence::Race.english_with(Some((4, "Rookie"))), "Racing down Marble Mountain");
+        // No placeholder is ever left in the plain line.
+        for st in all() {
+            assert!(!st.english().contains('%'), "{st:?}");
+            assert!(!st.english_with(Some((3, "Rookie"))).contains('%'), "{st:?}");
+        }
         assert_eq!(ringer_core::story::build_tower("ember").len(), 8, "the #Tower token says 'of 8'");
     }
 

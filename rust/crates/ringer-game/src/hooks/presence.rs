@@ -2,9 +2,9 @@
 //! friends see them next to your name). The platform's `presence::set` clears every key whenever
 //! the state changes, so these are put back right after it, whenever it may have re-sent.
 //!
-//! Keys: `level` ("12"), `title` ("Sharpshooter"). They show once the `steam_display` tokens use
-//! them (`catalog::PRESENCE_TOKENS`, e.g. "#Menu" -> "Lv %level% %title%: in the menu"; see the
-//! hand-back's adoption note).
+//! Keys: `level` ("12"), `title` ("Sharpshooter"); the `#Menu`, `#Collection` and `#Tower` tokens
+//! (`catalog::PRESENCE_TOKENS`) show them ("Level 12 - Sharpshooter"). `status`, the plain English
+//! line, is re-sent with them filled in.
 
 use bevy::prelude::*;
 use ringer_steam::presence::Presence;
@@ -59,4 +59,6 @@ fn put_back(
     for (k, v) in keys(&profile) {
         platform.get().set_presence(k, Some(&v));
     }
+    let status = st.state.english_with(Some((profile.card.level.level, profile.card.title)));
+    platform.get().set_presence("status", Some(&status));
 }

@@ -177,16 +177,23 @@ pub const BOARD_RACE: Board = Board {
     details: &["finish tick (60 Hz)", "stars", "stars on the course", "respawns", "medal (0 none, 1 bronze, 2 silver, 3 gold)", "course version"],
 };
 
-pub const BOARDS: [Board; 5] = [BOARD_WINS, BOARD_CAPTURES, BOARD_COLLECTION, BOARD_AURA, BOARD_RACE];
+/// Tower: highest floor reached with any fighter (ringer-game hooks/boards.rs submits it when it rises).
+pub const BOARD_TOWER: Board = Board { api: "ringer_tower", title: "Tower (highest floor)", spec: BoardSpec::MOST, keep_best: true, details: &["best floor (1..8)", "fighters who cleared the Tower"] };
+
+pub const BOARDS: [Board; 6] = [BOARD_WINS, BOARD_CAPTURES, BOARD_COLLECTION, BOARD_AURA, BOARD_RACE, BOARD_TOWER];
 
 // ---- Steam Cloud ----
 
 /// Cloud file names: the TS game's, so Electron-era cloud saves load in the native build.
-pub const CLOUD_FILES: [(&str, &str); 3] = [
+pub const CLOUD_FILES: [(&str, &str); 4] = [
     (ringer_core::save::SETTINGS_KEY, "settings.json"),
     (ringer_core::save::PROGRESS_KEY, "progress.json"),
     (ringer_core::save::WALLET_KEY, "wallet.json"),
+    // Coach tips seen, supporter thanks (ringer-game hooks; the same string as hooks::HOOKS_KEY).
+    (HOOKS_KEY, "hooks.json"),
 ];
+/// The hooks save key (ringer-game `hooks::HOOKS_KEY` uses this).
+pub const HOOKS_KEY: &str = "ringer3d.hooks.v1";
 
 // ---- Lobbies ----
 
@@ -223,9 +230,10 @@ pub const TIMELINE_MAX_PRIORITY: u32 = 1000;
 /// `steam_display` tokens and their English text. `%key%` is replaced by that presence key's
 /// value; `{#Arena_%arena%}` by the arena token below. Uploaded as `docs/steam/rich_presence.vdf`.
 pub const PRESENCE_TOKENS: [(&str, &str); 9] = [
-    ("#Menu", "In the menu"),
-    ("#Collection", "Opening Marble Bags"),
-    ("#Tower", "Climbing the Tower: floor %floor% of 8"),
+    // `level` and `title` are the player's (ringer-game hooks/presence.rs sets them).
+    ("#Menu", "Level %level% - %title%"),
+    ("#Collection", "Level %level% - Opening Marble Bags"),
+    ("#Tower", "Level %level% - Tower floor %floor% of 8"),
     ("#Match", "Playing on {#Arena_%arena%}: %score%"),
     ("#Online", "Playing online on {#Arena_%arena%}: %score%"),
     ("#Browsing", "Looking for a game"),

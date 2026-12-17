@@ -48,7 +48,7 @@ use crate::platform::{PlatformRes, RaceRecord, Saves};
 use crate::ui::{UiTheme, ink, rgb};
 
 /// The hooks' own save (Steam Cloud needs it in `catalog::CLOUD_FILES`: see the hand-back).
-pub const HOOKS_KEY: &str = "ringer3d.hooks.v1";
+pub const HOOKS_KEY: &str = ringer_steam::catalog::HOOKS_KEY;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]

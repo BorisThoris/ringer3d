@@ -293,7 +293,7 @@ fn wrong_token_cannot_take_a_seat() {
     w.net.cut(HOST, GUEST);
     w.frames(3, 16);
     w.net.connect(HOST, "Hosty", "thief", "Thief");
-    let hello = PeerMsg::Hello { name: "Thief".into(), marble: "x".into(), version: PROTOCOL_VERSION, ext: Some(1), resume: Some(ringer_net::wire::Resume { seat: 1, token: "00000000deadbeef".into() }) };
+    let hello = PeerMsg::Hello { name: "Thief".into(), marble: "x".into(), version: PROTOCOL_VERSION, ext: Some(1), resume: Some(ringer_net::wire::Resume { seat: 1, token: "00000000deadbeef".into() }), tag: None };
     w.net.inject("thief", HOST, &hello.encode());
     w.frames(2, 16);
     assert_eq!(w.ps[0].s.seats().peer_of(1), Some(GUEST));
@@ -450,8 +450,8 @@ fn guest_of_a_ts_host_resends_until_the_host_moves_on() {
     let ts = "ts-host";
     let mut g = Player::new(Session::guest(SessionConfig::new(GUEST, "Gus", "ember"), ts, 0), &net);
     let roster = vec![
-        RosterEntry { peer_id: ts.into(), name: "Tess".into(), marble: "jade".into(), ready: true, is_host: true, is_bot: false, bot_profile: None },
-        RosterEntry { peer_id: GUEST.into(), name: "Gus".into(), marble: "ember".into(), ready: false, is_host: false, is_bot: false, bot_profile: None },
+        RosterEntry { peer_id: ts.into(), name: "Tess".into(), marble: "jade".into(), ready: true, is_host: true, is_bot: false, bot_profile: None, tag: None },
+        RosterEntry { peer_id: GUEST.into(), name: "Gus".into(), marble: "ember".into(), ready: false, is_host: false, is_bot: false, bot_profile: None, tag: None },
     ];
     // What a TS host sends: roster without `ext`, then start.
     net.inject(ts, GUEST, &PeerMsg::Roster { roster, arena: "desk".into(), difficulty: None, map_seed: None, ext: None }.encode());
@@ -482,4 +482,30 @@ fn guest_of_a_ts_host_resends_until_the_host_moves_on() {
     g.frame(1400);
     g.frame(2100);
     assert_eq!(sent(&net), 2);
+}
+
+/// The versus tag rides in Hello (guest -> host) and the roster (host -> everyone); a tag that
+/// does not decode is dropped by the host.
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+fn versus_tags_reach_both_sides_and_junk_is_dropped() {
+    let tag = |level: u32| ringer_core::profile::Tag { level, aura: 1200, best: None, supporter: false }.encode();
+    for (guest_tag, want) in [(Some(tag(7)), Some(tag(7))), (Some("not a tag".to_string()), None)] {
+        let net = MemNet::new();
+        let mut hc = SessionConfig::new(HOST, "Hosty", "ember");
+        hc.tag = Some(tag(12));
+        let host = Player::new(Session::host(hc, "desk", 0), &net);
+        let mut w = World { net: net.clone(), ps: vec![host], now: 0 };
+        net.connect(HOST, "Hosty", GUEST, "Gus");
+        w.frames(1, 16);
+        let mut gc = SessionConfig::new(GUEST, "Gus", "ember");
+        gc.tag = guest_tag;
+        w.ps.push(Player::new(Session::guest(gc, HOST, w.now), &net));
+        w.frames(4, 16);
+        for p in &w.ps {
+            let r = p.s.roster();
+            assert_eq!(r.len(), 2);
+            assert_eq!(r[0].tag, Some(tag(12)), "host's tag as {} sees it", p.s.my_id());
+            assert_eq!(r[1].tag, want, "guest's tag as {} sees it", p.s.my_id());
+        }
+    }
 }

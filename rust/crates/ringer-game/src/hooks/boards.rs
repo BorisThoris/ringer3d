@@ -2,12 +2,13 @@
 //! Around me; the rows come back from `Platform::fetch_scores` as `PlatformMsg` answers. Offline
 //! the null platform is the mock backend (it ranks what this player submitted).
 //!
-//! Also submits the Tower board (best floor), which the platform's award pipeline doesn't cover
-//! yet; the board belongs in `catalog::BOARDS` (adoption note in the hand-back).
+//! Also submits the Tower board (best floor, `catalog::BOARD_TOWER`), which the platform's award
+//! pipeline doesn't cover.
 
 use bevy::prelude::*;
+pub use ringer_steam::catalog::BOARD_TOWER;
 use ringer_steam::catalog::{BOARD_AURA, BOARD_CAPTURES, BOARD_COLLECTION, BOARD_RACE, BOARD_WINS, Board};
-use ringer_steam::{BoardDisplay, BoardEntry, BoardScope, BoardSpec, PlatformEvent, RequestId};
+use ringer_steam::{BoardDisplay, BoardEntry, BoardScope, PlatformEvent, RequestId};
 
 use super::text;
 use crate::platform::{PlatformMsg, PlatformRes};
@@ -15,9 +16,6 @@ use crate::screens::{Screen, ScreenAppExt};
 use crate::ui::{UiEvent, UiKit, UiTheme, UiValue, ink, rgb};
 
 pub const SCREEN: Screen = Screen::Ext("boards");
-
-/// The Tower board: highest floor reached with any fighter (more is better, keep the best).
-pub const BOARD_TOWER: Board = Board { api: "ringer_tower", title: "Tower (highest floor)", spec: BoardSpec::MOST, keep_best: true, details: &["best floor (1..8)", "fighters who cleared the Tower"] };
 
 /// The boards the screen offers, in chip order.
 pub const SHOWN: [Board; 6] = [BOARD_WINS, BOARD_AURA, BOARD_TOWER, BOARD_RACE, BOARD_CAPTURES, BOARD_COLLECTION];

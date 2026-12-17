@@ -90,6 +90,13 @@ pub struct SessionConfig {
     pub resume_wait_ms: u64,
     /// Host: secret that resume tokens are derived from (supply something random).
     pub secret: u64,
+    /// This player's versus tag (`ringer_core::profile::Tag::encode`), shown to the others.
+    pub tag: Option<String>,
+}
+
+/// A versus tag as the host passes it on: only one that decodes (anything else is dropped).
+pub fn valid_tag(t: Option<&str>) -> Option<String> {
+    t.filter(|t| ringer_core::profile::Tag::decode(t).is_some()).map(str::to_string)
 }
 
 impl SessionConfig {
@@ -104,6 +111,7 @@ impl SessionConfig {
             ping_every_ms: 2_000,
             resume_wait_ms: 3_000,
             secret: 0,
+            tag: None,
         }
     }
 }
@@ -272,7 +280,7 @@ impl Session {
     pub fn host(cfg: SessionConfig, arena: &str, now: u64) -> Self {
         let mut s = Session::blank(Role::Host, cfg, arena, now);
         s.cfg.max_players = s.cfg.max_players.clamp(2, MAX_PLAYERS);
-        s.roster.push(RosterEntry { peer_id: s.cfg.my_id.clone(), name: s.cfg.name.clone(), marble: s.cfg.marble.clone(), ready: true, is_host: true, is_bot: false, bot_profile: None });
+        s.roster.push(RosterEntry { peer_id: s.cfg.my_id.clone(), name: s.cfg.name.clone(), marble: s.cfg.marble.clone(), ready: true, is_host: true, is_bot: false, bot_profile: None, tag: valid_tag(s.cfg.tag.as_deref()) });
         s
     }
 
@@ -415,7 +423,7 @@ impl Session {
     }
 
     fn send_hello(&mut self, resume: Option<Resume>) {
-        let msg = PeerMsg::Hello { name: self.cfg.name.clone(), marble: self.cfg.marble.clone(), version: PROTOCOL_VERSION, ext: Some(EXT_VERSION), resume };
+        let msg = PeerMsg::Hello { name: self.cfg.name.clone(), marble: self.cfg.marble.clone(), version: PROTOCOL_VERSION, ext: Some(EXT_VERSION), resume, tag: self.cfg.tag.clone() };
         // hello is core: always goes out.
         self.to_host(&msg);
     }
@@ -452,7 +460,7 @@ impl Session {
                     return;
                 }
                 self.peers.insert(peer.into(), Peer::new(now));
-                self.roster.push(RosterEntry { peer_id: peer.into(), name: _name.into(), marble: "tide".into(), ready: false, is_host: false, is_bot: false, bot_profile: None });
+                self.roster.push(RosterEntry { peer_id: peer.into(), name: _name.into(), marble: "tide".into(), ready: false, is_host: false, is_bot: false, bot_profile: None, tag: None });
                 self.push_roster();
             }
             Role::Guest => {
@@ -612,7 +620,7 @@ impl Session {
             return false;
         }
         self.bot_counter += 1;
-        self.roster.push(RosterEntry { peer_id: format!("bot-{}", self.bot_counter), name: name.into(), marble: marble.into(), ready: true, is_host: false, is_bot: true, bot_profile: Some(profile.into()) });
+        self.roster.push(RosterEntry { peer_id: format!("bot-{}", self.bot_counter), name: name.into(), marble: marble.into(), ready: true, is_host: false, is_bot: true, bot_profile: Some(profile.into()), tag: None });
         self.push_roster();
         true
     }
@@ -1029,7 +1037,7 @@ impl Session {
     fn host_handle(&mut self, from: &str, msg: PeerMsg) {
         let my_seat = self.seats.get(from);
         match msg {
-            PeerMsg::Hello { name, marble, version, ext, resume } => {
+            PeerMsg::Hello { name, marble, version, ext, resume, tag } => {
                 if version != PROTOCOL_VERSION {
                     self.refuse(from, format!("protocol version {version}, this is {PROTOCOL_VERSION}"));
                     self.kick(from, reasons::VERSION);
@@ -1043,6 +1051,7 @@ impl Session {
                     for r in self.roster.iter_mut().filter(|r| r.peer_id == from) {
                         r.name = name.clone();
                         r.marble = marble.clone();
+                        r.tag = valid_tag(tag.as_deref());
                     }
                     self.push_roster();
                     return;
