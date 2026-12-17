@@ -1,0 +1,767 @@
+//! The seven fields as the TS game draws them (arenaBuilder.ts, groundArt.ts): each field's
+//! painted ground tile, the bank along the edge of play (a desk tray rim, a stone kerb, a grass
+//! berm, a dune, a snowbank, a gravel bank, a painted mini-golf rail), the ring line in the
+//! field's style (cotton string, chalk, a finger-drawn groove, a skate scratch), the key light
+//! and fog, and the scenery standing out past the edge (book stacks, hedges, tufts and shrubs,
+//! marram grass and rocks, snowy pines, boulders, a turning windmill).
+//!
+//! The field follows `Session.setup.arena`: when it changes, the old field goes and the new one
+//! is built once its HDRI has loaded (`assets/<arena>/sky.hdr`; ground tiles and skies are
+//! cached per field). Everything is made in code, in the toon/ink look: flat materials and an
+//! inverted-hull ink line on solid things. Not ported: the normal maps of the ground tiles, the
+//! drifting mist sprites and the dust/snow particles.
+
+use std::collections::HashMap;
+
+use bevy::{
+    asset::RenderAssetUsages,
+    image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
+    light::NotShadowCaster,
+    mesh::{Indices, PrimitiveTopology, VertexAttributeValues},
+    pbr::{DistanceFog, FogFalloff},
+    prelude::*,
+    render::{
+        render_resource::{Extent3d, Face, TextureDimension, TextureFormat},
+        view::Msaa,
+    },
+};
+use ringer_core::{
+    arenas::{RingStyle, arena},
+    maps::ArenaId,
+    rng::Rng,
+    save::Quality,
+    world,
+};
+
+use crate::field::{FOG_FAR, FOG_NEAR, convert_sky, ground_mesh, hex, lathe, srgb, sun_dir};
+use crate::marble::{INK, make_kit};
+use crate::session::Session;
+use crate::view::{MainCam, SceneAssets, lighting};
+
+/// Everything of the built field (despawned when the field changes).
+#[derive(Component)]
+pub struct FieldEntity;
+
+/// A turning part (the windmill's sails): radians per second about its local Z.
+#[derive(Component)]
+pub struct Spin(pub f32);
+
+/// The field's key light.
+#[derive(Component)]
+pub struct FieldSun;
+
+/// The field build; the view's systems run after it.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FieldSet;
+
+#[derive(Resource, Default)]
+pub struct FieldBuild {
+    pub built: Option<ArenaId>,
+    pending: Option<(ArenaId, Handle<Image>)>,
+    skies: HashMap<ArenaId, (Handle<Image>, Vec3, Vec3)>,
+    grounds: HashMap<(ArenaId, u32), Handle<Image>>,
+    ver: u32,
+}
+
+/// The render quality the field is built at (from the settings; Low drops shadows and MSAA
+/// and paints smaller ground tiles).
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct FieldQuality(pub Quality);
+
+impl Default for FieldQuality {
+    fn default() -> Self {
+        FieldQuality(Quality::High)
+    }
+}
+
+pub struct ArenaLookPlugin;
+
+impl Plugin for ArenaLookPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<FieldBuild>()
+            .init_resource::<FieldQuality>()
+            .add_systems(Update, (apply_quality, ensure_field).chain().in_set(FieldSet).after(crate::session::SessionSet))
+            .add_systems(Update, spin);
+    }
+}
+
+/// groundArt.ts recipes: tile size (world units) and roughness.
+pub fn ground_recipe(id: ArenaId) -> (f32, f32) {
+    match id {
+        ArenaId::Desk => (30.0, 0.65),
+        ArenaId::Culdesac => (12.0, 0.95),
+        ArenaId::Grass => (10.0, 0.95),
+        ArenaId::Sand => (12.0, 0.98),
+        ArenaId::Ice => (16.0, 0.45),
+        ArenaId::Gravel => (3.0, 0.92),
+        ArenaId::Minigolf => (4.0, 0.92),
+    }
+}
+
+/// arenaBuilder.ts BANK: lathe profile (radius offset from the boundary, height), colour.
+pub fn bank(id: ArenaId) -> (&'static [(f32, f32)], u32, f32) {
+    match id {
+        ArenaId::Desk => (&[(-0.1, 0.0), (-0.1, 0.4), (0.05, 0.55), (0.55, 0.55), (0.7, 0.4), (0.7, 0.0)], 0x8a5634, 0.6),
+        ArenaId::Culdesac => (&[(0.0, 0.0), (0.0, 0.58), (0.08, 0.68), (1.35, 0.7), (1.5, 0.6), (1.5, 0.0)], 0xc9c3b8, 0.9),
+        ArenaId::Grass => (&[(-0.2, 0.0), (0.6, 0.35), (1.6, 0.55), (3.0, 0.2), (3.8, 0.0)], 0x4f9a37, 0.95),
+        ArenaId::Sand => (&[(-0.3, 0.0), (0.8, 0.55), (2.0, 0.75), (3.4, 0.3), (4.2, 0.0)], 0xd6b67f, 0.95),
+        ArenaId::Ice => (&[(-0.3, 0.0), (0.4, 0.6), (1.6, 1.05), (3.0, 0.6), (4.0, 0.0)], 0xf4f8fc, 0.7),
+        ArenaId::Gravel => (&[(-0.2, 0.0), (0.6, 0.5), (1.8, 0.7), (3.2, 0.25), (4.0, 0.0)], 0xa39a8f, 0.95),
+        ArenaId::Minigolf => (&[(0.0, 0.0), (0.0, 0.55), (0.06, 0.62), (0.42, 0.62), (0.48, 0.55), (0.48, 0.0)], 0xf6f2e8, 0.5),
+    }
+}
+
+// ---- groundArt.ts painters (colour only) -----------------------------------------------------
+
+fn h(x: i32, y: i32, seed: i32) -> f32 {
+    let mut v = x.wrapping_mul(374761393).wrapping_add(y.wrapping_mul(668265263)).wrapping_add(seed.wrapping_mul(1442695041));
+    v = (v ^ ((v as u32) >> 13) as i32).wrapping_mul(1274126177);
+    v ^= ((v as u32) >> 16) as i32;
+    (v as u32) as f32 / 4294967296.0
+}
+fn fade(t: f32) -> f32 {
+    t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+}
+fn modi(a: i32, n: i32) -> i32 {
+    ((a % n) + n) % n
+}
+fn modf(a: f32, n: f32) -> f32 {
+    ((a % n) + n) % n
+}
+fn vn2(u: f32, v: f32, px: i32, py: i32, seed: i32) -> f32 {
+    let (x, y) = (u * px as f32, v * py as f32);
+    let (ix, iy) = (x.floor() as i32, y.floor() as i32);
+    let (fx, fy) = (fade(x - ix as f32), fade(y - iy as f32));
+    let (x0, y0, x1, y1) = (modi(ix, px), modi(iy, py), modi(ix + 1, px), modi(iy + 1, py));
+    let (a, b, c, d) = (h(x0, y0, seed), h(x1, y0, seed), h(x0, y1, seed), h(x1, y1, seed));
+    a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+}
+fn vn(u: f32, v: f32, p: i32, seed: i32) -> f32 {
+    vn2(u, v, p, p, seed)
+}
+fn fbm(u: f32, v: f32, period: i32, octaves: i32, seed: i32) -> f32 {
+    let (mut s, mut w, mut norm, mut p) = (0.0, 0.5, 0.0, period);
+    for o in 0..octaves {
+        s += vn(u, v, p, seed + o * 31) * w;
+        norm += w;
+        w *= 0.5;
+        p *= 2;
+    }
+    s / norm
+}
+/// Seamless Worley noise: (d1, d2, id).
+fn worley(u: f32, v: f32, cells: i32, seed: i32) -> (f32, f32, f32) {
+    let (x, y) = (u * cells as f32, v * cells as f32);
+    let (ix, iy) = (x.floor() as i32, y.floor() as i32);
+    let (mut d1, mut d2, mut id) = (9.0f32, 9.0f32, 0.0f32);
+    for j in -1..=1 {
+        for i in -1..=1 {
+            let (cx, cy) = (ix + i, iy + j);
+            let (wx, wy) = (modi(cx, cells), modi(cy, cells));
+            let px = cx as f32 + 0.15 + h(wx, wy, seed) * 0.7;
+            let py = cy as f32 + 0.15 + h(wx, wy, seed + 7) * 0.7;
+            let d = (px - x).hypot(py - y);
+            if d < d1 {
+                d2 = d1;
+                d1 = d;
+                id = h(wx, wy, seed + 13);
+            } else if d < d2 {
+                d2 = d;
+            }
+        }
+    }
+    (d1, d2, id)
+}
+fn smooth(a: f32, b: f32, t: f32) -> f32 {
+    let k = ((t - a) / (b - a)).clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
+}
+fn c3(hx: u32) -> Vec3 {
+    Vec3::new((hx >> 16 & 255) as f32, (hx >> 8 & 255) as f32, (hx & 255) as f32)
+}
+
+/// One texel of a field's tile (sRGB 0..255).
+pub fn paint(id: ArenaId, u: f32, v: f32) -> Vec3 {
+    use std::f32::consts::{PI, TAU};
+    match id {
+        ArenaId::Desk => {
+            let warp = fbm(u, v, 2, 3, 1) * 0.08;
+            let grain = ((v + warp) * TAU * 46.0 + fbm(u, v, 3, 3, 5) * 9.0).sin();
+            let streak = vn2(u, v, 45, 180, 9);
+            let t = 0.5 + grain * 0.5;
+            c3(0x6f4c33).lerp(c3(0x86603f), t * 0.6 + streak * 0.4)
+        }
+        ArenaId::Culdesac => {
+            let blot = fbm(u, v, 4, 4, 2);
+            let grit = vn(u, v, 220, 3);
+            let fleck = if grit > 0.86 { 0.88 } else if grit < 0.1 { 1.06 } else { 1.0 };
+            let ju = modf(u - 0.25, 0.5).min(0.5 - modf(u - 0.25, 0.5));
+            let jv = modf(v - 0.25, 0.5).min(0.5 - modf(v - 0.25, 0.5));
+            let joint = 1.0 - smooth(0.002, 0.007, ju.min(jv));
+            c3(0x8f8a82).lerp(c3(0xa09a91), blot) * (fleck * (1.0 - joint * 0.35))
+        }
+        ArenaId::Grass => {
+            let stripe = smooth(0.42, 0.58, (v * PI * 2.0).sin().abs());
+            let blades = vn2(u, v, 260, 65, 4) * 0.6 + vn(u, v, 140, 5) * 0.4;
+            let clover = smooth(0.62, 0.72, fbm(u, v, 5, 3, 6));
+            let c = c3(0x4f9a37).lerp(c3(0x67b545), stripe).lerp(c3(0x3f8a35), clover * 0.5);
+            c * (0.9 + blades * 0.18)
+        }
+        ArenaId::Sand => {
+            let warp = fbm(u, v, 3, 3, 7) * 0.12;
+            let ripple = 0.5 + 0.5 * ((v + warp + fbm(u, v, 6, 2, 8) * 0.03) * TAU * 12.0).sin();
+            let grains = vn(u, v, 300, 9);
+            let blot = fbm(u, v, 3, 3, 10);
+            c3(0xcfae78).lerp(c3(0xdcbd87), blot) * (0.95 + ripple * 0.05 + (grains - 0.5) * 0.04)
+        }
+        ArenaId::Ice => {
+            let depth = fbm(u, v, 3, 4, 11);
+            let wu = u + (fbm(u, v, 4, 3, 18) - 0.5) * 0.08;
+            let wv = v + (fbm(u, v, 4, 3, 19) - 0.5) * 0.08;
+            let (d1, d2, _) = worley(modf(wu, 1.0), modf(wv, 1.0), 4, 12);
+            let crack = (1.0 - smooth(0.003, 0.011, d2 - d1)) * smooth(0.35, 0.6, fbm(u, v, 5, 2, 20));
+            let hair = 1.0 - smooth(0.002, 0.006, (fbm(u, v, 9, 3, 13) - 0.5).abs());
+            let frost = smooth(0.7, 0.84, fbm(u, v, 6, 4, 14));
+            c3(0x2b5f7c).lerp(c3(0x3a7896), depth).lerp(c3(0xcfe7f2), (crack * 0.55).max(hair * 0.18)).lerp(c3(0xa9cfe0), frost * 0.3)
+        }
+        ArenaId::Gravel => {
+            let (d1, d2, id) = worley(u, v, 34, 15);
+            let dome = smooth(0.0, 0.45, d2 - d1);
+            let tones = [0x8a8178, 0x938676, 0x7f786f, 0x9a8d7c, 0x857a6e];
+            c3(tones[((id * 5.0) as usize).min(4)]) * (0.86 + dome * 0.16)
+        }
+        ArenaId::Minigolf => {
+            let fibre = vn(u, v, 280, 16) * 0.6 + vn(u, v, 120, 17) * 0.4;
+            let roller = 0.5 + 0.5 * (v * PI * 2.0 * 4.0).sin();
+            c3(0x37b04f) * (0.92 + fibre * 0.12 + roller * 0.03)
+        }
+    }
+}
+
+/// A field's ground tile as an sRGB texture with a full mip chain.
+pub fn ground_texture(id: ArenaId, size: u32) -> Image {
+    let mut level = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        for x in 0..size {
+            let c = paint(id, x as f32 / size as f32, y as f32 / size as f32);
+            let i = ((y * size + x) * 4) as usize;
+            level[i] = c.x.round().clamp(0.0, 255.0) as u8;
+            level[i + 1] = c.y.round().clamp(0.0, 255.0) as u8;
+            level[i + 2] = c.z.round().clamp(0.0, 255.0) as u8;
+            level[i + 3] = 255;
+        }
+    }
+    let mut data = level.clone();
+    let (mut prev, mut s, mut mips) = (level, size, 1);
+    while s > 1 {
+        let n = s / 2;
+        let mut next = vec![0u8; (n * n * 4) as usize];
+        for y in 0..n {
+            for x in 0..n {
+                for ch in 0..4 {
+                    let at = |xx: u32, yy: u32| prev[((yy * s + xx) * 4 + ch) as usize] as u32;
+                    let sum = at(2 * x, 2 * y) + at(2 * x + 1, 2 * y) + at(2 * x, 2 * y + 1) + at(2 * x + 1, 2 * y + 1);
+                    next[((y * n + x) * 4 + ch) as usize] = ((sum + 2) / 4) as u8;
+                }
+            }
+        }
+        data.extend_from_slice(&next);
+        prev = next;
+        s = n;
+        mips += 1;
+    }
+    let mut img = Image::new(Extent3d { width: size, height: size, depth_or_array_layers: 1 }, TextureDimension::D2, Vec::new(), TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    img.data = Some(data);
+    img.texture_descriptor.mip_level_count = mips;
+    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        mag_filter: ImageFilterMode::Linear,
+        min_filter: ImageFilterMode::Linear,
+        mipmap_filter: ImageFilterMode::Linear,
+        anisotropy_clamp: 8,
+        ..default()
+    });
+    img
+}
+
+/// textures.ts ringTexture: a chalk line (dusty, broken edges) or an etched scratch (several
+/// thin strokes). White in rgb, coverage in alpha; tiles around the ring (u) across its width (v).
+pub fn ring_texture(style: RingStyle) -> Image {
+    let (w, hgt) = (256u32, 32u32);
+    let mut data = vec![0u8; (w * hgt * 4) as usize];
+    for y in 0..hgt {
+        for x in 0..w {
+            let (u, v) = (x as f32 / w as f32, (y as f32 + 0.5) / hgt as f32);
+            let a = match style {
+                RingStyle::Etched => {
+                    let mut a: f32 = 0.0;
+                    for k in 0..3 {
+                        let c = 0.3 + 0.2 * k as f32 + (vn(u, 0.0, 12, 40 + k) - 0.5) * 0.15;
+                        a = a.max(1.0 - smooth(0.02, 0.06, (v - c).abs()));
+                    }
+                    a * (0.6 + 0.4 * vn(u, v, 64, 44))
+                }
+                _ => {
+                    let edge = smooth(0.0, 0.22, v) * smooth(0.0, 0.22, 1.0 - v);
+                    let dust = vn2(u, v, 128, 8, 31) * 0.6 + vn2(u, v, 32, 4, 32) * 0.4;
+                    (edge * (0.55 + dust * 0.6)).min(1.0) * if vn2(u, v, 160, 16, 33) > 0.82 { 0.4 } else { 1.0 }
+                }
+            };
+            let i = ((y * w + x) * 4) as usize;
+            data[i..i + 4].copy_from_slice(&[255, 255, 255, (a.clamp(0.0, 1.0) * 255.0) as u8]);
+        }
+    }
+    let mut img = Image::new(Extent3d { width: w, height: hgt, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor { address_mode_u: ImageAddressMode::Repeat, mag_filter: ImageFilterMode::Linear, min_filter: ImageFilterMode::Linear, ..default() });
+    img
+}
+
+/// The flat ring line: an annulus at the ring radius, u around (8 repeats), v across.
+pub fn ring_mesh(r: f32, width: f32, segments: u32) -> Mesh {
+    let mut pos = Vec::new();
+    let mut uv = Vec::new();
+    let mut idx = Vec::new();
+    for s in 0..=segments {
+        let a = s as f32 / segments as f32 * std::f32::consts::TAU;
+        let (c, si) = (a.cos(), a.sin());
+        for (k, rr) in [r - width / 2.0, r + width / 2.0].iter().enumerate() {
+            pos.push([rr * c, 0.0, rr * si]);
+            uv.push([s as f32 / segments as f32 * 8.0, k as f32]);
+        }
+    }
+    for s in 0..segments {
+        let a = s * 2;
+        idx.extend_from_slice(&[a, a + 2, a + 1, a + 1, a + 2, a + 3]);
+    }
+    let n = pos.len();
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; n])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
+        .with_inserted_indices(Indices::U32(idx))
+}
+
+/// A smooth, slightly lumpy blob (bushes, boulders): an icosphere pushed out along four
+/// random directions (arenaBuilder blobGeo).
+pub fn blob_mesh(seed: u32, detail: u32) -> Mesh {
+    let mut mesh = Sphere::new(1.0).mesh().ico(detail).unwrap_or_else(|_| Sphere::new(1.0).mesh().uv(24, 16));
+    let mut r = Rng::new(seed);
+    let dirs: Vec<Vec3> = (0..4).map(|_| Vec3::new(r.range(-1.0, 1.0) as f32, r.range(-0.4, 1.0) as f32, r.range(-1.0, 1.0) as f32).normalize_or(Vec3::Y)).collect();
+    if let Some(VertexAttributeValues::Float32x3(p)) = mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION) {
+        for v in p.iter_mut() {
+            let vv = Vec3::from_array(*v);
+            let mut k = 1.0;
+            for d in &dirs {
+                k += vv.dot(*d).max(0.0).powi(2) * 0.12;
+            }
+            *v = (vv * k).to_array();
+        }
+    }
+    mesh.compute_smooth_normals();
+    mesh
+}
+
+/// Grass tufts: `n` fans of 7 thin four-sided blades, merged into one mesh.
+pub fn tufts_mesh(rng: &mut Rng, n: usize, r_min: f32, r_max: f32, height: f32) -> Mesh {
+    let mut pos: Vec<[f32; 3]> = Vec::new();
+    let mut nor: Vec<[f32; 3]> = Vec::new();
+    for _ in 0..n {
+        let a = rng.next() as f32 * std::f32::consts::TAU;
+        let r = rng.range(r_min as f64, r_max as f64) as f32;
+        let (cx, cz) = (a.cos() * r, a.sin() * r);
+        for _ in 0..7 {
+            let rot = Quat::from_euler(EulerRot::XYZ, rng.range(-0.45, 0.45) as f32, rng.next() as f32 * std::f32::consts::TAU, rng.range(-0.45, 0.45) as f32);
+            let hh = height * rng.range(0.6, 1.1) as f32;
+            let base = Vec3::new(cx + rng.range(-0.12, 0.12) as f32, 0.0, cz + rng.range(-0.12, 0.12) as f32);
+            let tip = base + rot * Vec3::new(0.0, hh, 0.0);
+            let corners: Vec<Vec3> = (0..4).map(|k| base + rot * (Quat::from_rotation_y(k as f32 * std::f32::consts::FRAC_PI_2) * Vec3::new(0.05, 0.0, 0.0))).collect();
+            for k in 0..4 {
+                let (p0, p1) = (corners[k], corners[(k + 1) % 4]);
+                let nrm = (p1 - p0).cross(tip - p0).normalize_or(Vec3::Y);
+                for p in [p0, tip, p1] {
+                    pos.push(p.to_array());
+                    nor.push((-nrm).to_array());
+                }
+            }
+        }
+    }
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD).with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos).with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nor)
+}
+
+/// Spawns a field's parts, inked.
+struct Builder<'a, 'w, 's> {
+    commands: &'a mut Commands<'w, 's>,
+    meshes: &'a mut Assets<Mesh>,
+    mats: &'a mut Assets<StandardMaterial>,
+    ink: Handle<StandardMaterial>,
+    shadows: bool,
+}
+
+impl Builder<'_, '_, '_> {
+    fn matte(&mut self, color: u32, rough: f32) -> Handle<StandardMaterial> {
+        self.mats.add(StandardMaterial { base_color: srgb(color), perceptual_roughness: rough, reflectance: 0.12, ..default() })
+    }
+    /// A solid part with its ink hull (the mesh scaled out a touch, front faces culled).
+    fn part(&mut self, parent: Entity, mesh: Mesh, mat: Handle<StandardMaterial>, tf: Transform, ink: f32) -> Entity {
+        let m = self.meshes.add(mesh);
+        let mut e = self.commands.spawn((Mesh3d(m.clone()), MeshMaterial3d(mat), tf));
+        if !self.shadows {
+            e.insert(NotShadowCaster);
+        }
+        if ink > 0.0 {
+            let ink_mat = self.ink.clone();
+            e.with_children(|c| {
+                c.spawn((Mesh3d(m), MeshMaterial3d(ink_mat), Transform::from_scale(Vec3::splat(1.0 + ink)), NotShadowCaster));
+            });
+        }
+        let id = e.id();
+        self.commands.entity(parent).add_child(id);
+        id
+    }
+    /// A group placed at radius r, angle a (arenaBuilder place()).
+    fn group(&mut self, r: f32, a: f32, y: f32) -> Entity {
+        self.commands.spawn((Transform::from_xyz(a.cos() * r, y, a.sin() * r), Visibility::default(), FieldEntity)).id()
+    }
+    fn bush(&mut self, rng: &mut Rng, size: f32, colors: &[u32], r: f32, a: f32) {
+        let g = self.group(r, a, 0.0);
+        let n = 3 + rng.int(2);
+        for i in 0..n {
+            let mat = self.matte(colors[i % colors.len()], 0.95);
+            let s = size * rng.range(0.55, 0.85) as f32;
+            let tf = Transform::from_xyz(rng.range(-0.5, 0.5) as f32 * size, s * 0.6, rng.range(-0.5, 0.5) as f32 * size).with_scale(Vec3::new(s, s * 0.85, s));
+            self.part(g, blob_mesh(rng.int(1_000_000) as u32, 2), mat, tf, 0.06);
+        }
+    }
+    fn rock(&mut self, rng: &mut Rng, colors: &[u32], s_min: f64, s_max: f64, sx: f32, sy: f32, sz: f32, yk: f32, r: f32, a: f32) {
+        let mat = self.matte(colors[rng.int(colors.len())], 0.9);
+        let mesh = blob_mesh(rng.int(1_000_000) as u32, 3);
+        let s = rng.range(s_min, s_max) as f32;
+        let g = self.group(r, a, s * yk);
+        self.part(g, mesh, mat, Transform::from_scale(Vec3::new(s * sx, s * sy, s * sz)), 0.05);
+    }
+    fn pine(&mut self, h: f32, snow: bool, r: f32, a: f32) {
+        let g = self.group(r, a, 0.0);
+        let trunk = self.matte(0x6b4a30, 0.9);
+        self.part(g, Cylinder::new(h * 0.06, h * 0.3).mesh().resolution(8).build(), trunk, Transform::from_xyz(0.0, h * 0.15, 0.0), 0.08);
+        for i in 0..3 {
+            let rr = h * (0.32 - i as f32 * 0.07);
+            let green = self.matte(if i % 2 == 1 { 0x2f6b45 } else { 0x2a5f3e }, 0.9);
+            self.part(g, Cone { radius: rr, height: h * 0.42 }.mesh().resolution(10).build(), green, Transform::from_xyz(0.0, h * (0.36 + i as f32 * 0.2), 0.0), 0.06);
+            if snow {
+                let white = self.matte(0xf4f8fc, 0.8);
+                self.part(g, Cone { radius: rr * 0.62, height: h * 0.17 }.mesh().resolution(10).build(), white, Transform::from_xyz(0.0, h * (0.48 + i as f32 * 0.2), 0.0), 0.0);
+            }
+        }
+    }
+}
+
+/// arenaBuilder around(): evenly spread angles with a little jitter.
+fn around(rng: &mut Rng, n: usize, offset: f32) -> Vec<f32> {
+    (0..n).map(|i| offset + i as f32 / n as f32 * std::f32::consts::TAU + rng.range(-0.25, 0.25) as f32).collect()
+}
+
+/// arenaBuilder SCENERY.
+fn scenery(b: &mut Builder, id: ArenaId, rng: &mut Rng, low: bool) {
+    let bd = world::BOUNDARY_RADIUS as f32;
+    match id {
+        ArenaId::Desk => {
+            for a in around(rng, 3, 0.4) {
+                let g = b.group(bd + rng.range(4.0, 7.0) as f32, a, 0.0);
+                let mut y = 0.0;
+                for _ in 0..3 {
+                    let hh = rng.range(0.45, 0.7) as f32;
+                    let (w, d) = (rng.range(2.6, 3.4) as f32, rng.range(1.8, 2.2) as f32);
+                    let mat = b.matte([0xa8322d, 0x244c7a, 0x2f6b3a, 0xc99a2e][rng.int(4)], 0.75);
+                    let tf = Transform::from_xyz(0.0, y + hh / 2.0, 0.0).with_rotation(Quat::from_rotation_y(rng.range(-0.3, 0.3) as f32));
+                    b.part(g, Cuboid::new(w, hh, d).mesh().build(), mat, tf, 0.03);
+                    y += hh;
+                }
+            }
+        }
+        ArenaId::Culdesac => {
+            for a in around(rng, 9, 0.0) {
+                let s = rng.range(1.4, 2.2) as f32;
+                let r = bd + rng.range(4.0, 7.0) as f32;
+                b.bush(rng, s, &[0x3f7f3a, 0x4b8f40, 0x376f33], r, a);
+            }
+        }
+        ArenaId::Grass => {
+            let mesh = tufts_mesh(rng, if low { 70 } else { 160 }, bd - 0.2, bd + 3.4, 0.7);
+            let mat = b.matte(0x3f8a2e, 0.9);
+            let g = b.group(0.0, 0.0, 0.0);
+            b.part(g, mesh, mat, Transform::default(), 0.0);
+            for a in around(rng, 8, 0.3) {
+                let s = rng.range(1.6, 2.4) as f32;
+                let r = bd + rng.range(5.0, 8.0) as f32;
+                b.bush(rng, s, &[0x3b7d33, 0x4a9140, 0x2f6d2b], r, a);
+            }
+        }
+        ArenaId::Sand => {
+            let mesh = tufts_mesh(rng, if low { 40 } else { 90 }, bd + 0.5, bd + 3.6, 0.9);
+            let mat = b.matte(0xa8a85a, 0.9);
+            let g = b.group(0.0, 0.0, 0.0);
+            b.part(g, mesh, mat, Transform::default(), 0.0);
+            for a in around(rng, 5, 1.0) {
+                let r = bd + rng.range(4.5, 7.5) as f32;
+                b.rock(rng, &[0xa89a86, 0x97887a], 0.8, 1.6, 1.3, 0.8, 1.0, 0.3, r, a);
+            }
+        }
+        ArenaId::Ice => {
+            for a in around(rng, 10, 0.0) {
+                let h = rng.range(4.0, 6.5) as f32;
+                let r = bd + rng.range(5.0, 8.5) as f32;
+                b.pine(h, true, r, a);
+            }
+        }
+        ArenaId::Gravel => {
+            for a in around(rng, 7, 0.5) {
+                let r = bd + rng.range(4.5, 7.5) as f32;
+                b.rock(rng, &[0x8f877d, 0x7d766d, 0x9c9286], 1.0, 2.0, 1.2, 0.85, 1.1, 0.35, r, a);
+            }
+        }
+        ArenaId::Minigolf => {
+            let a = rng.range(0.0, std::f64::consts::TAU) as f32;
+            let g = b.group(bd + 6.0, a, 0.0);
+            // Face the ring: the hub's +Z toward the centre (three's Object3D.lookAt).
+            let mut tf = Transform::from_xyz(a.cos() * (bd + 6.0), 0.0, a.sin() * (bd + 6.0)).looking_at(Vec3::ZERO, Vec3::Y);
+            tf.rotate_y(std::f32::consts::PI);
+            b.commands.entity(g).insert(tf);
+            let wall = b.matte(0xf2e6d0, 0.8);
+            b.part(g, ConicalFrustum { radius_top: 0.9, radius_bottom: 1.3, height: 3.2 }.mesh().resolution(12).build(), wall, Transform::from_xyz(0.0, 1.6, 0.0), 0.05);
+            let roof = b.matte(0xd1453b, 0.7);
+            b.part(g, Cone { radius: 1.25, height: 1.4 }.mesh().resolution(12).build(), roof, Transform::from_xyz(0.0, 3.9, 0.0), 0.05);
+            let hub = b.commands.spawn((Transform::from_xyz(0.0, 3.2, 1.05), Visibility::default(), Spin(0.9))).id();
+            b.commands.entity(g).add_child(hub);
+            for i in 0..4 {
+                let arm = b.commands.spawn((Transform::from_rotation(Quat::from_rotation_z(i as f32 / 4.0 * std::f32::consts::TAU)), Visibility::default())).id();
+                b.commands.entity(hub).add_child(arm);
+                let sail = b.matte(if i % 2 == 1 { 0xf6f2e8 } else { 0xe5323f }, 0.7);
+                b.part(arm, Cuboid::new(0.42, 2.1, 0.06).mesh().build(), sail, Transform::from_xyz(0.0, 1.05, 0.0), 0.05);
+            }
+            for b2 in around(rng, 7, a + 0.45).into_iter().take(6) {
+                let s = rng.range(1.2, 1.8) as f32;
+                let r = bd + rng.range(4.0, 6.5) as f32;
+                b.bush(rng, s, &[0x2f8f3c, 0x3aa047], r, b2);
+            }
+        }
+    }
+}
+
+/// Build (or rebuild) the field when the session's arena changes.
+#[allow(clippy::too_many_arguments)]
+fn ensure_field(
+    mut commands: Commands,
+    mut fb: ResMut<FieldBuild>,
+    s: Res<Session>,
+    q: Res<FieldQuality>,
+    assets: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut std_mats: ResMut<Assets<StandardMaterial>>,
+    kit: Option<Res<crate::marble::MarbleKit>>,
+    old: Query<Entity, With<FieldEntity>>,
+    mut cams: Query<(Entity, &mut DistanceFog, &mut AmbientLight, &mut Msaa), With<MainCam>>,
+    mut stats: ResMut<crate::Stats>,
+) {
+    let want = s.setup.arena;
+    if fb.built == Some(want) && fb.pending.is_none() {
+        return;
+    }
+    let a = arena(want);
+    // Start loading the sky (once per field).
+    if fb.pending.as_ref().is_none_or(|p| p.0 != want) {
+        if !fb.skies.contains_key(&want) {
+            let h: Handle<Image> = assets.load(format!("{}/sky.hdr", a.assets));
+            fb.pending = Some((want, h));
+        } else {
+            fb.pending = Some((want, Handle::default()));
+        }
+    }
+    let Ok((cam, mut fog, mut amb, mut msaa)) = cams.single_mut() else { return };
+    if !fb.skies.contains_key(&want) {
+        let src = fb.pending.as_ref().map(|p| p.1.clone()).unwrap_or_default();
+        let Some(img) = images.get(&src) else { return };
+        let Some((sky, up, down)) = convert_sky(img) else {
+            error!("ringer: {}/sky.hdr is not Rgba32Float", a.assets);
+            fb.pending = None;
+            fb.built = Some(want);
+            return;
+        };
+        let h = images.add(sky);
+        fb.skies.insert(want, (h, up, down));
+    }
+    fb.pending = None;
+    let t0 = crate::now_ms();
+    let (sky, up, down) = fb.skies[&want].clone();
+    let low = q.0 == Quality::Low;
+    let size = if low { 512 } else { 1024 };
+    let ground = match fb.grounds.get(&(want, size)) {
+        Some(g) => g.clone(),
+        None => {
+            let g = images.add(ground_texture(want, size));
+            fb.grounds.insert((want, size), g.clone());
+            g
+        }
+    };
+    let painted = crate::now_ms() - t0;
+    for e in &old {
+        commands.entity(e).despawn();
+    }
+    let kit_ink = match &kit {
+        Some(k) => k.ink.clone(),
+        None => {
+            let k = make_kit(&mut meshes, &mut std_mats, &mut images);
+            let ink = k.ink.clone();
+            commands.insert_resource(k);
+            ink
+        }
+    };
+    let (tile, rough) = ground_recipe(want);
+    let lit = lighting(a, up, down, tile);
+    let ring_r = world::RING_RADIUS as f32;
+    let boundary = world::BOUNDARY_RADIUS as f32;
+    let fog_c = srgb(hex(a.fog.0));
+
+    commands.spawn((
+        Mesh3d(meshes.add(ground_mesh(60.0, 128, 48, tile))),
+        MeshMaterial3d(std_mats.add(StandardMaterial { base_color_texture: Some(ground.clone()), perceptual_roughness: rough, reflectance: 0.15, ..default() })),
+        FieldEntity,
+    ));
+    // The ring line.
+    match a.ring.1 {
+        RingStyle::String => {
+            let string = Color::from(LinearRgba::from(srgb(hex(a.ring.0))) * 0.7);
+            commands.spawn((
+                Mesh3d(meshes.add(Torus::new(ring_r - 0.045, ring_r + 0.045).mesh().minor_resolution(8).major_resolution(320))),
+                MeshMaterial3d(std_mats.add(StandardMaterial { base_color: string, perceptual_roughness: 0.9, reflectance: 0.1, ..default() })),
+                Transform::from_xyz(0.0, 0.04, 0.0),
+                FieldEntity,
+            ));
+        }
+        style => {
+            let w = match style {
+                RingStyle::Drawn => 0.3,
+                RingStyle::Chalk => 0.11,
+                _ => 0.08,
+            };
+            let tex = images.add(ring_texture(if style == RingStyle::Drawn { RingStyle::Chalk } else { style }));
+            commands.spawn((
+                Mesh3d(meshes.add(ring_mesh(ring_r, w, 256))),
+                MeshMaterial3d(std_mats.add(StandardMaterial {
+                    base_color: srgb(hex(a.ring.0)).with_alpha(if style == RingStyle::Drawn { 0.95 } else { 1.0 }),
+                    base_color_texture: Some(tex),
+                    alpha_mode: AlphaMode::Blend,
+                    perceptual_roughness: if style == RingStyle::Etched { 0.4 } else { 0.95 },
+                    unlit: style == RingStyle::Chalk,
+                    ..default()
+                })),
+                Transform::from_xyz(0.0, 0.008, 0.0),
+                NotShadowCaster,
+                FieldEntity,
+            ));
+        }
+    }
+    // The bank at the edge of play, inked.
+    let (profile, color, brough) = bank(want);
+    let pts: Vec<(f32, f32)> = profile.iter().map(|&(dr, hh)| (boundary + dr, hh)).collect();
+    let mut bank_mat = StandardMaterial { base_color: srgb(color), perceptual_roughness: brough, reflectance: 0.2, ..default() };
+    bank_mat.double_sided = true;
+    bank_mat.cull_mode = None;
+    commands.spawn((Mesh3d(meshes.add(lathe(&pts, 180))), MeshMaterial3d(std_mats.add(bank_mat)), FieldEntity));
+    let ink_bank: Vec<(f32, f32)> = pts.iter().map(|&(r, hh)| (r + if r > boundary + 0.2 { 0.05 } else { -0.05 }, hh + 0.03)).collect();
+    commands.spawn((
+        Mesh3d(meshes.add(lathe(&ink_bank, 180))),
+        MeshMaterial3d(std_mats.add(StandardMaterial { base_color: srgb(INK), unlit: true, cull_mode: Some(Face::Front), ..default() })),
+        NotShadowCaster,
+        FieldEntity,
+    ));
+    // The key light: the toon ground takes it at its full band, which a Lambert ground only
+    // reaches at N.L = 1, so divide by this field's N.L (the Desk's 0.5 gave the old x2).
+    let nl = sun_dir(a).normalize().y.max(0.3);
+    commands.spawn((
+        DirectionalLight { illuminance: lit.sun_strength / nl, color: srgb(hex(a.sun.0)), shadow_maps_enabled: !low, ..default() },
+        Transform::from_translation(sun_dir(a)).looking_at(Vec3::ZERO, Vec3::Y),
+        cascades(),
+        FieldSun,
+        FieldEntity,
+    ));
+    let mut rng = Rng::new(a.id.id().len() as u32 * 1013 + 7);
+    let mut b = Builder { commands: &mut commands, meshes: &mut meshes, mats: &mut std_mats, ink: kit_ink, shadows: !low };
+    scenery(&mut b, want, &mut rng, low);
+
+    fog.color = fog_c;
+    fog.falloff = FogFalloff::Linear { start: FOG_NEAR, end: FOG_FAR };
+    amb.color = srgb(hex(a.ambient.0));
+    let want_msaa = if low { Msaa::Off } else { Msaa::Sample4 };
+    if *msaa != want_msaa {
+        *msaa = want_msaa;
+    }
+    let _ = cam;
+    commands.insert_resource(ClearColor(fog_c));
+    fb.ver += 1;
+    commands.insert_resource(SceneAssets { sky, ground, lit, ver: fb.ver, arena: want });
+    fb.built = Some(want);
+    let t = crate::now_ms();
+    if stats.built_at.is_none() {
+        stats.built_at = Some(t);
+        stats.built_frame = stats.frame;
+        stats.last = t;
+    }
+    info!("ringer: field {} built ({} quality, ground painted in {:.0} ms, total {:.0} ms)", a.name, format!("{:?}", q.0).to_lowercase(), painted, t - t0);
+}
+
+fn cascades() -> bevy::light::CascadeShadowConfig {
+    crate::view::cascades().build()
+}
+
+fn spin(time: Res<Time>, mut q: Query<(&Spin, &mut Transform)>) {
+    for (s, mut t) in &mut q {
+        t.rotate_local_z(s.0 * time.delta_secs());
+    }
+}
+
+/// Settings' graphics quality: shadows and MSAA follow at once; the ground tile size on the
+/// next field build.
+fn apply_quality(
+    gs: Option<Res<crate::persist::GameSettings>>,
+    mut q: ResMut<FieldQuality>,
+    mut suns: Query<&mut DirectionalLight, With<FieldSun>>,
+    mut cams: Query<&mut Msaa, With<MainCam>>,
+) {
+    let Some(gs) = gs else { return };
+    if gs.s.quality == q.0 {
+        return;
+    }
+    q.0 = gs.s.quality;
+    let low = q.0 == Quality::Low;
+    for mut l in &mut suns {
+        l.shadow_maps_enabled = !low;
+    }
+    for mut m in &mut cams {
+        *m = if low { Msaa::Off } else { Msaa::Sample4 };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every tile is seamless (groundArt's own test): the first column continues the last.
+    #[test]
+    fn ground_tiles_wrap() {
+        for a in ringer_core::arenas::ARENAS {
+            let n = 256.0;
+            let mut worst = 0.0f32;
+            for k in 0..32 {
+                let v = k as f32 / 32.0;
+                let edge = paint(a.id, (n - 1.0) / n, v);
+                let start = paint(a.id, 0.0, v);
+                let inner = paint(a.id, (n - 2.0) / n, v);
+                // The step across the seam is no bigger than a step inside the tile (+ slack).
+                worst = worst.max((edge - start).length() - (edge - inner).length() * 3.0);
+            }
+            assert!(worst < 40.0, "{} seam step {worst}", a.name);
+        }
+    }
+}

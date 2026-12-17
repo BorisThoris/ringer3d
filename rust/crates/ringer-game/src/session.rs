@@ -29,6 +29,9 @@ pub struct MatchSetup {
     pub human_marble: String,
     pub bot_marble: String,
     pub bot_profile: &'static str,
+    /// The bot's display name (a Tower fighter, the opponent picked in Quick match); None =
+    /// "{profile label} Bot".
+    pub bot_name: Option<String>,
 }
 
 impl Default for MatchSetup {
@@ -40,6 +43,7 @@ impl Default for MatchSetup {
             human_marble: "ember".into(),
             bot_marble: "nova".into(),
             bot_profile: "casual",
+            bot_name: None,
         }
     }
 }
@@ -59,7 +63,7 @@ pub fn build_match(setup: &MatchSetup) -> (Match, MapDef) {
         PlayerInfo { id: "you".into(), name: "You".into(), marble: setup.human_marble.clone(), kind: PlayerKind::Human, bot_profile: None },
         PlayerInfo {
             id: "bot".into(),
-            name: format!("{} Bot", prof.label),
+            name: setup.bot_name.clone().unwrap_or_else(|| format!("{} Bot", prof.label)),
             marble: setup.bot_marble.clone(),
             kind: PlayerKind::Bot,
             bot_profile: Some(prof.id.into()),
@@ -123,12 +127,15 @@ pub struct ShotIntent {
 #[derive(Message, Clone, Copy, Debug, Default)]
 pub struct Restart;
 
+/// Physics steps per bot-thinking slice (one imagined shot is a few hundred).
+pub const BOT_SLICE: usize = 24;
+
 pub struct BotThink {
     pub planner: BotPlanner,
     pub started: f64,
     pub shot: Option<Shot>,
     pub imagined: u32,
-    /// The longest single slice (ms): one imagined shot is the smallest step the planner takes.
+    /// The longest single slice (ms): BOT_SLICE physics steps of an imagined shot.
     pub worst_ms: f64,
 }
 
@@ -248,12 +255,17 @@ fn step_sim(mut s: ResMut<Session>) {
     }
 }
 
-/// The bot thinks a slice per frame (no threads on the web): one imagined shot at a time
-/// until the frame's budget is spent. The slicing never changes the shot it picks.
+/// The bot thinks a slice per frame (no threads on the web): BOT_SLICE physics steps of an
+/// imagined shot at a time until the frame's budget is spent (a whole imagined shot was the
+/// ~150 ms web hitch). The slicing never changes the shot it picks.
 fn bot_think(mut s: ResMut<Session>, time: Res<Time>, mut out: MessageWriter<ShotIntent>) {
     let s = &mut *s;
     if s.m.phase != Phase::Aim || s.m.current != BOT {
         s.bot = None;
+        return;
+    }
+    // A paused match (pause menu, a screen over it) does not think either.
+    if s.paused {
         return;
     }
     let now = time.elapsed_secs_f64();
@@ -269,7 +281,7 @@ fn bot_think(mut s: ResMut<Session>, time: Res<Time>, mut out: MessageWriter<Sho
         loop {
             think.imagined += 1;
             let t1 = crate::now_ms();
-            let got = think.planner.think(1);
+            let got = think.planner.think_steps(BOT_SLICE);
             think.worst_ms = think.worst_ms.max(crate::now_ms() - t1);
             if let Some(shot) = got {
                 think.shot = Some(shot);

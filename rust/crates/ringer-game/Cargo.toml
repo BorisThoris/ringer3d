@@ -17,10 +17,13 @@ path = "src/main.rs"
 default = []
 # Browser backends: build one wasm per backend (they compile shaders differently).
 webgl2 = ["bevy/webgl2"]
+# Real Steamworks on native (src/platform): without it, or on wasm32, the game runs on NullPlatform.
+steam = ["ringer-steam/steam"]
 webgpu = ["bevy/webgpu"]
 
 [dependencies]
-# Lean: no audio, gltf, gizmos, picking or scenes. UI and text draw the HUD (script-drawn art).
+# Lean: no gltf, gizmos, picking or scenes. UI and text draw the HUD and screens (script-drawn
+# art); bevy_state runs the screen flow; bevy_audio + vorbis play the Kenney oggs and the synth.
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std",
     "async_executor",
@@ -47,12 +50,25 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_sprite",
     "png",
     "hdr",
+    "bevy_state",
+    "bevy_audio",
+    "vorbis",
+    "bevy_gilrs",
 ] }
 ringer-core = { path = "../ringer-core" }
+ringer-audio = { path = "../ringer-audio" }
+# The breakables' own cosmetic physics world (src/breakables): same pinned Rapier as ringer-core.
+rapier3d.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Steam (or the in-memory NullPlatform) and online play: src/platform, src/online.
+ringer-steam = { path = "../ringer-steam" }
+ringer-net = { path = "../ringer-net" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 bevy = { version = "=0.20.1", default-features = false, features = ["x11"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams", "Performance"] }
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams", "Performance", "Storage"] }

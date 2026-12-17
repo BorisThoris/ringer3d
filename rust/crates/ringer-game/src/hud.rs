@@ -54,6 +54,13 @@ impl Plugin for HudPlugin {
     }
 }
 
+/// The HUD's root (the shell hides it off the match screen and rebuilds it per match).
+#[derive(Component)]
+pub struct HudRoot;
+/// Present when the screen shell owns the result screen: the HUD's own result card stays hidden.
+#[derive(Resource)]
+pub struct ShellResult;
+
 #[derive(Component)]
 struct SeatPanel(usize);
 #[derive(Component)]
@@ -118,7 +125,7 @@ fn shadow() -> TextShadow {
     TextShadow { offset: Vec2::new(2.0, 3.0), color: ink() }
 }
 
-fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>, s: Res<Session>) {
+pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>, s: Res<Session>) {
     let f = font(&mut fonts);
     let human_look = Look::for_id(&s.setup.human_marble);
     let bot_look = Look::for_id(&s.setup.bot_marble);
@@ -137,7 +144,7 @@ fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut font
     let cream = Color::srgb_u8(0xff, 0xf4, 0xdf);
 
     let root = commands
-        .spawn(Node { width: Val::Percent(100.0), height: Val::Percent(100.0), position_type: PositionType::Absolute, ..default() })
+        .spawn((Node { width: Val::Percent(100.0), height: Val::Percent(100.0), position_type: PositionType::Absolute, ..default() }, HudRoot))
         .id();
 
     // ---- the two seats ------------------------------------------------------------------
@@ -260,6 +267,7 @@ fn update_hud(
     )>,
     mut fill: Query<&mut Node, With<MeterFill>>,
     mut icon: Query<&mut ImageNode, (With<ResultIcon>, Without<SeatPanel>)>,
+    shell: Option<Res<ShellResult>>,
 ) {
     let now = time.elapsed_secs_f64();
     let m = &s.m;
@@ -337,7 +345,7 @@ fn update_hud(
         }
     }
 
-    let over = m.phase == Phase::GameOver;
+    let over = m.phase == Phase::GameOver && shell.is_none();
     for mut v in &mut vis.p1() {
         let want = if over { Visibility::Inherited } else { Visibility::Hidden };
         if *v != want {

@@ -678,6 +678,9 @@ impl Platform for SteamPlatform {
         let input = self.client.input();
         first_pad(&input).is_some_and(|pad| input.show_binding_panel(pad))
     }
+    fn pads(&self) -> Option<&dyn crate::input::PadServices> {
+        Some(self)
+    }
 }
 
 /// The first connected controller. Not `get_connected_controllers().first()`: in 0.13.1 that Vec

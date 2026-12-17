@@ -23,6 +23,7 @@ pub mod awards;
 pub mod boards;
 pub mod catalog;
 pub mod cloud;
+pub mod input;
 pub mod lobby;
 pub mod moments;
 mod null;
@@ -312,6 +313,11 @@ pub trait Platform: Send + Sync {
     fn input_frame(&self, set: &catalog::ActionSet) -> Option<PadFrame>;
     /// Steam's binding panel for the first controller.
     fn input_bindings(&self) -> bool;
+    /// Steam Input extras (pad family, Valve glyphs, rumble, the Deck keyboard): `input::PadServices`.
+    /// None where there is no Steam Input (the null platform, wasm32).
+    fn pads(&self) -> Option<&dyn input::PadServices> {
+        None
+    }
 }
 
 /// Why [`connect`] fell back to the null platform.

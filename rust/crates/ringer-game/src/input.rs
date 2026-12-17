@@ -60,7 +60,7 @@ pub struct GameInputPlugin;
 
 impl Plugin for GameInputPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Gesture::default()).add_systems(Update, pointer.before(SessionSet));
+        app.insert_resource(Gesture::default()).add_systems(Update, pointer.before(SessionSet).after(crate::ui::UiSet));
     }
 }
 
@@ -108,6 +108,7 @@ fn pointer(
     play: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<PlayAgainButton>>,
     mut shots: MessageWriter<ShotIntent>,
     mut restart: MessageWriter<Restart>,
+    ui: Option<Res<crate::ui::UiFocus>>,
 ) {
     let mut evs = Vec::new();
     for c in cursor.read() {
@@ -138,6 +139,12 @@ fn pointer(
         }
     }
     if evs.is_empty() {
+        return;
+    }
+    // The UI has the pointer (a press on a widget, a menu or card over the table).
+    if ui.is_some_and(|u| u.block_game) {
+        g.mode = Mode::None;
+        g.preview = None;
         return;
     }
     let Ok((cam, gt)) = cams.single() else { return };

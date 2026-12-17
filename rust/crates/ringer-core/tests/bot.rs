@@ -60,3 +60,48 @@ fn bots_pick_the_typescript_shots() {
     }
     assert!(bad.is_empty(), "{} games diverge (of {total} shots):\n{}", bad.len(), bad.join("\n"));
 }
+
+/// Thinking a few physics steps per call (as the web build does, to keep frames short) picks
+/// exactly the shot of thinking in one go, for every profile, on every golden table's first
+/// shots: careful re-checks (expert, legend) draw their tremor in the same order.
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn stepped_thinking_picks_the_same_shot() {
+    use ringer_core::bot::{BOT_PROFILES, BotPlanner};
+    let file: File = serde_json::from_str(include_str!("golden/bots.json")).unwrap();
+    let mut checked = 0;
+    for g in file.games.iter().take(3) {
+        let arena = ringer_core::arenas::arena(ArenaId::from_id(&g.arena).unwrap());
+        let mut m = Match::new(MatchConfig { players: vec![player("a"), player("b")], seed: g.seed, surface: arena.surface, pieces: g.pieces.clone(), target_score: None });
+        for gs in g.shots.iter().take(2) {
+            let ctx = || BotContext { layout: m.layout.clone(), first_shot_of_turn: m.first_shot_of_turn, seat_angle: m.seat_angle(m.current), surface: arena.surface, pieces: g.pieces.clone() };
+            for prof in BOT_PROFILES.iter().filter(|p| ["casual", "expert", "legend"].contains(&p.id)) {
+                let rng = || bot_rng(g.seed, m.shots_taken, m.current);
+                let once = plan_bot_shot(ctx(), prof, rng());
+                for steps in [1usize, 7, 64] {
+                    let mut p = BotPlanner::new(ctx(), *prof, rng());
+                    let mut calls = 0;
+                    let shot = loop {
+                        calls += 1;
+                        if let Some(s) = p.think_steps(steps) {
+                            break s;
+                        }
+                    };
+                    assert_eq!(shot, once, "{} {} at {steps} steps a call", g.arena, prof.id);
+                    assert!(steps > 1 || calls > 100, "a 1-step slice must take many calls");
+                    checked += 1;
+                }
+                // Mixed: a few steps, then whole shots.
+                let mut p = BotPlanner::new(ctx(), *prof, rng());
+                let mut shot = p.think_steps(5);
+                while shot.is_none() {
+                    shot = p.think(1);
+                }
+                assert_eq!(shot.unwrap(), once, "{} {} mixed", g.arena, prof.id);
+            }
+            m.shoot(&gs.shot);
+            m.finish_shot();
+        }
+    }
+    assert!(checked >= 27, "only {checked} checks ran");
+}

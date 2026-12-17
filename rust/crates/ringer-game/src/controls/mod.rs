@@ -1,0 +1,117 @@
+//! Controls: one action layer for every device and the pieces a pad-only player needs.
+//!
+//! - [`actions`]: logical [`Action`]s from keyboard/mouse, touch, gamepads (gilrs natively, the
+//!   browser Gamepad API on wasm32) and Steam Input action sets; [`ActionState`] each frame;
+//!   [`ActiveActionSet`] (Menu / Match / Race); [`LastDevice`] for prompts.
+//! - [`play`]: aim, fine aim, power trigger, charge, spin, shoot and placement for the match.
+//! - [`focus`]: [`Focusable`] UI nodes, spatial d-pad navigation, the focus ring, Confirm/Back,
+//!   shoulder-button tabs.
+//! - [`glyphs`]: drawn Xbox/PlayStation/Deck/keyboard glyphs, Valve's glyphs under Steam,
+//!   [`ButtonPrompt`] widgets and the match's prompt bar.
+//! - [`rumble`]: capture, impact and charge-release rumble (Steam Input or gilrs).
+//! - [`deck`]: Steam Deck detection and preset, frame cap, long-frame clamp, pause on focus
+//!   loss, the floating keyboard for text fields, minimum text size.
+//! - [`sim`]: a virtual gamepad on Bevy's raw gamepad road (tests, screenshot runs);
+//!   [`padplay`] drives an offscreen match with it (`RINGER_PAD_AUTOPLAY`).
+
+pub mod actions;
+pub mod deck;
+pub mod focus;
+pub mod glyphs;
+pub mod padplay;
+pub mod play;
+pub mod rumble;
+pub mod sim;
+
+use std::sync::Arc;
+
+use bevy::{input::InputSystems, prelude::*};
+use ringer_steam::input::PadServices;
+
+pub use actions::{Action, ActionSetKind, ActionState, ActiveActionSet, InputDevice, LastDevice, PadStyle};
+pub use deck::{DeckProfile, GraphicsPreset, OnScreenKeyboard, PauseRequest, PauseWhy, TextField};
+pub use focus::{FocusActivated, FocusBack, FocusNudge, FocusState, Focusable, TabStep};
+pub use glyphs::{ButtonPrompt, GlyphStyle, spawn_prompt};
+pub use play::PadShot;
+pub use rumble::Rumble;
+
+/// Player options for controls (the settings screen edits these; see `apply_settings_events`).
+#[derive(Resource, Clone, Debug, PartialEq)]
+pub struct ControlSettings {
+    pub rumble: bool,
+    /// 0..1, scales every rumble.
+    pub rumble_strength: f32,
+}
+
+impl Default for ControlSettings {
+    fn default() -> Self {
+        ControlSettings { rumble: true, rumble_strength: 1.0 }
+    }
+}
+
+/// Use these Steam Input extras instead of the platform's (tests: `ringer_steam::input::NullPads`).
+#[derive(Resource, Clone)]
+pub struct PadsOverride(pub Arc<dyn PadServices>);
+
+/// Actions are read in PreUpdate after Bevy's input systems, so every Update system sees them.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ControlsSet;
+
+/// The settings screen's widget actions this layer understands (UiKit `UiEvent`s).
+pub const UI_RUMBLE: &str = "controls.rumble";
+pub const UI_RUMBLE_STRENGTH: &str = "controls.rumble_strength";
+
+fn apply_settings_events(mut ev: MessageReader<crate::ui::UiEvent>, mut s: ResMut<ControlSettings>) {
+    for e in ev.read() {
+        match (e.action.as_str(), &e.value) {
+            (UI_RUMBLE, crate::ui::UiValue::Toggle(on)) => s.rumble = *on,
+            (UI_RUMBLE_STRENGTH, crate::ui::UiValue::Slider(v)) => s.rumble_strength = *v as f32,
+            _ => {}
+        }
+    }
+}
+
+/// Actions, device tracking, match controls, rumble and the Deck layer: no UI, no assets, so a
+/// headless test app (MinimalPlugins + InputPlugin) can run it.
+pub struct ControlsCorePlugin;
+
+impl Plugin for ControlsCorePlugin {
+    fn build(&self, app: &mut App) {
+        let requested = if app.world().contains_resource::<crate::session::Session>() { ActionSetKind::Match } else { ActionSetKind::Menu };
+        if !app.world().contains_resource::<ActiveActionSet>() {
+            app.insert_resource(ActiveActionSet::new(requested));
+        }
+        app.init_resource::<ActionState>()
+            .init_resource::<LastDevice>()
+            .init_resource::<ControlSettings>()
+            .init_resource::<PadShot>()
+            .init_resource::<rumble::RumbleLog>()
+            .add_message::<Rumble>()
+            .add_plugins(deck::DeckPlugin)
+            .add_systems(PreUpdate, actions::read_actions.in_set(ControlsSet).after(InputSystems))
+            .add_systems(
+                Update,
+                (
+                    play::match_controls.run_if(resource_exists::<crate::session::Session>).before(crate::session::SessionSet),
+                    rumble::from_session.run_if(resource_exists::<crate::session::Session>).after(crate::session::SessionSet),
+                    rumble::play_rumble.after(rumble::from_session).after(play::match_controls),
+                ),
+            )
+            .add_systems(Update, apply_settings_events.run_if(resource_exists::<Messages<crate::ui::UiEvent>>));
+    }
+}
+
+/// Everything: the core plus focus navigation, the focus ring, glyphs and prompts, and the
+/// offscreen pad driver when `RINGER_PAD_AUTOPLAY` is set.
+pub struct ControlsPlugin;
+
+impl Plugin for ControlsPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins((ControlsCorePlugin, focus::FocusPlugin, glyphs::GlyphPlugin));
+        if let Some(style) = padplay::wanted() {
+            if app.world().contains_resource::<crate::session::Session>() {
+                app.add_plugins(padplay::PadPlayPlugin { style });
+            }
+        }
+    }
+}

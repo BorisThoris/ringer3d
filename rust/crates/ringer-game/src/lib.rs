@@ -7,14 +7,32 @@
 //! and checks the result against ringer-core run directly; with `--out DIR` it renders
 //! offscreen (no window) and exits when done.
 //! `--scene closeup` is the render bench from the spike: three marbles, timed, one PNG.
+//! A plain run (no `--autoplay`, no `--out`) is the game shell: menus (screens/), the Tower,
+//! settings saved under the OS data dir (or `--data DIR`, `--data mem`), sound. `--tour --out
+//! DIR` walks the shell offscreen and screenshots each screen (tour.rs). `--audio-out FILE`
+//! records the game's sounds to a WAV instead of playing them.
 
+pub mod arena_look;
 pub mod art;
+pub mod audio;
 pub mod autoplay;
+pub mod breakables;
+pub mod collection;
+pub mod controls;
 pub mod field;
 pub mod hud;
 pub mod input;
 pub mod marble;
+pub mod online;
+pub mod persist;
+pub mod platform;
+pub mod race_mode;
+pub mod screens;
 pub mod session;
+pub mod skin;
+pub mod tour;
+pub mod tower;
+pub mod ui;
 pub mod view;
 
 use std::time::Duration;
@@ -60,6 +78,25 @@ pub struct Config {
     /// Play the person's side with injected input (match scene).
     pub autoplay: bool,
     pub seed: u32,
+    /// Where saves go: a directory, "mem", or None (the OS data dir; memory in automated runs).
+    pub data: Option<String>,
+    /// Walk the shell offscreen and screenshot each screen (needs `out`).
+    pub tour: bool,
+    /// Record the game's sounds into this WAV (native) instead of playing them.
+    pub audio_out: Option<String>,
+    /// Play sound on the output device (only ever in a normal, windowed run).
+    pub audio: bool,
+}
+
+impl Config {
+    /// Scripted or offscreen: no output device, memory saves unless `--data` says otherwise.
+    pub fn automated(&self) -> bool {
+        self.autoplay || self.out.is_some() || self.tour
+    }
+    /// The menus and screens (a normal run, or the tour).
+    pub fn shell(&self) -> bool {
+        self.scene == SceneKind::Match && (self.tour || !self.automated())
+    }
 }
 
 impl Default for Config {
@@ -76,6 +113,10 @@ impl Default for Config {
             ink: true,
             autoplay: false,
             seed: 7,
+            data: None,
+            tour: false,
+            audio_out: None,
+            audio: true,
         }
     }
 }
@@ -101,11 +142,12 @@ pub fn run(cfg: Config) {
                 .set(asset)
                 .set(render)
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
-                .disable::<bevy::winit::WinitPlugin>(),
+                .disable::<bevy::winit::WinitPlugin>()
+                .disable::<bevy::audio::AudioPlugin>(),
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(Duration::ZERO));
     } else {
-        app.add_plugins(DefaultPlugins.set(asset).set(render).set(WindowPlugin {
+        let mut plugins = DefaultPlugins.set(asset).set(render).set(WindowPlugin {
             primary_window: Some(Window {
                 title: "Ringer 3D".into(),
                 canvas: Some("#bevy".into()),
@@ -115,8 +157,14 @@ pub fn run(cfg: Config) {
                 ..default()
             }),
             ..default()
-        }));
+        });
+        // Bevy's AudioPlugin opens the output device: never in automated runs.
+        if cfg.automated() || !cfg.audio {
+            plugins = plugins.disable::<bevy::audio::AudioPlugin>();
+        }
+        app.add_plugins(plugins);
     }
+    let play_audio = !offscreen && !cfg.automated() && cfg.audio;
     embedded_asset!(app, "shaders/marble.wesl");
     let setup = session::MatchSetup { seed: cfg.seed, ..default() };
     app.add_plugins(MaterialPlugin::<MarbleMaterial>::default())
@@ -129,8 +177,22 @@ pub fn run(cfg: Config) {
         .add_systems(Last, count_frames);
     match cfg.scene {
         SceneKind::Match => {
-            app.add_plugins((input::GameInputPlugin, hud::HudPlugin));
-            if cfg.autoplay || offscreen {
+            // Saves first: the platform layer keeps whatever store is already there.
+            app.insert_resource(platform::Saves::new(persist::store_for(cfg.data.as_deref(), cfg.automated())))
+                .add_plugins((persist::PersistPlugin, input::GameInputPlugin, hud::HudPlugin))
+                .add_plugins(audio::GameAudioPlugin { play: play_audio, record: cfg.audio_out.clone() });
+            // Steam (or none), the economy and its screens, online play.
+            app.add_plugins(platform::GamePlatformPlugins { shell: cfg.shell() });
+            app.add_plugins(breakables::BreakablesPlugin);
+            // Pad, keyboard and Steam Input actions, focus navigation, glyphs, rumble, Deck.
+            app.add_plugins(controls::ControlsPlugin);
+            if cfg.shell() {
+                app.add_plugins((ui::UiKitPlugin, screens::ShellPlugin));
+                app.add_plugins(skin::SkinPlugin);
+                if cfg.tour {
+                    app.add_plugins(tour::TourPlugin);
+                }
+            } else if cfg.autoplay || offscreen {
                 app.add_plugins(autoplay::AutoplayPlugin);
             }
         }

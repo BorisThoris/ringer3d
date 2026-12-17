@@ -3,9 +3,12 @@
 //! think by playing candidate shots on the real sim. Skill changes how many they try, whether
 //! they double-check, and how steady the hand is.
 //!
-//! `BotPlanner` thinks in slices (`think(budget)`), so the game can spread it over frames (the
-//! web build has no threads). The draws from the shared rng happen in the TS order, so a bot
-//! picks the same shot on every peer and in every port (`tests/bot.rs`).
+//! `BotPlanner` thinks in slices, so the game can spread it over frames (the web build has no
+//! threads): `think(budget)` imagines up to `budget` whole shots; `think_steps(steps)` goes finer
+//! and runs at most `steps` physics steps of the imagined shot in hand (one imagined shot can
+//! take ~150 ms on the web, which was the hitch). Either way the draws from the shared rng happen
+//! in the TS order (a careful re-check draws its tremor, imagines it, draws the next), so a bot
+//! picks the same shot on every peer, in every port and at every slicing (`tests/bot.rs`).
 
 use std::f64::consts::PI;
 
@@ -89,19 +92,24 @@ fn sort_desc(v: &mut [Candidate], key: impl Fn(&Candidate) -> f64) {
     v.sort_by(|a, b| key(b).partial_cmp(&key(a)).unwrap_or(std::cmp::Ordering::Equal));
 }
 
+#[derive(Clone, Copy)]
 enum Stage {
     Imagine(usize),
-    Careful(usize),
+    /// Candidate `i` of the careful re-check, `sub` tremors (of 2) imagined so far, their sum
+    /// (starting from the candidate's own value).
+    Careful { i: usize, sub: u8, sum: f64 },
     Done(Shot),
 }
 
-/// A bot's think, one imagined shot at a time.
+/// A bot's think, one imagined shot (or a few physics steps of one) at a time.
 pub struct BotPlanner {
     ctx: BotContext,
     profile: BotProfile,
     rng: Rng,
     pool: Vec<Candidate>,
     stage: Stage,
+    /// The imagined shot in hand when `think_steps` ran out of steps mid-shot.
+    sim: Option<ShotSim>,
 }
 
 impl BotPlanner {
@@ -109,11 +117,102 @@ impl BotPlanner {
         let mut cands = generate_candidates(&ctx, &profile, &mut rng);
         sort_desc(&mut cands, |c| c.prior);
         cands.truncate(profile.candidates.max(4));
-        BotPlanner { ctx, profile, rng, pool: cands, stage: Stage::Imagine(0) }
+        BotPlanner { ctx, profile, rng, pool: cands, stage: Stage::Imagine(0), sim: None }
+    }
+
+    /// How many re-checked favourites a careful player looks at.
+    fn careful(&self) -> usize {
+        (m::round(self.profile.positional * 5.0) as usize).min(self.pool.len())
+    }
+
+    /// Think on for at most `steps` physics steps (starting an imagined shot costs one).
+    /// Returns the chosen shot once the think is over; same shot as `think` and
+    /// `plan_bot_shot`, whatever the slicing.
+    pub fn think_steps(&mut self, steps: usize) -> Option<Shot> {
+        let mut left = steps.max(1);
+        loop {
+            if let Stage::Done(s) = self.stage {
+                return Some(s);
+            }
+            if let Some(sim) = self.sim.as_mut() {
+                while !sim.done {
+                    if left == 0 {
+                        return None;
+                    }
+                    sim.step();
+                    left -= 1;
+                }
+                let v = score(sim, &self.profile);
+                self.sim = None;
+                self.imagined(v);
+                continue;
+            }
+            match self.stage {
+                Stage::Done(_) => {}
+                Stage::Imagine(i) if i >= self.pool.len() => {
+                    sort_desc(&mut self.pool, |c| c.value);
+                    self.stage = Stage::Careful { i: 0, sub: 0, sum: 0.0 };
+                }
+                Stage::Careful { i, .. } if i >= self.careful() => {
+                    if self.careful() > 0 {
+                        sort_desc(&mut self.pool, |c| c.value);
+                    }
+                    let shot = self.pick();
+                    self.stage = Stage::Done(shot);
+                }
+                Stage::Imagine(i) => {
+                    if left == 0 {
+                        return None;
+                    }
+                    self.sim = Some(start_sim(&self.ctx, &self.pool[i].shot));
+                    left -= 1;
+                }
+                Stage::Careful { i, sub, .. } => {
+                    if left == 0 {
+                        return None;
+                    }
+                    if sub == 0 {
+                        self.stage = Stage::Careful { i, sub, sum: self.pool[i].value };
+                    }
+                    let j = jitter(&self.pool[i].shot, &self.profile, &mut self.rng);
+                    self.sim = Some(start_sim(&self.ctx, &j));
+                    left -= 1;
+                }
+            }
+        }
+    }
+
+    /// An imagined shot (stepped) has its value: file it where `think` would have.
+    fn imagined(&mut self, v: f64) {
+        match self.stage {
+            Stage::Imagine(i) => {
+                self.pool[i].value = v;
+                self.stage = Stage::Imagine(i + 1);
+            }
+            Stage::Careful { i, sub, sum } => {
+                let sum = sum + v;
+                if sub + 1 >= 2 {
+                    self.pool[i].value = sum / 3.0;
+                    self.stage = Stage::Careful { i: i + 1, sub: 0, sum: 0.0 };
+                } else {
+                    self.stage = Stage::Careful { i, sub: sub + 1, sum };
+                }
+            }
+            Stage::Done(_) => {}
+        }
     }
 
     /// Imagine up to `budget` shots. Returns the chosen shot once the think is over.
     pub fn think(&mut self, budget: usize) -> Option<Shot> {
+        // A shot left half-imagined by `think_steps`, or a careful re-check it left half done,
+        // finishes on the stepped road first.
+        if self.sim.is_some() || matches!(self.stage, Stage::Careful { sub: 1, .. }) {
+            while self.sim.is_some() || matches!(self.stage, Stage::Careful { sub: 1, .. }) {
+                if let Some(s) = self.think_steps(usize::MAX) {
+                    return Some(s);
+                }
+            }
+        }
         let mut left = budget.max(1);
         loop {
             match self.stage {
@@ -121,7 +220,7 @@ impl BotPlanner {
                 Stage::Imagine(i) => {
                     if i >= self.pool.len() {
                         sort_desc(&mut self.pool, |c| c.value);
-                        self.stage = Stage::Careful(0);
+                        self.stage = Stage::Careful { i: 0, sub: 0, sum: 0.0 };
                         continue;
                     }
                     if left == 0 {
@@ -131,10 +230,10 @@ impl BotPlanner {
                     left -= 1;
                     self.stage = Stage::Imagine(i + 1);
                 }
-                Stage::Careful(i) => {
+                Stage::Careful { i, .. } => {
                     // Careful players also ask "what if my thumb slips a little?" on their
                     // favourite shots; how many grows with skill.
-                    let careful = (m::round(self.profile.positional * 5.0) as usize).min(self.pool.len());
+                    let careful = self.careful();
                     if i >= careful {
                         if careful > 0 {
                             sort_desc(&mut self.pool, |c| c.value);
@@ -154,7 +253,7 @@ impl BotPlanner {
                     }
                     self.pool[i].value = sum / 3.0;
                     left = left.saturating_sub(2);
-                    self.stage = Stage::Careful(i + 1);
+                    self.stage = Stage::Careful { i: i + 1, sub: 0, sum: 0.0 };
                 }
             }
         }
@@ -261,8 +360,17 @@ fn generate_candidates(ctx: &BotContext, p: &BotProfile, rng: &mut Rng) -> Vec<C
 
 /// Simulate an intended shot exactly as the game would and score the outcome.
 fn imagine(ctx: &BotContext, shot: &Shot, p: &BotProfile) -> f64 {
-    let mut sim = ShotSim::new(&ctx.layout, &ctx.surface, Some(shot), ctx.first_shot_of_turn, &ctx.pieces);
+    let mut sim = start_sim(ctx, shot);
     sim.run_to_end();
+    score(&sim, p)
+}
+
+fn start_sim(ctx: &BotContext, shot: &Shot) -> ShotSim {
+    ShotSim::new(&ctx.layout, &ctx.surface, Some(shot), ctx.first_shot_of_turn, &ctx.pieces)
+}
+
+/// Score an imagined shot that has come to rest.
+fn score(sim: &ShotSim, p: &BotProfile) -> f64 {
     let after = sim.result_layout();
 
     let captures = after.targets.iter().filter(|t| is_outside_ring(t.x, t.z)).count() as f64;

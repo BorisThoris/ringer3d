@@ -1,0 +1,204 @@
+//! `--tour --out DIR`: walks the game shell offscreen the way a person would and screenshots
+//! each screen into DIR: Home, Play setup, a match on each of the seven fields, Settings, the
+//! Tower (select, ladder, versus, a floor), the pause menu. Input is synthetic and in-app only:
+//! cursor moves and mouse clicks at a widget's on-screen centre (so the UI kit's own hit
+//! testing and focus run), Escape through keyboard messages, and the human's shots as
+//! `ShotIntent`s (the autopilot's). Nothing touches the desktop; the run is silent.
+
+use bevy::{
+    input::{ButtonState, keyboard::{Key, KeyboardInput}, mouse::MouseButtonInput},
+    prelude::*,
+    render::view::screenshot::{Screenshot, save_to_disk},
+    ui::UiGlobalTransform,
+    window::CursorMoved,
+};
+use ringer_core::Phase;
+
+use crate::screens::Screen;
+use crate::session::{HUMAN, Session, ShotIntent, autopilot_shot};
+use crate::ui::{Widget, WidgetKind};
+use crate::view::SceneAssets;
+
+#[derive(Clone, Debug)]
+enum Step {
+    /// Frames to wait.
+    Wait(u32),
+    /// Until the field for the session's arena is built (and some frames to settle).
+    Field,
+    /// Until this screen is showing.
+    On(Screen),
+    /// Click the widget with this action (`action#i` = the i-th chip of a row).
+    Click(&'static str),
+    Key(KeyCode),
+    /// The person shoots (the autopilot's shot), then frames pass.
+    Shoot,
+    Snap(&'static str),
+    Exit,
+}
+
+fn script() -> Vec<Step> {
+    use Step::*;
+    let mut s = vec![On(Screen::Home), Field, Wait(20), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup")];
+    // A match on every field: pick it in the setup (the field behind follows), play, shoot.
+    let names = ["desk", "culdesac", "grass", "sand", "ice", "gravel", "minigolf"];
+    for (i, n) in names.iter().enumerate() {
+        if i > 0 {
+            s.extend([Key(KeyCode::Escape), Wait(10), Click("pause.quit"), On(Screen::Home), Wait(5), Click("home:quick"), On(Screen::Play), Wait(5)]);
+        }
+        let pick: &'static str = Box::leak(format!("play.arena#{i}").into_boxed_str());
+        let snap: &'static str = Box::leak(format!("arena-{}-{n}", i + 1).into_boxed_str());
+        s.extend([Click(pick), Wait(5), Click("play.go"), On(Screen::Match), Field, Wait(30), Shoot, Snap(snap)]);
+    }
+    s.extend([
+        Key(KeyCode::Escape),
+        Wait(15),
+        Snap("pause"),
+        Click("pause.quit"),
+        On(Screen::Home),
+        Wait(5),
+        Click("home:settings"),
+        On(Screen::Settings),
+        Wait(15),
+        Snap("settings"),
+        Key(KeyCode::Escape),
+        On(Screen::Home),
+        Wait(5),
+        Click("home:tower"),
+        On(Screen::TowerSelect),
+        Wait(15),
+        Snap("tower-select"),
+        Click("tower.climb"),
+        On(Screen::Tower),
+        Field,
+        Wait(15),
+        Snap("tower-ladder"),
+        Click("tower.fight"),
+        On(Screen::Versus),
+        Wait(15),
+        Snap("tower-versus"),
+        Click("tower.begin"),
+        On(Screen::Match),
+        Field,
+        Wait(30),
+        Snap("tower-floor"),
+        Wait(10),
+        Exit,
+    ]);
+    s
+}
+
+#[derive(Resource)]
+struct Tour {
+    steps: Vec<Step>,
+    at: usize,
+    wait: u32,
+    since: u32,
+    shot_frames: u32,
+}
+
+pub struct TourPlugin;
+
+impl Plugin for TourPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_tour(
+    mut commands: Commands,
+    mut tour: ResMut<Tour>,
+    cfg: Res<crate::Config>,
+    stats: Res<crate::Stats>,
+    state: Res<State<Screen>>,
+    s: Res<Session>,
+    scene: Option<Res<SceneAssets>>,
+    widgets: Query<(&Widget, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
+    mut cursor: MessageWriter<CursorMoved>,
+    mut mouse: MessageWriter<MouseButtonInput>,
+    mut keys: MessageWriter<KeyboardInput>,
+    mut shots: MessageWriter<ShotIntent>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let Some(step) = tour.steps.get(tour.at).cloned() else { return };
+    tour.since += 1;
+    // A step that never completes is a failure worth seeing, not a hang.
+    if tour.since > 1800 {
+        error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
+        exit.write(AppExit::error());
+        tour.at = usize::MAX;
+        return;
+    }
+    let window = Entity::PLACEHOLDER;
+    let done = match step {
+        Step::Wait(n) => {
+            tour.wait += 1;
+            tour.wait >= n
+        }
+        Step::Field => scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && tour.since > 10,
+        Step::On(sc) => *state.get() == sc,
+        Step::Click(spec) => {
+            let (action, idx) = match spec.split_once('#') {
+                Some((a, i)) => (a, i.parse::<usize>().ok()),
+                None => (spec, None),
+            };
+            let hit = widgets.iter().find(|(w, _, _, vis)| {
+                vis.get() && w.action == action && match (idx, &w.kind) {
+                    (Some(i), WidgetKind::Chip { idx, .. }) => *idx == i,
+                    (None, _) => true,
+                    _ => false,
+                }
+            });
+            match hit {
+                Some((_, node, gt, _)) => {
+                    let p = gt.translation * node.inverse_scale_factor();
+                    cursor.write(CursorMoved { window, position: p, delta: None });
+                    mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Pressed, window });
+                    mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Released, window });
+                    info!("ringer: tour clicks {spec} at {p:?}");
+                    true
+                }
+                None => false,
+            }
+        }
+        Step::Key(k) => {
+            for st in [ButtonState::Pressed, ButtonState::Released] {
+                keys.write(KeyboardInput { key_code: k, logical_key: Key::Escape, state: st, text: None, repeat: false, window });
+            }
+            true
+        }
+        Step::Shoot => {
+            if tour.shot_frames == 0 {
+                if s.human_to_aim() {
+                    shots.write(ShotIntent { seat: HUMAN, shot: autopilot_shot(&s.m) });
+                    tour.shot_frames = 1;
+                }
+                // The bot opens on some fields: wait for the person's turn.
+                s.m.phase == Phase::GameOver
+            } else {
+                // Mid-roll, about half a second in.
+                tour.shot_frames += 1;
+                tour.shot_frames > 30
+            }
+        }
+        Step::Snap(name) => {
+            if let (Some(out), Some(target)) = (&cfg.out, &stats.target) {
+                let path = format!("{out}/{name}.png");
+                info!("ringer: tour screenshot {path}");
+                commands.spawn(Screenshot::image(target.clone())).observe(save_to_disk(path));
+            }
+            true
+        }
+        Step::Exit => {
+            info!("ringer: tour done");
+            exit.write(AppExit::Success);
+            true
+        }
+    };
+    if done {
+        tour.at += 1;
+        tour.wait = 0;
+        tour.since = 0;
+        tour.shot_frames = 0;
+    }
+}

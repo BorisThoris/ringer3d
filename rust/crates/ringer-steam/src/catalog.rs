@@ -284,8 +284,15 @@ pub const SET_RING: ActionSet = ActionSet {
         stick("aim", "Aim", "joystick_move"),
         stick("camera", "Look around", "absolute_mouse"),
         trigger("power", "Power"),
+        // Held: the aim stick turns slowly (the game's fine aim).
+        trigger("fine_aim", "Fine aim"),
         button("shoot", "Shoot"),
         button("cancel_shot", "Cancel the shot"),
+        button("spin_left", "Spin left"),
+        button("spin_right", "Spin right"),
+        // First shot of a turn: slide the shooter along the lag line.
+        button("place_left", "Move along the line (left)"),
+        button("place_right", "Move along the line (right)"),
         button("pause", "Pause"),
     ],
 };

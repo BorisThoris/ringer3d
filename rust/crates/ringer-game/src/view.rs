@@ -1,6 +1,7 @@
-//! The match as you see it: the arena (ringer-core's `arenas::arena`), the map's pieces
-//! (`maps::generate_map`), the marbles where the rules and the sim put them, the camera rig,
-//! the aim guide, and captured marbles carried off to their winner's side of the table.
+//! The match as you see it: the camera, the map's pieces (`maps::generate_map`), the marbles
+//! where the rules and the sim put them, the camera rig, the aim guide, and captured marbles
+//! carried off to their winner's side of the table. The field itself (ground, ring, bank,
+//! light, scenery) is arena_look.rs, rebuilt whenever the session's arena changes.
 
 use std::collections::HashMap;
 
@@ -10,10 +11,7 @@ use bevy::{
     pbr::{DistanceFog, FogFalloff},
     post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter},
     prelude::*,
-    render::{
-        render_resource::Face,
-        view::{Msaa, Tonemapping},
-    },
+    render::view::{Msaa, Tonemapping},
 };
 use ringer_core::{
     MatchEvent, Phase, Piece, SHOOTER_ID,
@@ -50,24 +48,26 @@ struct Carry {
 #[derive(Component)]
 struct AimGuide;
 
-/// Shared look data for the field, ready once the sky has loaded.
+/// Shared look data for the field, ready once the sky has loaded. `ver` changes with every
+/// field build (the marbles are rebuilt to reflect the new field).
 #[derive(Resource, Clone)]
 pub struct SceneAssets {
     pub sky: Handle<Image>,
     pub ground: Handle<Image>,
     pub lit: MarbleLighting,
+    pub ver: u32,
+    pub arena: ringer_core::maps::ArenaId,
 }
 
-#[derive(Resource)]
-pub struct Pending {
-    pub sky_src: Handle<Image>,
-    pub ground: Handle<Image>,
-}
+/// The most aim guide this match allows (a Tower floor's cap); None = the player's setting.
+#[derive(Resource, Clone, Copy, Debug, Default)]
+pub struct GuideCap(pub Option<ringer_core::save::GuideMode>);
 
 /// Which marble entity stands for what in the current match.
 #[derive(Resource, Default)]
 struct MatchView {
     generation: Option<u32>,
+    field: u32,
     targets: HashMap<u32, Entity>,
     shooters: [Option<Entity>; 2],
     trays: [u32; 2],
@@ -81,6 +81,8 @@ pub struct CamRig {
     pub dist: f32,
     pub target: Vec3,
     pub ready: bool,
+    /// Menus over the field: a slow orbit over the whole table.
+    pub orbit: bool,
 }
 
 pub struct ViewPlugin {
@@ -98,12 +100,14 @@ impl Plugin for ViewPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(ViewOptions { ink: self.ink })
             .insert_resource(MatchView::default())
-            .insert_resource(CamRig { yaw: 0.0, pitch: 0.62, dist: 6.4, target: Vec3::ZERO, ready: false })
-            .add_systems(Startup, load_field);
+            .insert_resource(CamRig { yaw: 0.0, pitch: 0.62, dist: 6.4, target: Vec3::ZERO, ready: false, orbit: false })
+            .init_resource::<GuideCap>()
+            .add_plugins(crate::arena_look::ArenaLookPlugin)
+            .add_systems(Startup, spawn_camera);
         if self.closeup {
-            app.add_systems(Update, (build_field, build_closeup, follow_decals).chain().after(SessionSet));
+            app.add_systems(Update, (build_closeup, follow_decals).chain().after(SessionSet).after(crate::arena_look::FieldSet));
         } else {
-            app.add_systems(Update, (build_field, build_match_view, sync_view, carry, aim_guide, camera_rig, follow_decals).chain().after(SessionSet));
+            app.add_systems(Update, (build_match_view, sync_view, carry, aim_guide, camera_rig, follow_decals).chain().after(SessionSet).after(crate::arena_look::FieldSet));
         }
     }
 }
@@ -112,16 +116,9 @@ pub fn arena_of(s: &Session) -> &'static Arena {
     arena(s.setup.arena)
 }
 
-fn load_field(mut commands: Commands, assets: Res<AssetServer>, mut images: ResMut<Assets<Image>>, s: Res<Session>) {
-    let a = arena_of(&s);
-    let t = crate::now_ms();
-    let ground = images.add(wood_texture(1024));
-    info!("ringer: wood texture painted in {:.0} ms", crate::now_ms() - t);
-    commands.insert_resource(Pending { sky_src: assets.load(format!("{}/sky.hdr", a.assets)), ground });
-}
-
-/// The arena's light, in three.js units (exposure is matched on the camera).
-pub fn lighting(a: &Arena, sky_up: Vec3, sky_down: Vec3) -> MarbleLighting {
+/// The arena's light, in three.js units (exposure is matched on the camera). `tile`: the
+/// world size of one ground tile (the marbles reflect the ground).
+pub fn lighting(a: &Arena, sky_up: Vec3, sky_down: Vec3, tile: f32) -> MarbleLighting {
     let sun = Vec3::from_array(lin(hex(a.sun.0)));
     let hemi_sky = Vec3::from_array(lin(hex(a.ambient.0)));
     let hemi_ground = Vec3::from_array(lin(hex(a.ambient.1)));
@@ -137,7 +134,7 @@ pub fn lighting(a: &Arena, sky_up: Vec3, sky_down: Vec3) -> MarbleLighting {
         reflect: 1.15,
         // The toon ground takes the key at full band (no N.L falloff) plus the hemisphere.
         ground_light: sun * si / std::f32::consts::PI + hemi_sky * hemi,
-        ground_tile: WOOD_TILE,
+        ground_tile: tile,
     }
 }
 
@@ -150,69 +147,9 @@ pub fn cascades() -> CascadeShadowConfigBuilder {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn build_field(
-    mut commands: Commands,
-    pending: Option<Res<Pending>>,
-    s: Res<Session>,
-    cfg: Res<crate::Config>,
-    mut images: ResMut<Assets<Image>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut std_mats: ResMut<Assets<StandardMaterial>>,
-    mut stats: ResMut<crate::Stats>,
-) {
-    let Some(pending) = pending else { return };
-    let Some(src) = images.get(&pending.sky_src) else { return };
-    let Some((sky_img, up, down)) = convert_sky(src) else {
-        error!("ringer: sky.hdr is not Rgba32Float");
-        commands.remove_resource::<Pending>();
-        return;
-    };
-    let sky = images.add(sky_img);
-    let ground = pending.ground.clone();
-    commands.remove_resource::<Pending>();
-    let a = arena_of(&s);
-    let lit = lighting(a, up, down);
-    let ring_r = world::RING_RADIUS as f32;
-    let boundary = world::BOUNDARY_RADIUS as f32;
-    let fog = srgb(hex(a.fog.0));
-
-    commands.spawn((
-        Mesh3d(meshes.add(ground_mesh(60.0, 128, 48, WOOD_TILE))),
-        MeshMaterial3d(std_mats.add(StandardMaterial { base_color_texture: Some(ground.clone()), perceptual_roughness: 0.65, reflectance: 0.15, ..default() })),
-    ));
-    // The ring line (the Desk's is a loop of off-white cotton string).
-    let string = Color::from(LinearRgba::from(srgb(hex(a.ring.0))) * 0.7);
-    commands.spawn((
-        Mesh3d(meshes.add(Torus::new(ring_r - 0.045, ring_r + 0.045).mesh().minor_resolution(8).major_resolution(320))),
-        MeshMaterial3d(std_mats.add(StandardMaterial { base_color: string, perceptual_roughness: 0.9, reflectance: 0.1, ..default() })),
-        Transform::from_xyz(0.0, 0.04, 0.0),
-    ));
-    // The bank at the kerb (arenaBuilder's tray rim).
-    let bank: Vec<(f32, f32)> = [(-0.1, 0.0), (-0.1, 0.4), (0.05, 0.55), (0.55, 0.55), (0.7, 0.4), (0.7, 0.0)].iter().map(|&(dr, h)| (boundary + dr, h)).collect();
-    commands.spawn((
-        Mesh3d(meshes.add(lathe(&bank, 180))),
-        MeshMaterial3d(std_mats.add(StandardMaterial { base_color: srgb(0x8a5634), perceptual_roughness: 0.6, reflectance: 0.2, ..default() })),
-    ));
-    let ink_bank: Vec<(f32, f32)> = bank.iter().map(|&(r, h)| (r + if r > boundary { 0.05 } else { -0.05 }, h + 0.03)).collect();
-    commands.spawn((
-        Mesh3d(meshes.add(lathe(&ink_bank, 180))),
-        MeshMaterial3d(std_mats.add(StandardMaterial { base_color: srgb(INK), unlit: true, cull_mode: Some(Face::Front), ..default() })),
-        NotShadowCaster,
-    ));
-    // The key light. The toon ground takes it at its full band, which a Lambert ground only
-    // reaches at N.L = 1: double the illuminance at the desk's N.L of 0.5.
-    commands.spawn((
-        DirectionalLight { illuminance: lit.sun_strength * 2.0, color: srgb(hex(a.sun.0)), shadow_maps_enabled: true, ..default() },
-        Transform::from_translation(sun_dir(a)).looking_at(Vec3::ZERO, Vec3::Y),
-        cascades().build(),
-    ));
-
-    let kit = make_kit(&mut meshes, &mut std_mats, &mut images);
-    commands.insert_resource(kit);
-    commands.insert_resource(SceneAssets { sky, ground, lit });
-    commands.insert_resource(ClearColor(fog));
-
+/// The one camera (also the UI's), there from the first frame so menus draw before any field.
+fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<crate::Stats>) {
+    let fog = Color::srgb_u8(0xcd, 0xb7, 0x96);
     let mut cam = commands.spawn((
         Camera3d::default(),
         MainCam,
@@ -226,15 +163,11 @@ fn build_field(
         bevy::camera::Exposure { ev100: -1.0 },
         Bloom { intensity: 0.12, prefilter: BloomPrefilter { threshold: 0.96, threshold_softness: 0.1 }, composite_mode: BloomCompositeMode::Additive, ..Bloom::NATURAL },
         DistanceFog { color: fog, falloff: FogFalloff::Linear { start: FOG_NEAR, end: FOG_FAR }, ..default() },
-        AmbientLight { color: srgb(hex(a.ambient.0)), brightness: 0.5 / std::f32::consts::PI, ..default() },
+        AmbientLight { color: Color::srgb_u8(0xff, 0xf0, 0xd8), brightness: 0.5 / std::f32::consts::PI, ..default() },
         ShadowFilteringMethod::Gaussian,
     ));
     crate::attach_offscreen_target(&mut cam, &cfg, &mut images, &mut stats);
-    let t = crate::now_ms();
-    stats.built_at = Some(t);
-    stats.built_frame = stats.frame;
-    stats.last = t;
-    info!("ringer: field {} built at {:.0} ms", a.name, t - stats.start.unwrap_or(0.0));
+    commands.insert_resource(ClearColor(fog));
 }
 
 /// Desk props and ground clutter, by skin: (colour, roughness).
@@ -271,7 +204,12 @@ fn build_match_view(
     mut rig: ResMut<CamRig>,
 ) {
     let (Some(assets), Some(kit)) = (assets, kit) else { return };
-    if view.generation == Some(s.generation) {
+    // A new match, or a new field (the marbles reflect it): build the table's things again.
+    if view.generation == Some(s.generation) && view.field == assets.ver {
+        return;
+    }
+    // A field still on its way (the arena changed): wait for it.
+    if assets.arena != s.setup.arena {
         return;
     }
     for e in &old {
@@ -282,7 +220,7 @@ fn build_match_view(
             commands.entity(e).despawn();
         }
     }
-    *view = MatchView { generation: Some(s.generation), ..default() };
+    *view = MatchView { generation: Some(s.generation), field: assets.ver, ..default() };
     rig.ready = false;
     let ink_mat = kit.ink.clone();
 
@@ -494,7 +432,14 @@ fn carry(mut commands: Commands, time: Res<Time>, mut q: Query<(Entity, &mut Car
 #[derive(Component)]
 struct Parked;
 
-fn aim_guide(s: Res<Session>, g: Res<Gesture>, mut q: Query<(&mut Transform, &mut Visibility), With<AimGuide>>) {
+#[allow(clippy::too_many_arguments)]
+fn aim_guide(
+    s: Res<Session>,
+    g: Res<Gesture>,
+    cap: Res<GuideCap>,
+    gs: Option<Res<crate::persist::GameSettings>>,
+    mut q: Query<(&mut Transform, &mut Visibility), With<AimGuide>>,
+) {
     let Ok((mut tf, mut vis)) = q.single_mut() else { return };
     let Some((aim, power)) = g.preview.filter(|_| s.human_to_aim()) else {
         if *vis != Visibility::Hidden {
@@ -503,7 +448,15 @@ fn aim_guide(s: Res<Session>, g: Res<Gesture>, mut q: Query<(&mut Transform, &mu
         return;
     };
     let (x, z) = shooter_spot(&s.m, s.place_angle);
-    let len = 0.6 + power as f32 * 4.4;
+    // The aim guide setting, capped by a Tower floor (save::cap_guide): full, a short stub, or
+    // only the shooter's own arrow head.
+    let mode = ringer_core::save::cap_guide(gs.map(|g| g.s.guide).unwrap_or(ringer_core::save::GuideMode::Full), cap.0);
+    let full = 0.6 + power as f32 * 4.4;
+    let len = match mode {
+        ringer_core::save::GuideMode::Full => full,
+        ringer_core::save::GuideMode::Short => full.min(ringer_core::save::guide_length(mode) as f32),
+        ringer_core::save::GuideMode::Off => 0.45,
+    };
     *tf = Transform::from_xyz(x as f32, 0.0, z as f32).with_rotation(Quat::from_rotation_y(-aim as f32)).with_scale(Vec3::new(len, 1.0, 1.0));
     tf.translation += Vec3::new(aim.cos() as f32, 0.0, aim.sin() as f32) * world::SHOOTER_RADIUS as f32 * 1.3;
     *vis = Visibility::Inherited;
@@ -527,6 +480,18 @@ fn camera_rig(
     }
     let m = &s.m;
     let dt = time.delta_secs().min(0.1);
+    if rig.orbit {
+        // Menus: a slow turn over the whole table.
+        let k = 1.0 - (-1.2 * dt).exp();
+        rig.target = rig.target.lerp(Vec3::ZERO, k);
+        rig.yaw += dt * 0.08;
+        rig.pitch += (0.62 - rig.pitch) * k;
+        rig.dist += (15.5 - rig.dist) * k;
+        rig.ready = true;
+        let (yaw, pitch, dist) = (rig.yaw, rig.pitch, rig.dist);
+        *cam = Transform::from_translation(rig.target + Vec3::new(yaw.cos() * pitch.cos(), pitch.sin(), yaw.sin() * pitch.cos()) * dist).looking_at(rig.target, Vec3::Y);
+        return;
+    }
     let centroid = if m.layout.targets.is_empty() {
         Vec2::ZERO
     } else {
