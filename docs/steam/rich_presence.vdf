@@ -1,0 +1,25 @@
+"lang"
+{
+	"english"
+	{
+		"tokens"
+		{
+			"#Menu"	"In the menu"
+			"#Collection"	"Opening Marble Bags"
+			"#Tower"	"Climbing the Tower: floor %floor% of 8"
+			"#Match"	"Playing on {#Arena_%arena%}: %score%"
+			"#Online"	"Playing online on {#Arena_%arena%}: %score%"
+			"#Browsing"	"Looking for a game"
+			"#Lobby"	"In a lobby"
+			"#Race"	"Racing down Marble Mountain"
+			"#Status"	"%status%"
+			"#Arena_desk"	"The Desk"
+			"#Arena_culdesac"	"The Cul-de-sac"
+			"#Arena_grass"	"The Back Lawn"
+			"#Arena_sand"	"The Beach"
+			"#Arena_ice"	"The Frozen Lake"
+			"#Arena_gravel"	"The Gravel Pit"
+			"#Arena_minigolf"	"The Mini-Golf Course"
+		}
+	}
+}

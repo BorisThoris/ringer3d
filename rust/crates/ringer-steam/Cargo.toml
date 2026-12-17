@@ -10,6 +10,15 @@ publish.workspace = true
 default = []
 # Real Steamworks (native targets only; on wasm32 the feature compiles to nothing).
 steam = ["dep:steamworks"]
+# Let `inventory_grant` call ISteamInventory::AddPromoItem. Off until the earned itemdefs
+# (docs/steam/itemdefs-earned.json) are live on the partner site.
+inventory-grants = ["steam"]
+
+[dependencies]
+# Game rules the awards map from (achievement conditions, race results, save keys).
+ringer-core = { path = "../ringer-core" }
+# Cloud save envelopes and itemdefs JSON (already in the workspace through ringer-core).
+serde_json.workspace = true
 
 # steamworks-sys bundles Steamworks SDK 1.64 (headers + steam_api64.dll/.lib, libsteam_api.so) and links
 # it from its own OUT_DIR. `raw-bindings` re-exports it as `steamworks::sys` for what the safe crate lacks

@@ -1,5 +1,6 @@
 //! `SteamPlatform`: the `steamworks` crate (0.13.1, SDK 1.64) plus its raw `sys` bindings for what
 //! the safe crate lacks (ISteamInventory, IndicateAchievementProgress, InviteUserToLobby).
+//! Lobby lists, leaderboard reads and inventory answers are all read back in `poll`.
 //!
 //! Two traps in steamworks 0.13.1 shape this file:
 //! - Call-result closures run while the crate holds its call-result lock, so starting another
@@ -21,25 +22,35 @@ use steamworks::{
     AppId, CallbackHandle, ChatMemberStateChange, Client, FriendFlags, FriendState, GameLobbyJoinRequested,
     GameOverlayActivated, GameRichPresenceJoinRequested, Leaderboard, LeaderboardDataRequest,
     LeaderboardDisplayType, LeaderboardSortMethod, LobbyChatUpdate, LobbyDataUpdate, LobbyId, LobbyType,
-    MicroTxnAuthorizationResponse, SteamId, TimelineEventClipPriority, TimelineGameMode, UploadScoreMethod,
+    LobbyKey, MicroTxnAuthorizationResponse, OverlayToStoreFlag, SteamId, StringFilter, StringFilterKind, TimelineEventClipPriority,
+    TimelineGameMode, UploadScoreMethod,
     networking_types::{NetworkingIdentity, SendFlags},
     sys,
 };
 
 use crate::*;
 
-/// Channels `poll` reads P2P messages from (0..CHANNELS).
-pub const CHANNELS: u32 = 4;
 const BATCH: usize = 64;
 const RESULT_OK: i32 = 1;
 const RESULT_PENDING: i32 = 22;
 const INVENTORY_TIMEOUT: Duration = Duration::from_secs(30);
+/// k_cLeaderboardDetailsMax.
+const MAX_DETAILS: usize = 64;
 
 type Events = Arc<Mutex<Vec<PlatformEvent>>>;
 
 enum Deferred {
-    Upload { request: RequestId, board: Leaderboard, score: i32, keep_best: bool },
+    Upload { request: RequestId, board: Leaderboard, score: i32, keep_best: bool, details: Vec<i32> },
     Download { request: RequestId, board: Leaderboard, scope: BoardScope, start: i32, end: i32 },
+    /// Lobby ids from RequestLobbyList; their data is read here, outside the call-result lock.
+    LobbyList { request: RequestId, ids: Vec<u64>, query: LobbyQuery },
+}
+
+/// Steam Input handles, looked up once per action set after `Input::init`.
+#[derive(Default)]
+struct InputState {
+    ready: bool,
+    sets: HashMap<&'static str, (sys::InputActionSetHandle_t, Vec<(&'static str, catalog::ActionKind, u64)>)>,
 }
 
 struct PendingInventory {
@@ -58,6 +69,7 @@ pub struct SteamPlatform {
     /// Members of our lobbies: the peers whose P2P sessions we accept.
     peers: Arc<Mutex<HashSet<u64>>>,
     inventory: Mutex<Vec<PendingInventory>>,
+    input: Mutex<InputState>,
     _callbacks: Vec<CallbackHandle>,
 }
 
@@ -130,6 +142,7 @@ impl SteamPlatform {
             lobbies: Arc::default(),
             peers,
             inventory: Mutex::new(Vec::new()),
+            input: Mutex::default(),
             _callbacks: callbacks,
         })
     }
@@ -180,9 +193,10 @@ impl SteamPlatform {
         for d in work {
             let ev = self.events.clone();
             match d {
-                Deferred::Upload { request, board, score, keep_best } => {
+                Deferred::Upload { request, board, score, keep_best, details } => {
                     let method = if keep_best { UploadScoreMethod::KeepBest } else { UploadScoreMethod::ForceUpdate };
-                    self.client.user_stats().upload_leaderboard_score(&board, method, score, &[], move |r| {
+                    let details = &details[..details.len().min(MAX_DETAILS)];
+                    self.client.user_stats().upload_leaderboard_score(&board, method, score, details, move |r| {
                         let result = match r {
                             Ok(Some(u)) => Ok(SubmitResult { score: u.score, changed: u.was_changed, rank: u.global_rank_new, previous_rank: u.global_rank_previous }),
                             Ok(None) => Err("upload failed".into()),
@@ -200,17 +214,30 @@ impl SteamPlatform {
                     // The crate takes usize; Steam takes int. `as usize` then the crate's `as i32`
                     // round-trips negatives (AroundMe -4..5) on 64-bit targets.
                     let client = self.client.clone();
-                    self.client.user_stats().download_leaderboard_entries(&board, kind, start as isize as usize, end as isize as usize, 0, move |r| {
+                    self.client.user_stats().download_leaderboard_entries(&board, kind, start as isize as usize, end as isize as usize, MAX_DETAILS, move |r| {
                         let result = r
                             .map(|entries| {
                                 entries
                                     .into_iter()
-                                    .map(|e| BoardEntry { user: e.user.raw(), name: client.friends().get_friend(e.user).name(), rank: e.global_rank, score: e.score })
+                                    .map(|e| BoardEntry { user: e.user.raw(), name: client.friends().get_friend(e.user).name(), rank: e.global_rank, score: e.score, details: e.details })
                                     .collect()
                             })
                             .map_err(|e| e.to_string());
                         push(&ev, PlatformEvent::BoardEntries { request, result });
                     });
+                }
+                Deferred::LobbyList { request, ids, query } => {
+                    let mm = self.client.matchmaking();
+                    let list = ids
+                        .into_iter()
+                        .filter_map(|id| {
+                            let l = LobbyId::from_raw(id);
+                            let meta = LobbyMeta::read(|k| mm.lobby_data(l, k))?;
+                            Some(LobbySummary { id, meta, members: mm.lobby_member_count(l), max: mm.lobby_member_limit(l).unwrap_or(0) })
+                        })
+                        .filter(|s| query.accepts(&s.meta))
+                        .collect();
+                    push(&ev, PlatformEvent::LobbyList { request, result: Ok(list) });
                 }
             }
         }
@@ -353,6 +380,9 @@ impl Platform for SteamPlatform {
     fn owns_dlc(&self, app_id: u32) -> bool {
         self.client.apps().is_dlc_installed(AppId(app_id))
     }
+    fn on_steam_deck(&self) -> bool {
+        self.client.utils().is_steam_running_on_steam_deck()
+    }
 
     fn unlock(&self, achievement: &str) -> bool {
         self.client.user_stats().achievement(achievement).set().is_ok()
@@ -370,16 +400,23 @@ impl Platform for SteamPlatform {
     fn set_stat(&self, name: &str, value: i32) -> bool {
         self.client.user_stats().set_stat_i32(name, value).is_ok()
     }
+    fn stat_f32(&self, name: &str) -> Option<f32> {
+        self.client.user_stats().get_stat_f32(name).ok()
+    }
+    fn set_stat_f32(&self, name: &str, value: f32) -> bool {
+        self.client.user_stats().set_stat_f32(name, value).is_ok()
+    }
     fn store_stats(&self) -> bool {
         self.client.user_stats().store_stats().is_ok()
     }
 
-    fn submit_score(&self, board: &str, spec: BoardSpec, score: i32, keep_best: bool) -> RequestId {
+    fn submit_score(&self, board: &str, spec: BoardSpec, score: i32, keep_best: bool, details: &[i32]) -> RequestId {
         let request = self.id();
+        let details = details.to_vec();
         self.with_board(
             board,
             Some(spec),
-            move |board| Deferred::Upload { request, board, score, keep_best },
+            move |board| Deferred::Upload { request, board, score, keep_best, details },
             move |e| PlatformEvent::BoardSubmitted { request, result: Err(e) },
         );
         request
@@ -455,6 +492,27 @@ impl Platform for SteamPlatform {
         });
         request
     }
+    fn lobby_list(&self, query: &LobbyQuery) -> RequestId {
+        let request = self.id();
+        let (deferred, ev, query) = (self.deferred.clone(), self.events.clone(), *query);
+        let version = query.version.to_string();
+        let mm = self.client.matchmaking();
+        // Filters apply to the next RequestLobbyList only, so they are set right before it.
+        mm.add_request_lobby_list_string_filter(StringFilter(LobbyKey::new(catalog::lobby_keys::GAME), catalog::GAME, StringFilterKind::Equal));
+        mm.add_request_lobby_list_string_filter(StringFilter(LobbyKey::new(catalog::lobby_keys::VERSION), &version, StringFilterKind::Equal));
+        if let Some(mode) = query.mode {
+            mm.add_request_lobby_list_string_filter(StringFilter(LobbyKey::new(catalog::lobby_keys::MODE), mode.as_str(), StringFilterKind::Equal));
+        }
+        if query.open_only {
+            mm.add_request_lobby_list_string_filter(StringFilter(LobbyKey::new(catalog::lobby_keys::STARTED), "1", StringFilterKind::NotEqual));
+        }
+        mm.set_request_lobby_list_result_count_filter(query.max_results.max(1) as u64);
+        mm.request_lobby_list(move |r| match r {
+            Ok(ids) => deferred.lock().unwrap().push(Deferred::LobbyList { request, ids: ids.into_iter().map(|l| l.raw()).collect(), query }),
+            Err(e) => push(&ev, PlatformEvent::LobbyList { request, result: Err(e.to_string()) }),
+        });
+        request
+    }
     fn lobby_leave(&self, lobby: u64) {
         self.client.matchmaking().leave_lobby(LobbyId::from_raw(lobby));
         let mut l = self.lobbies.lock().unwrap();
@@ -468,6 +526,9 @@ impl Platform for SteamPlatform {
     }
     fn lobby_data(&self, lobby: u64, key: &str) -> Option<String> {
         self.client.matchmaking().lobby_data(LobbyId::from_raw(lobby), key)
+    }
+    fn lobby_set_joinable(&self, lobby: u64, joinable: bool) -> bool {
+        self.client.matchmaking().set_lobby_joinable(LobbyId::from_raw(lobby), joinable)
     }
     fn lobby_members(&self, lobby: u64) -> Vec<u64> {
         self.client.matchmaking().lobby_members(LobbyId::from_raw(lobby)).into_iter().map(|s| s.raw()).collect()
@@ -483,6 +544,10 @@ impl Platform for SteamPlatform {
     }
 
     fn send(&self, to: u64, channel: u32, data: &[u8], reliable: bool) -> bool {
+        // `poll` only reads 0..CHANNELS: bytes sent elsewhere would never come out.
+        if channel >= CHANNELS {
+            return false;
+        }
         let flags = if reliable { SendFlags::RELIABLE } else { SendFlags::UNRELIABLE_NO_DELAY };
         self.client
             .networking_messages()
@@ -493,6 +558,18 @@ impl Platform for SteamPlatform {
     fn inventory_all(&self) -> RequestId {
         let r = self.id();
         self.start_inventory(r, |inv, h| unsafe { sys::SteamAPI_ISteamInventory_GetAllItems(inv, h) })
+    }
+    fn inventory_grant(&self, def: i32) -> RequestId {
+        let r = self.id();
+        #[cfg(feature = "inventory-grants")]
+        {
+            self.start_inventory(r, |inv, h| unsafe { sys::SteamAPI_ISteamInventory_AddPromoItem(inv, h, def) })
+        }
+        #[cfg(not(feature = "inventory-grants"))]
+        {
+            push(&self.events, PlatformEvent::Inventory { request: r, result: Err(format!("itemdef {def}: built without the inventory-grants feature")) });
+            r
+        }
     }
     fn inventory_drop(&self, generator_def: i32) -> RequestId {
         let r = self.id();
@@ -526,6 +603,9 @@ impl Platform for SteamPlatform {
     fn overlay_user(&self, user: u64) {
         self.client.friends().activate_game_overlay_to_user("steamid", SteamId::from_raw(user))
     }
+    fn overlay_store(&self, app_id: u32) {
+        self.client.friends().activate_game_overlay_to_store(AppId(app_id), OverlayToStoreFlag::None)
+    }
     fn timeline_mode(&self, mode: RecordingMode) {
         self.client.timeline().set_timeline_game_mode(match mode {
             RecordingMode::Playing => TimelineGameMode::Playing,
@@ -534,9 +614,73 @@ impl Platform for SteamPlatform {
             RecordingMode::Loading => TimelineGameMode::LoadingScreen,
         })
     }
-    fn timeline_marker(&self, title: &str, description: &str, icon: &str, priority: u32) {
-        self.client.timeline().add_timeline_event(icon, title, description, priority, 0.0, Duration::ZERO, TimelineEventClipPriority::Standard)
+    fn timeline_marker(&self, m: &Marker) {
+        let clip = if m.featured { TimelineEventClipPriority::Featured } else { TimelineEventClipPriority::Standard };
+        let (title, desc) = (m.title.replace('\0', ""), m.description.replace('\0', ""));
+        self.client.timeline().add_timeline_event(m.icon, &title, &desc, m.priority.min(catalog::TIMELINE_MAX_PRIORITY), 0.0, Duration::ZERO, clip)
     }
+    fn timeline_state(&self, description: &str) {
+        self.client.timeline().set_timeline_state_description(&description.replace('\0', ""), Duration::ZERO)
+    }
+
+    fn input_frame(&self, set: &catalog::ActionSet) -> Option<PadFrame> {
+        let input = self.client.input();
+        let mut st = self.input.lock().unwrap();
+        if !st.ready {
+            // Lazily: a game that never asks for Steam Input keeps its own controller handling.
+            st.ready = input.init(false);
+            if !st.ready {
+                return None;
+            }
+        }
+        let pad = first_pad(&input)?;
+        // Handles are 0 until Steam has loaded the action manifest: look them up again then.
+        if st.sets.get(set.name).is_some_and(|(h, _)| *h == 0) {
+            st.sets.remove(set.name);
+        }
+        let (handle, actions) = st.sets.entry(set.name).or_insert_with(|| {
+            let acts = set
+                .actions
+                .iter()
+                .map(|a| {
+                    let h = match a.kind {
+                        catalog::ActionKind::Button => input.get_digital_action_handle(a.name),
+                        _ => input.get_analog_action_handle(a.name),
+                    };
+                    (a.name, a.kind, h)
+                })
+                .collect();
+            (input.get_action_set_handle(set.name), acts)
+        });
+        input.activate_action_set_handle(pad, *handle);
+        let mut f = PadFrame::default();
+        for &(name, kind, h) in actions.iter() {
+            match kind {
+                catalog::ActionKind::Button => f.buttons.push((name, input.get_digital_action_data(pad, h).bState)),
+                _ => {
+                    let d = input.get_analog_action_data(pad, h);
+                    f.analog.push((name, [d.x, d.y]));
+                }
+            }
+        }
+        Some(f)
+    }
+    fn input_bindings(&self) -> bool {
+        if !self.input.lock().unwrap().ready {
+            return false;
+        }
+        let input = self.client.input();
+        first_pad(&input).is_some_and(|pad| input.show_binding_panel(pad))
+    }
+}
+
+/// The first connected controller. Not `get_connected_controllers().first()`: in 0.13.1 that Vec
+/// keeps all STEAM_INPUT_MAX_COUNT slots (`shrink_to` trims capacity, not length), so it is never
+/// empty and its first entry is handle 0 when nothing is connected.
+fn first_pad(input: &steamworks::Input) -> Option<sys::InputHandle_t> {
+    let mut handles = [0 as sys::InputHandle_t; sys::STEAM_INPUT_MAX_COUNT as usize];
+    let n = input.get_connected_controllers_slice(&mut handles[..]);
+    handles[..n.min(handles.len())].iter().copied().find(|&h| h != 0)
 }
 
 impl Drop for SteamPlatform {

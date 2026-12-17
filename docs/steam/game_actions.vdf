@@ -1,0 +1,108 @@
+"In Game Actions"
+{
+	"actions"
+	{
+		"ring"
+		{
+			"title"	"#Set_ring"
+			"StickPadGyro"
+			{
+				"aim"
+				{
+					"title"	"#Action_aim"
+					"input_mode"	"joystick_move"
+				}
+				"camera"
+				{
+					"title"	"#Action_camera"
+					"input_mode"	"absolute_mouse"
+				}
+			}
+			"AnalogTrigger"
+			{
+				"power"	"#Action_power"
+			}
+			"Button"
+			{
+				"shoot"	"#Action_shoot"
+				"cancel_shot"	"#Action_cancel_shot"
+				"pause"	"#Action_pause"
+			}
+		}
+		"race"
+		{
+			"title"	"#Set_race"
+			"StickPadGyro"
+			{
+				"steer"
+				{
+					"title"	"#Action_steer"
+					"input_mode"	"joystick_move"
+				}
+			}
+			"AnalogTrigger"
+			{
+				"throttle"	"#Action_throttle"
+				"brake"	"#Action_brake"
+			}
+			"Button"
+			{
+				"jump"	"#Action_jump"
+				"respawn"	"#Action_respawn"
+				"pause"	"#Action_pause"
+			}
+		}
+		"menu"
+		{
+			"title"	"#Set_menu"
+			"StickPadGyro"
+			{
+				"menu_cursor"
+				{
+					"title"	"#Action_menu_cursor"
+					"input_mode"	"absolute_mouse"
+				}
+			}
+			"Button"
+			{
+				"menu_up"	"#Action_menu_up"
+				"menu_down"	"#Action_menu_down"
+				"menu_left"	"#Action_menu_left"
+				"menu_right"	"#Action_menu_right"
+				"menu_select"	"#Action_menu_select"
+				"menu_back"	"#Action_menu_back"
+				"menu_prev_tab"	"#Action_menu_prev_tab"
+				"menu_next_tab"	"#Action_menu_next_tab"
+			}
+		}
+	}
+	"localization"
+	{
+		"english"
+		{
+			"Set_ring"	"Ring"
+			"Action_aim"	"Aim"
+			"Action_camera"	"Look around"
+			"Action_power"	"Power"
+			"Action_shoot"	"Shoot"
+			"Action_cancel_shot"	"Cancel the shot"
+			"Action_pause"	"Pause"
+			"Set_race"	"Marble Mountain"
+			"Action_steer"	"Steer"
+			"Action_throttle"	"Push"
+			"Action_brake"	"Brake"
+			"Action_jump"	"Jump"
+			"Action_respawn"	"Back to the track"
+			"Set_menu"	"Menus"
+			"Action_menu_cursor"	"Cursor"
+			"Action_menu_up"	"Up"
+			"Action_menu_down"	"Down"
+			"Action_menu_left"	"Left"
+			"Action_menu_right"	"Right"
+			"Action_menu_select"	"Select"
+			"Action_menu_back"	"Back"
+			"Action_menu_prev_tab"	"Previous tab"
+			"Action_menu_next_tab"	"Next tab"
+		}
+	}
+}

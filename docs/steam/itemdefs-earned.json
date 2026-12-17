@@ -1,0 +1,73 @@
+{
+  "appid": 0,
+  "items": [
+    {
+      "background_color": "1d1638",
+      "description": "Solid gold, for a clean sweep. Earned in play: Win a match 13 to 0. Never sold.",
+      "display_type": "Legendary marble (earned)",
+      "granted_manually": false,
+      "icon_url": "",
+      "icon_url_large": "",
+      "itemdefid": 2001,
+      "marketable": false,
+      "name": "Golden Taw",
+      "name_color": "ffc83c",
+      "promo": "ach:FULL_SWEEP",
+      "store_hidden": true,
+      "tags": "type:earned;marble:gold",
+      "tradable": false,
+      "type": "item"
+    },
+    {
+      "background_color": "1d1638",
+      "description": "Every colour at once. Earned in play: Reach level 20. Never sold.",
+      "display_type": "Legendary marble (earned)",
+      "granted_manually": true,
+      "icon_url": "",
+      "icon_url_large": "",
+      "itemdefid": 2002,
+      "marketable": false,
+      "name": "Prism",
+      "name_color": "ff5adc",
+      "promo": "manual",
+      "store_hidden": true,
+      "tags": "type:earned;marble:prism",
+      "tradable": false,
+      "type": "item"
+    },
+    {
+      "background_color": "1d1638",
+      "description": "Northern lights in green glass. Earned in play: Own a marble with a phenomenon inside. Never sold.",
+      "display_type": "Epic marble (earned)",
+      "granted_manually": false,
+      "icon_url": "",
+      "icon_url_large": "",
+      "itemdefid": 2003,
+      "marketable": false,
+      "name": "Aurora",
+      "name_color": "50ffaa",
+      "promo": "ach:PHENOMENON_PULL",
+      "store_hidden": true,
+      "tags": "type:earned;marble:aurora",
+      "tradable": false,
+      "type": "item"
+    },
+    {
+      "background_color": "1d1638",
+      "description": "A tail of blue fire. Earned in play: Open 25 Marble Bags. Never sold.",
+      "display_type": "Epic marble (earned)",
+      "granted_manually": true,
+      "icon_url": "",
+      "icon_url_large": "",
+      "itemdefid": 2004,
+      "marketable": false,
+      "name": "Comet",
+      "name_color": "5aa0ff",
+      "promo": "manual",
+      "store_hidden": true,
+      "tags": "type:earned;marble:comet",
+      "tradable": false,
+      "type": "item"
+    }
+  ]
+}

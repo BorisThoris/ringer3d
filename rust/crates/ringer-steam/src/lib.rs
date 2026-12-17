@@ -2,12 +2,36 @@
 //!
 //! The game never calls Steam directly: it holds a `Box<dyn Platform>` (a Bevy resource; the trait is
 //! `Send + Sync`). [`connect`] returns `SteamPlatform` when the `steam` feature is on, the target is
-//! native and Steam is running; otherwise [`NullPlatform`], which keeps nothing and answers "no".
+//! native and Steam is running; otherwise [`NullPlatform`], which keeps everything in memory.
 //!
 //! Every Steam call that waits on the network (leaderboards, lobbies, inventory) returns a
 //! [`RequestId`] at once; its answer arrives later as a [`PlatformEvent`] from [`Platform::poll`],
 //! which the game calls once per frame. Nothing blocks, so the same game code runs on wasm32.
 //! Ids are plain `u64` (SteamID64, lobby id, item id) so no Steam type leaks into the game.
+//!
+//! - [`catalog`]: every name the game reports (achievements, stats, boards, presence tokens,
+//!   lobby keys, input actions, earned items). One place; `docs/steam/` is generated from it.
+//! - [`awards`]: game events (ringer-core types) to unlocks, progress, stats and scores.
+//! - [`boards`]: score encoding, upload details, ranking rules.
+//! - [`cloud`]: Steam Cloud save envelopes and the keep-newest decision.
+//! - [`presence`]: rich presence from what the player is doing.
+//! - [`lobby`]: lobby metadata and list queries; P2P is bytes in, bytes out ([`Platform::send`]).
+//! - [`moments`]: Steam Timeline markers for match start, captures, wins and race finishes.
+//! - [`partner`]: the Steamworks partner-site files.
+
+pub mod awards;
+pub mod boards;
+pub mod catalog;
+pub mod cloud;
+pub mod lobby;
+pub mod moments;
+mod null;
+pub mod partner;
+pub mod presence;
+
+pub use lobby::{LobbyMeta, LobbyMode, LobbyQuery, LobbySummary};
+pub use moments::Marker;
+pub use null::{NullHub, NullPlatform};
 
 #[cfg(all(feature = "steam", not(target_arch = "wasm32")))]
 mod steam;
@@ -16,6 +40,9 @@ pub use steam::SteamPlatform;
 
 /// Valve's Spacewar test app, used until Ringer has its own App ID.
 pub const DEV_APP_ID: u32 = 480;
+
+/// P2P channels `poll` reads (0..CHANNELS). What each carries is ringer-net's business.
+pub const CHANNELS: u32 = 4;
 
 /// Answers to calls that returned a [`RequestId`] carry the same id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -83,6 +110,8 @@ pub struct BoardEntry {
     pub name: String,
     pub rank: i32,
     pub score: i32,
+    /// The ints uploaded with the score (see `catalog::Board::details`).
+    pub details: Vec<i32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,22 +170,43 @@ pub enum RecordingMode {
     Loading,
 }
 
+/// One controller's actions for an action set this frame (Steam Input).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PadFrame {
+    /// Two-axis and one-axis actions by name (`y` is 0 for triggers).
+    pub analog: Vec<(&'static str, [f32; 2])>,
+    /// Buttons held now, by name.
+    pub buttons: Vec<(&'static str, bool)>,
+}
+
+impl PadFrame {
+    pub fn analog(&self, name: &str) -> [f32; 2] {
+        self.analog.iter().find(|(n, _)| *n == name).map(|(_, v)| *v).unwrap_or_default()
+    }
+    pub fn held(&self, name: &str) -> bool {
+        self.buttons.iter().any(|(n, b)| *n == name && *b)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlatformEvent {
     BoardSubmitted { request: RequestId, result: Result<SubmitResult, String> },
     BoardEntries { request: RequestId, result: Result<Vec<BoardEntry>, String> },
     LobbyCreated { request: RequestId, result: Result<u64, String> },
     LobbyJoined { request: RequestId, result: Result<u64, String> },
+    LobbyList { request: RequestId, result: Result<Vec<LobbySummary>, String> },
     LobbyMember { lobby: u64, user: u64, change: LobbyChange },
     LobbyDataChanged { lobby: u64 },
     /// The player accepted an invite or pressed "Join game" on a friend in a lobby.
     JoinLobbyRequested { lobby: u64, friend: u64 },
     /// "Join game" through rich presence `connect` (no lobby).
     JoinRequested { friend: u64, connect: String },
+    /// P2P bytes from a lobby peer.
     Message { from: u64, channel: u32, data: Vec<u8> },
     Inventory { request: RequestId, result: Result<Vec<InventoryItem>, String> },
     OverlayActive(bool),
-    /// Microtransaction (InitTxn by our server) approved or declined in the overlay.
+    /// Microtransaction approved or declined in the overlay. The TS build's coin packs only: the
+    /// native Steam build sells nothing inside the game.
     MicroTxn { order: u64, authorized: bool },
 }
 
@@ -178,21 +228,26 @@ pub trait Platform: Send + Sync {
     fn friends(&self) -> Vec<FriendInfo>;
     /// Whether the player owns and has installed this DLC app id.
     fn owns_dlc(&self, app_id: u32) -> bool;
+    /// IsSteamRunningOnSteamDeck: for UI scale (`catalog::DECK_UI_SCALE`) and lighter defaults.
+    fn on_steam_deck(&self) -> bool;
 
     // Achievements and stats (written locally; `store_stats` uploads and shows unlock toasts).
+    // Names come from `catalog`; `awards` turns game events into these calls.
     fn unlock(&self, achievement: &str) -> bool;
     fn is_unlocked(&self, achievement: &str) -> Option<bool>;
     /// Steam's "3/10" progress toast for an achievement that unlocks at `max`.
     fn achievement_progress(&self, achievement: &str, current: u32, max: u32) -> bool;
     fn stat(&self, name: &str) -> Option<i32>;
     fn set_stat(&self, name: &str, value: i32) -> bool;
+    fn stat_f32(&self, name: &str) -> Option<f32>;
+    fn set_stat_f32(&self, name: &str, value: f32) -> bool;
     fn store_stats(&self) -> bool;
 
-    // Leaderboards
-    fn submit_score(&self, board: &str, spec: BoardSpec, score: i32, keep_best: bool) -> RequestId;
+    // Leaderboards. `details`: up to 64 ints stored with the score (`catalog::Board::details`).
+    fn submit_score(&self, board: &str, spec: BoardSpec, score: i32, keep_best: bool, details: &[i32]) -> RequestId;
     fn fetch_scores(&self, board: &str, scope: BoardScope, start: i32, end: i32) -> RequestId;
 
-    // Cloud saves (settings.json, progress.json, wallet.json)
+    // Cloud saves (`catalog::CLOUD_FILES`; envelopes and the merge rule in `cloud`).
     fn cloud_read(&self, file: &str) -> Option<Vec<u8>>;
     fn cloud_write(&self, file: &str, data: &[u8]) -> bool;
 
@@ -203,9 +258,13 @@ pub trait Platform: Send + Sync {
     // Lobbies and invites
     fn lobby_create(&self, kind: LobbyKind, max_members: u32) -> RequestId;
     fn lobby_join(&self, lobby: u64) -> RequestId;
+    /// Public lobbies of this game and protocol version (answer: `PlatformEvent::LobbyList`).
+    fn lobby_list(&self, query: &LobbyQuery) -> RequestId;
     fn lobby_leave(&self, lobby: u64);
     fn lobby_set_data(&self, lobby: u64, key: &str, value: &str) -> bool;
     fn lobby_data(&self, lobby: u64, key: &str) -> Option<String>;
+    /// Whether others may join (close it when the match starts).
+    fn lobby_set_joinable(&self, lobby: u64, joinable: bool) -> bool;
     fn lobby_members(&self, lobby: u64) -> Vec<u64>;
     fn lobby_owner(&self, lobby: u64) -> u64;
     /// Open Steam's invite dialog for this lobby.
@@ -213,129 +272,40 @@ pub trait Platform: Send + Sync {
     /// Invite one friend directly.
     fn lobby_invite(&self, lobby: u64, friend: u64) -> bool;
 
-    // P2P messages (ISteamNetworkingMessages: relayed, session-less). Received ones come as
-    // `PlatformEvent::Message`; sessions from members of our lobbies are accepted.
+    // P2P messages (ISteamNetworkingMessages: relayed, session-less), channels 0..CHANNELS.
+    // Received ones come as `PlatformEvent::Message`; only members of our lobbies get through.
     fn send(&self, to: u64, channel: u32, data: &[u8], reliable: bool) -> bool;
 
-    // Steam Inventory (answers: `PlatformEvent::Inventory`)
+    // Steam Inventory (answers: `PlatformEvent::Inventory`). The native build holds earned
+    // cosmetics only (`catalog::EARNED_ITEMS`).
     fn inventory_all(&self) -> RequestId;
-    /// A playtime drop from a `playtimegenerator` itemdef; Steam decides whether one is due.
+    /// Claim an earned item (AddPromoItem; Steam checks the itemdef's promo rule). On Steam this
+    /// only calls Steam with the `inventory-grants` feature; otherwise it answers an error.
+    fn inventory_grant(&self, def: i32) -> RequestId;
+    /// TS-era: a playtime drop from a `playtimegenerator` itemdef. Not used by the native build.
     fn inventory_drop(&self, generator_def: i32) -> RequestId;
+    /// TS-era: spend an item. Not used by the native build.
     fn inventory_consume(&self, item_id: u64, quantity: u32) -> RequestId;
-    /// Make `generate` itemdefs from `destroy` items (bag opening, trade-ups); Steam checks the recipe.
+    /// TS-era: bag opening and trade-ups by exchange recipe. Not used by the native build.
     fn inventory_exchange(&self, generate: &[i32], destroy: &[u64]) -> RequestId;
 
-    // Overlay and game recording
+    // Overlay
     fn overlay(&self, dialog: Overlay);
     fn overlay_user(&self, user: u64);
+    /// The store page of an app (the game itself, or a DLC).
+    fn overlay_store(&self, app_id: u32);
+
+    // Game recording (Steam Timeline)
     fn timeline_mode(&self, mode: RecordingMode);
-    fn timeline_marker(&self, title: &str, description: &str, icon: &str, priority: u32);
-}
+    fn timeline_marker(&self, marker: &Marker);
+    /// The state line shown along the recording ("Desk, 7 to 4").
+    fn timeline_state(&self, description: &str);
 
-/// The platform when there is none (wasm32, Steam not running, tests). Remembers nothing.
-#[derive(Default)]
-pub struct NullPlatform {
-    next: std::sync::atomic::AtomicU64,
-}
-
-impl NullPlatform {
-    fn id(&self) -> RequestId {
-        RequestId(self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1)
-    }
-}
-
-impl Platform for NullPlatform {
-    fn kind(&self) -> PlatformKind {
-        PlatformKind::Null
-    }
-    fn poll(&self) -> Vec<PlatformEvent> {
-        Vec::new()
-    }
-    fn user(&self) -> Option<UserInfo> {
-        None
-    }
-    fn friends(&self) -> Vec<FriendInfo> {
-        Vec::new()
-    }
-    fn owns_dlc(&self, _: u32) -> bool {
-        false
-    }
-    fn unlock(&self, _: &str) -> bool {
-        false
-    }
-    fn is_unlocked(&self, _: &str) -> Option<bool> {
-        None
-    }
-    fn achievement_progress(&self, _: &str, _: u32, _: u32) -> bool {
-        false
-    }
-    fn stat(&self, _: &str) -> Option<i32> {
-        None
-    }
-    fn set_stat(&self, _: &str, _: i32) -> bool {
-        false
-    }
-    fn store_stats(&self) -> bool {
-        false
-    }
-    fn submit_score(&self, _: &str, _: BoardSpec, _: i32, _: bool) -> RequestId {
-        self.id()
-    }
-    fn fetch_scores(&self, _: &str, _: BoardScope, _: i32, _: i32) -> RequestId {
-        self.id()
-    }
-    fn cloud_read(&self, _: &str) -> Option<Vec<u8>> {
-        None
-    }
-    fn cloud_write(&self, _: &str, _: &[u8]) -> bool {
-        false
-    }
-    fn set_presence(&self, _: &str, _: Option<&str>) -> bool {
-        false
-    }
-    fn clear_presence(&self) {}
-    fn lobby_create(&self, _: LobbyKind, _: u32) -> RequestId {
-        self.id()
-    }
-    fn lobby_join(&self, _: u64) -> RequestId {
-        self.id()
-    }
-    fn lobby_leave(&self, _: u64) {}
-    fn lobby_set_data(&self, _: u64, _: &str, _: &str) -> bool {
-        false
-    }
-    fn lobby_data(&self, _: u64, _: &str) -> Option<String> {
-        None
-    }
-    fn lobby_members(&self, _: u64) -> Vec<u64> {
-        Vec::new()
-    }
-    fn lobby_owner(&self, _: u64) -> u64 {
-        0
-    }
-    fn lobby_invite_dialog(&self, _: u64) {}
-    fn lobby_invite(&self, _: u64, _: u64) -> bool {
-        false
-    }
-    fn send(&self, _: u64, _: u32, _: &[u8], _: bool) -> bool {
-        false
-    }
-    fn inventory_all(&self) -> RequestId {
-        self.id()
-    }
-    fn inventory_drop(&self, _: i32) -> RequestId {
-        self.id()
-    }
-    fn inventory_consume(&self, _: u64, _: u32) -> RequestId {
-        self.id()
-    }
-    fn inventory_exchange(&self, _: &[i32], _: &[u64]) -> RequestId {
-        self.id()
-    }
-    fn overlay(&self, _: Overlay) {}
-    fn overlay_user(&self, _: u64) {}
-    fn timeline_mode(&self, _: RecordingMode) {}
-    fn timeline_marker(&self, _: &str, _: &str, _: &str, _: u32) {}
+    // Steam Input: actions of `set` on the first connected controller, or None (no controller,
+    // no Steam Input). Action names are `catalog::ACTION_SETS`.
+    fn input_frame(&self, set: &catalog::ActionSet) -> Option<PadFrame>;
+    /// Steam's binding panel for the first controller.
+    fn input_bindings(&self) -> bool;
 }
 
 /// Why [`connect`] fell back to the null platform.
@@ -372,21 +342,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn null_platform_answers_no_and_counts_requests() {
-        let p = NullPlatform::default();
-        assert_eq!(p.kind(), PlatformKind::Null);
-        assert!(p.user().is_none());
-        assert!(!p.unlock("ACH_WIN_ONE_GAME"));
-        let a = p.submit_score("ringer_race", BoardSpec::FASTEST_MS, 41_250, true);
-        let b = p.inventory_all();
-        assert_ne!(a, b);
-        assert!(p.poll().is_empty());
-    }
-
-    #[test]
     fn platform_is_object_safe_and_shareable() {
         fn assert_send_sync<T: Send + Sync + ?Sized>() {}
         assert_send_sync::<dyn Platform>();
         let _: Box<dyn Platform> = Box::new(NullPlatform::default());
+    }
+
+    #[test]
+    fn connect_without_steam_falls_back_to_null() {
+        #[cfg(not(feature = "steam"))]
+        {
+            let (p, e) = connect(DEV_APP_ID).err().unwrap();
+            assert_eq!((p.kind(), e), (PlatformKind::Null, ConnectError::NotBuiltIn));
+        }
     }
 }
