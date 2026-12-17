@@ -1,0 +1,56 @@
+[package]
+name = "ringer-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Ringer 3D: the Bevy app (native for Steam, wasm32 for the web)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ringer-game"
+path = "src/main.rs"
+
+[features]
+default = []
+# Browser backends: build one wasm per backend (they compile shaders differently).
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]
+
+[dependencies]
+# Lean: no audio, UI, text, gltf, gizmos, picking or scenes for the render spike.
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "multi_threaded",
+    "bevy_asset",
+    "bevy_log",
+    "bevy_window",
+    "bevy_winit",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_post_process",
+    "bevy_anti_alias",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_material",
+    "bevy_light",
+    "png",
+    "hdr",
+] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["x11"] }
+# Also build wgpu's GL backend natively: the fallback where Vulkan/DX12 is missing (and the
+# only GPU path inside WSL, via Mesa's d3d12 driver).
+wgpu = { version = "=30.0.2", default-features = false, features = ["gles"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams", "Performance"] }

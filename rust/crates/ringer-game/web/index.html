@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ringer 3D</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #cdb796; overflow: hidden; }
+    canvas#bevy { display: block; width: 100%; height: 100%; outline: none; }
+  </style>
+</head>
+<body>
+  <canvas id="bevy"></canvas>
+  <script type="module">
+    // wasm-bindgen --target web output lives in ./pkg; assets (desk/sky.hdr) in ./assets.
+    import init from './pkg/ringer-game.js';
+    init().catch((e) => {
+      // winit ends the wasm start with a control-flow exception; anything else is real.
+      if (!String(e).includes('Using exceptions for control flow')) console.error(e);
+    });
+  </script>
+</body>
+</html>
