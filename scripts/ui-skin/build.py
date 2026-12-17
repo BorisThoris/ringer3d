@@ -484,7 +484,7 @@ def frame_modal(cw):
     screw(c, cw, 30, H - 34, 4.4, 1.3)
     led(c, 8, 85, cw['led'], 2.4, True)
     etched(c, 'ALERT UNIT', 46, H - 31, 8.5, 'lm')
-    return c, dict(slice=[96, 110, 80, 74], face=[38, 54, 44, 44], min=[260, 190])
+    return c, dict(slice=[96, 110, 96, 74], face=[38, 54, 44, 44], min=[260, 190])
 
 
 def title_plate(cw):
@@ -513,7 +513,7 @@ BUTTON_W, BUTTON_H = 180, 60
 
 def button_shape(x, y, W=BUTTON_W, H=BUTTON_H):
     """A pill with its bottom-right corner clipped: just off-symmetric enough."""
-    pill = rect(x, y, 8, 8, W - 12, H - 14, 20)
+    pill = rect(x, y, 8, 8, W - 12, H - 14, 16)
     cut = poly(x, y, [(W - 40, H), (W, H - 34), (W, H)])
     return np.maximum(pill, -cut)
 
@@ -590,8 +590,8 @@ def slider_track(cw):
     W, H = 260, 34
     c = Canvas(W, H)
     x, y = c.x, c.y
-    shape = rect(x, y, 6, 6, W - 8, H - 10, 9)
-    c.shadow(lambda X, Y: rect(X, Y, 6, 6, W - 8, H - 10, 9), 0.5, (3, 4))
+    shape = rect(x, y, 6, 6, W - 8, H - 10, 6)
+    c.shadow(lambda X, Y: rect(X, Y, 6, 6, W - 8, H - 10, 6), 0.5, (3, 4))
     body_paint(c, cw, shape, 5, 6, H - 10, 0.0, 61, 0.1)
     ch = rect(x, y, 13, 12, W - 15, H - 16, 3)
     c.paint(ch - 1, BLACK, 0.9)

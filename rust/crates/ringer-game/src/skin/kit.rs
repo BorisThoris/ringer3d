@@ -213,9 +213,9 @@ impl SkinKit<'_, '_> {
     pub fn slider_row(&mut self, parent: Entity, label: &str, value: f64, min: f64, max: f64, step: f64, action: &str) -> Entity {
         let row = self.row(parent, 14.0);
         let l = self.label(row, label);
-        self.commands.entity(l).insert(Node { min_width: Val::Px(120.0), ..default() });
-        let s = self.slider(row, value, min, max, step, action, 240.0);
-        let ro = self.readout(row, &super::systems::slider_text(value, min, max), 4);
+        self.commands.entity(l).insert(Node { min_width: Val::Px(96.0), ..default() });
+        let s = self.slider(row, value, min, max, step, action, 170.0);
+        let ro = self.readout_scaled(row, &super::systems::slider_text(value, min, max), 4, 0.6);
         self.commands.entity(ro).insert(SkinValueReadout(s));
         s
     }
@@ -224,7 +224,7 @@ impl SkinKit<'_, '_> {
     pub fn toggle_row(&mut self, parent: Entity, label: &str, on: bool, action: &str) -> Entity {
         let row = self.row(parent, 14.0);
         let l = self.label(row, label);
-        self.commands.entity(l).insert(Node { min_width: Val::Px(120.0), ..default() });
+        self.commands.entity(l).insert(Node { min_width: Val::Px(96.0), ..default() });
         self.toggle(row, on, action)
     }
 

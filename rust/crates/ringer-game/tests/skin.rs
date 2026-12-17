@@ -145,9 +145,11 @@ fn alpha_hit_test_rejects_transparent_corners_and_accepts_bodies() {
         assert!(!mask.hit(main, node, Vec2::new(6.0, node.y - 6.0)), "main {node}: the bottom-left chamfer is cut away");
         assert!(mask.hit(main, node, node * 0.5), "main {node}: the centre is solid");
         // The hard drop shadow (right of the body, below the spoiler) is not the body.
-        assert!(!mask.hit(main, node, Vec2::new(node.x - 18.0, node.y * 0.5)), "main {node}: the shadow does not take clicks");
+        // Corners scale down with the node when it is smaller than the piece.
+        let k = (node.x / 400.0).min(node.y / 300.0).min(1.0);
+        assert!(!mask.hit(main, node, Vec2::new(node.x - 18.0 * k, node.y * 0.5)), "main {node}: the shadow does not take clicks");
         // The grille hood sticks up out of the top-left: solid.
-        assert!(mask.hit(main, node, Vec2::new(70.0, 14.0)), "main {node}: the hood is solid");
+        assert!(mask.hit(main, node, Vec2::new(70.0, 14.0) * k), "main {node}: the hood is solid");
         // Outside the node altogether.
         assert!(!mask.hit(main, node, Vec2::new(-1.0, 50.0)));
     }

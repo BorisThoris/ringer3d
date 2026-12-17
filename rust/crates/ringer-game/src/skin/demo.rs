@@ -25,7 +25,7 @@ use bevy::{
     window::{CursorMoved, ExitCondition},
 };
 
-use super::{Look, NubKind, Role, ShellKind, Skin, SkinCommand, SkinEvent, SkinFocus, SkinKit, SkinPlugin, SkinPointer, SkinState, SkinTheme, SkinValue, close_shell};
+use super::{Look, NubKind, ShellKind, Skin, SkinCommand, SkinEvent, SkinFocus, SkinKit, SkinPlugin, SkinPointer, SkinState, SkinTheme, SkinValue, close_shell};
 use crate::{Config, Stats};
 
 pub fn run(cfg: Config) {
@@ -161,7 +161,8 @@ fn build(mut kit: SkinKit, mut images: ResMut<Assets<Image>>, mut demo: ResMut<D
     let row = kit.row(modal.content, 6.0);
     kit.button_with(row, "Yes", "demo.yes", Some(150.0), false);
     kit.button_with(row, "No", "demo.no", Some(150.0), false);
-    kit.text(modal.content, "Steam Deck: 1280x800", 15.0, Role::Accent2);
+    // A showcase, not a real modal: keep the main shell live for the pointer walk.
+    kit.commands.entity(modal.root).insert(super::SkinShell { kind: ShellKind::Modal, modal: false });
     demo.modal = Some(modal.root);
 
     kit.cursor();
