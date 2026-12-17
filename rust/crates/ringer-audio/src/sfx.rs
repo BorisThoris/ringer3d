@@ -2,7 +2,9 @@
 //!
 //! Ported from `src/render/audio.ts` (`clack` synth path, `chime`) and `src/render/uiSounds.ts`
 //! (`uiSound`, `revealSting`, `shakeTick`): same notes, steps, waves, envelopes, filters and
-//! stop times. `Math.random()` became a seed. The one new sound is [`Sfx::Launch`]: the TS
+//! stop times. `Math.random()` became a seed. Contacts and the flick normally play recordings
+//! ([`crate::sample_for`]); what renders here for them is the synth fallback. The one new
+//! recipe is the [`Sfx::Launch`] fallback: the TS
 //! flick only played a Kenney recording and had no synthesised version.
 
 use crate::dsp::{self, FilterKind, Noise, Osc, Param, Rng, Wave, envelope};
@@ -106,15 +108,7 @@ impl Surface {
 
     /// `SURFACE_SOUNDS[kind].tapVol` in audio.ts: the flick's loudness on this ground.
     pub fn tap_vol(self) -> f64 {
-        match self {
-            Surface::Wood => 0.5,
-            Surface::Concrete => 0.35,
-            Surface::Grass => 0.4,
-            Surface::Sand => 0.35,
-            Surface::Ice => 0.3,
-            Surface::Gravel => 0.45,
-            Surface::Turf => 0.45,
-        }
+        self.sounds().tap_vol
     }
 
     pub fn name(self) -> &'static str {
@@ -155,7 +149,8 @@ pub enum Sfx {
         i: u32,
         n: u32,
     },
-    /// NEW (not in the TS synth): the thumb flick scuffing the ground, `power` 0..1.
+    /// The thumb flick scuffing the ground, `power` 0..1. Plays a recording
+    /// ([`crate::sample_for`]); the synth here is a NEW fallback (TS had none).
     Launch {
         power: f64,
         surface: Surface,

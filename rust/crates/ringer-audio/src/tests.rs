@@ -342,3 +342,145 @@ fn launch_loudness_follows_power_and_tap_volume() {
         );
     }
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn samples_are_chosen_as_audio_ts_chooses() {
+    let marble = |strength: f64| Sfx::Clack {
+        strength,
+        kind: ContactKind::Marble,
+    };
+    // Glass take by volume: light <= 0.4 < medium <= 0.75 < heavy; gain 0.25 + vol*0.75; rate 1.15 +-6%.
+    for (strength, set) in [
+        (10.0, "impactGlass_light"),
+        (100.0, "impactGlass_medium"),
+        (1500.0, "impactGlass_heavy"),
+    ] {
+        let p = sample_for(&marble(strength), Surface::Wood, 9).unwrap();
+        assert_eq!(p.set, set, "strength {strength}");
+        assert!((p.gain - (0.25 + clack_volume(strength) * 0.75)).abs() < 1e-12);
+        assert!(p.rate >= 1.15 * 0.94 && p.rate < 1.15 * 1.06);
+    }
+    // Too soft: neither recording nor synth.
+    assert!(sample_for(&marble(0.2), Surface::Wood, 9).is_none());
+    // Boundary: the ground's own material at vol * kerbVol, rate 1 +-6%.
+    let kerb = Sfx::Clack {
+        strength: 900.0,
+        kind: ContactKind::Kerb,
+    };
+    let p = sample_for(&kerb, Surface::Gravel, 3).unwrap();
+    assert_eq!(p.set, "impactMining");
+    assert!((p.gain - clack_volume(900.0) * 0.8).abs() < 1e-12);
+    assert!(p.rate >= 0.94 && p.rate < 1.06);
+    // Bumper: a punch at 0.35 + vol*0.65, rate 1.1.
+    let p = sample_for(
+        &Sfx::Clack {
+            strength: 900.0,
+            kind: ContactKind::Bumper,
+        },
+        Surface::Turf,
+        3,
+    )
+    .unwrap();
+    assert_eq!(p.set, "impactPunch_medium");
+    assert!((p.gain - (0.35 + clack_volume(900.0) * 0.65)).abs() < 1e-12);
+    assert!(p.rate >= 1.1 * 0.94 && p.rate < 1.1 * 1.06);
+    // Flick: the launch's own surface tap at tapVol * (0.4 + power*0.6).
+    let p = sample_for(
+        &Sfx::Launch {
+            power: 0.5,
+            surface: Surface::Ice,
+        },
+        Surface::Wood,
+        3,
+    )
+    .unwrap();
+    assert_eq!(p.set, "footstep_snow");
+    assert!((p.gain - 0.3 * 0.7).abs() < 1e-12);
+    // Synth-only events.
+    assert!(sample_for(&Sfx::Chime(Chime::Win), Surface::Wood, 1).is_none());
+    assert!(sample_for(&Sfx::Ui(UiSound::Pop), Surface::Wood, 1).is_none());
+    // Seeded: same seed same pick; every take reachable; file name matches.
+    assert_eq!(
+        sample_for(&kerb, Surface::Wood, 77),
+        sample_for(&kerb, Surface::Wood, 77)
+    );
+    let mut seen = [false; TAKES];
+    for seed in 0..200 {
+        let p = sample_for(&kerb, Surface::Wood, seed).unwrap();
+        assert_eq!(p.file, take_file(p.set, p.take));
+        seen[p.take] = true;
+    }
+    assert!(seen.iter().all(|&s| s), "takes {seen:?}");
+    // Every set any surface or event can pick is in the shipped list.
+    for s in Surface::ALL {
+        let ss = s.sounds();
+        assert!(SAMPLE_SETS.contains(&ss.kerb) && SAMPLE_SETS.contains(&ss.tap));
+    }
+    assert_eq!(all_sample_files().len(), 75);
+}
+
+/// The shipped files exist and are Ogg (native only: wasm has no file system).
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn shipped_sample_files_exist() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(SAMPLE_DIR);
+    let mut on_disk: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.ends_with(".ogg"))
+        .collect();
+    on_disk.sort();
+    let mut wanted = all_sample_files();
+    wanted.sort();
+    assert_eq!(
+        on_disk, wanted,
+        "assets/sfx must hold exactly the used takes"
+    );
+    for f in &wanted {
+        let b = std::fs::read(dir.join(f)).unwrap();
+        assert_eq!(&b[..4], b"OggS", "{f}");
+    }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn clack_gate_throttles_both_paths() {
+    let mut g = ClackGate::default();
+    assert!(g.allow(0.0, 500.0));
+    assert!(!g.allow(0.005, 500.0));
+    assert!(g.allow(0.013, 500.0));
+    assert!(!g.allow(0.030, 0.1)); // too soft, but arms the throttle
+    assert!(!g.allow(0.035, 500.0));
+    assert!(g.allow(0.050, 500.0));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn charge_hum_follows_power() {
+    let mut c = ChargeSynth::new();
+    let mut idle = vec![0.0f32; 4800];
+    c.fill(&mut idle, 1.0);
+    assert_eq!(peak(&idle), 0.0, "hums while not charging");
+    let level = |power: f64| {
+        let mut c = ChargeSynth::new();
+        c.set_power(Some(power));
+        let mut out = vec![0.0f32; 48_000];
+        c.fill(&mut out, 1.0);
+        assert!(out.iter().all(|x| x.is_finite()));
+        (rms(&out[24_000..]), peak(&out))
+    };
+    let (soft, _) = level(0.0);
+    let (loud, pk) = level(1.0);
+    assert!(soft > 1e-3 && loud > soft * 2.0, "soft {soft} loud {loud}");
+    assert!(pk <= 0.36, "peak {pk} over the recipe's 0.35");
+    // Releasing fades it out.
+    let mut c = ChargeSynth::new();
+    c.set_power(Some(1.0));
+    let mut out = vec![0.0f32; 9600];
+    c.fill(&mut out, 1.0);
+    c.set_power(None);
+    let mut out = vec![0.0f32; 48_000];
+    c.fill(&mut out, 1.0);
+    assert!(peak(&out[24_000..]) < 1e-4);
+}

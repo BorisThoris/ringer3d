@@ -175,3 +175,101 @@ impl PadSynth {
         }
     }
 }
+
+/// The charge hum: a soft hum that loops while the shot charges, its pitch and loudness
+/// rising with power.
+///
+/// Recipe ported from the Roblox version's `charge()` (roblox/audio/build_sprite.py): sines at
+/// 220, 330 and 440 Hz (1, 0.4, 0.2) with a 6 Hz, 30% tremolo, normalised to a 0.35 peak. That
+/// file baked a 2 s crossfaded loop; here the oscillators simply run on, so there is no seam.
+/// The Roblox game built the sound but never played it, so the power law is NEW: pitch
+/// x0.85..x1.35 and gain 0.35..1 with power, both gliding (0.05 s); silent when not charging.
+#[derive(Clone, Debug)]
+pub struct ChargeSynth {
+    phase: [f64; 3],
+    trem_phase: f64,
+    norm: f64,
+    rate: f64,
+    target_rate: f64,
+    gain: f64,
+    target_gain: f64,
+}
+
+const CHARGE_PARTIALS: [(f64, f64); 3] = [(220.0, 1.0), (330.0, 0.4), (440.0, 0.2)];
+
+impl Default for ChargeSynth {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ChargeSynth {
+    pub fn new() -> Self {
+        // `norm(w, 0.35)`: the waveform repeats every 0.5 s (110 Hz fundamental, 6 Hz tremolo).
+        let mut m = 0.0f64;
+        for i in 0..(SR as usize / 2) {
+            let t = i as f64 / SR;
+            m = m.max(libm::fabs(Self::wave(t, t, t, t)));
+        }
+        Self {
+            phase: [0.0; 3],
+            trem_phase: 0.0,
+            norm: 0.35 / m,
+            rate: 1.0,
+            target_rate: 1.0,
+            gain: 0.0,
+            target_gain: 0.0,
+        }
+    }
+
+    /// The raw hum at partial phases (in seconds of the 220/330/440 Hz cycles) and tremolo phase.
+    fn wave(p0: f64, p1: f64, p2: f64, trem: f64) -> f64 {
+        let tau = 2.0 * core::f64::consts::PI;
+        let ps = [p0, p1, p2];
+        let mut w = 0.0;
+        for (k, &(f, a)) in CHARGE_PARTIALS.iter().enumerate() {
+            w += a * libm::sin(tau * f * ps[k]);
+        }
+        w * (1.0 + 0.3 * libm::sin(tau * 6.0 * trem))
+    }
+
+    /// The shot's power 0..1 while charging, `None` when it is not.
+    pub fn set_power(&mut self, power: Option<f64>) {
+        match power {
+            Some(p) => {
+                let p = p.clamp(0.0, 1.0);
+                self.target_rate = 0.85 + 0.5 * p;
+                self.target_gain = 0.35 + 0.65 * p;
+            }
+            None => self.target_gain = 0.0,
+        }
+    }
+
+    /// Add the next `out.len()` mono samples, scaled by `volume`.
+    pub fn fill(&mut self, out: &mut [f32], volume: f32) {
+        if self.gain == 0.0 && self.target_gain == 0.0 {
+            return;
+        }
+        for o in out.iter_mut() {
+            self.rate = approach(self.rate, self.target_rate, 0.05);
+            self.gain = approach(self.gain, self.target_gain, 0.05);
+            let y = Self::wave(self.phase[0], self.phase[1], self.phase[2], self.trem_phase);
+            *o += (y * self.norm * self.gain) as f32 * volume;
+            // Phases in seconds of each partial's cycle, wrapped to keep precision.
+            for (k, &(f, _)) in CHARGE_PARTIALS.iter().enumerate() {
+                self.phase[k] += self.rate / SR;
+                let period = 1.0 / f;
+                if self.phase[k] >= period {
+                    self.phase[k] -= period;
+                }
+            }
+            self.trem_phase += 1.0 / SR;
+            if self.trem_phase >= 1.0 / 6.0 {
+                self.trem_phase -= 1.0 / 6.0;
+            }
+        }
+        if self.target_gain == 0.0 && self.gain < 1e-6 {
+            self.gain = 0.0;
+        }
+    }
+}

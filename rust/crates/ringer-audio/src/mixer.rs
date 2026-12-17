@@ -8,9 +8,10 @@
 //! the rolling and pad sources. New: master and ui trims, the voice limit, distance gain and
 //! stereo pan (the TS game was mono and had no limit).
 
-use crate::continuous::{Mood, PadSynth, RollingSynth};
+use crate::continuous::{ChargeSynth, Mood, PadSynth, RollingSynth};
 use crate::dsp::SR;
-use crate::sfx::{CLACK_GATE, Category, Sfx, Surface, clack_volume, render_seeded};
+use crate::samples::ClackGate;
+use crate::sfx::{Category, Sfx, Surface, render_seeded};
 
 /// Slider values, 0..1.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,7 +96,8 @@ pub struct Mixer {
     next_id: VoiceId,
     /// Samples mixed so far: the mixer's clock.
     clock: u64,
-    last_clack: Option<u64>,
+    gate: ClackGate,
+    charge: ChargeSynth,
     scratch: Vec<f32>,
 }
 
@@ -110,7 +112,8 @@ impl Mixer {
             seed,
             next_id: 1,
             clock: 0,
-            last_clack: None,
+            gate: ClackGate::default(),
+            charge: ChargeSynth::new(),
             scratch: Vec::new(),
         }
     }
@@ -129,15 +132,7 @@ impl Mixer {
     /// last one (audio.ts), or a zero gain.
     pub fn trigger(&mut self, event: Sfx, gain: f64, pan: f64) -> Option<VoiceId> {
         if let Sfx::Clack { strength, .. } = event {
-            if let Some(last) = self.last_clack {
-                if (self.clock - last) as f64 / SR < 0.012 {
-                    return None;
-                }
-            }
-            // As audio.ts: the throttle is armed before the gate, so a too-soft clack still
-            // holds off the next one for 12 ms.
-            self.last_clack = Some(self.clock);
-            if clack_volume(strength) < CLACK_GATE {
+            if !self.gate.allow(self.time(), strength) {
                 return None;
             }
         }
@@ -182,6 +177,11 @@ impl Mixer {
     /// Total marble speed this frame (audio.ts `setRolling`).
     pub fn set_rolling(&mut self, speed: f64) {
         self.roll.set_speed(speed);
+    }
+
+    /// The shot is charging at `power` 0..1, or `None` when it is not (the charge hum).
+    pub fn set_charge(&mut self, power: Option<f64>) {
+        self.charge.set_power(power);
     }
 
     pub fn start_pad(&mut self, mood: Mood) {
@@ -240,6 +240,7 @@ impl Mixer {
     fn fill_beds(&mut self, out: &mut [f32]) {
         let sfx = self.volumes.gain(Category::Sfx);
         self.roll.fill(out, sfx);
+        self.charge.fill(out, sfx);
         if let Some(pad) = &mut self.pad {
             pad.fill(out, self.volumes.gain(Category::Music));
         }

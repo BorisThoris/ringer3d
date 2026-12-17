@@ -85,6 +85,28 @@ fn main() {
             None,
         );
     }
+    // Charge hum: power climbs 0 -> 1 over 2 s, held 0.5 s, released (fades out), 3 s total.
+    {
+        let mut c = ChargeSynth::new();
+        let mut out = vec![0.0f32; 3 * 48_000];
+        for (f, chunk) in out.chunks_mut(800).enumerate() {
+            let t = f as f64 / 60.0;
+            c.set_power(if t < 2.5 {
+                Some((t / 2.0).min(1.0))
+            } else {
+                None
+            });
+            c.fill(chunk, 1.0);
+        }
+        row(
+            "charge-hum",
+            "Sfx",
+            "build_sprite.py (power law NEW)",
+            &out,
+            1,
+            None,
+        );
+    }
     // A mixer demo: pad + rolling + a few hits and a capture, stereo, default volumes.
     let mut mx = Mixer::new(Volumes::default(), 7);
     mx.set_surface(Surface::Wood);
