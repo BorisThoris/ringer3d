@@ -44,13 +44,24 @@ fn close(ui: &mut UiKit, overlays: &Query<(Entity, &Children), With<OverlayRoot>
     }
 }
 
-fn pause(mut back: MessageReader<NavBack>, mut ui: UiKit, s: Res<Session>, overlays: Query<(Entity, &Children), With<OverlayRoot>>, menus: Query<(), With<PauseMenu>>) {
-    if back.read().count() == 0 || s.m.phase == Phase::GameOver {
+/// Back (keyboard Esc in menus, pad B) toggles the pause menu; the controls layer's
+/// `PauseRequest` (Esc / Start in play, focus lost, Steam overlay) opens it.
+fn pause(
+    mut back: MessageReader<NavBack>,
+    req: Option<MessageReader<crate::controls::PauseRequest>>,
+    mut ui: UiKit,
+    s: Res<Session>,
+    overlays: Query<(Entity, &Children), With<OverlayRoot>>,
+    menus: Query<(), With<PauseMenu>>,
+) {
+    let toggle = back.read().count() > 0;
+    let open = req.map(|mut r| r.read().count() > 0).unwrap_or(false);
+    if !(toggle || open) || s.m.phase == Phase::GameOver {
         return;
     }
     if menus.is_empty() {
         open_pause(&mut ui);
-    } else {
+    } else if toggle && !open {
         close(&mut ui, &overlays, &menus);
     }
 }

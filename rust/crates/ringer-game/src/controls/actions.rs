@@ -331,7 +331,9 @@ fn btn(raw: &mut Raw, a: Action, on: bool) {
 }
 
 fn keyboard(raw: &mut Raw, k: &ButtonInput<KeyCode>) {
-    let any = |ks: &[KeyCode]| ks.iter().any(|c| k.pressed(*c));
+    // A tap that went down and up within one frame (a slow frame, a synthetic key) still counts
+    // as pressed for this frame, so it is not lost.
+    let any = |ks: &[KeyCode]| ks.iter().any(|c| k.pressed(*c) || k.just_pressed(*c));
     let up = any(&[KeyCode::ArrowUp, KeyCode::KeyW]);
     let down = any(&[KeyCode::ArrowDown, KeyCode::KeyS]);
     let left = any(&[KeyCode::ArrowLeft, KeyCode::KeyA]);
@@ -349,19 +351,19 @@ fn keyboard(raw: &mut Raw, k: &ButtonInput<KeyCode>) {
     let ud = (up as i32 - down as i32) as f32;
     put(raw, Action::Aim, lr != 0.0, Vec2::new(lr, 0.0));
     btn(raw, Action::FineAim, any(&[KeyCode::ShiftLeft, KeyCode::ShiftRight]));
-    btn(raw, Action::Shoot, k.pressed(KeyCode::Space));
+    btn(raw, Action::Shoot, any(&[KeyCode::Space]));
     btn(raw, Action::Cancel, any(&[KeyCode::KeyX, KeyCode::Backspace]));
-    btn(raw, Action::SpinLeft, k.pressed(KeyCode::KeyQ));
-    btn(raw, Action::SpinRight, k.pressed(KeyCode::KeyE));
-    btn(raw, Action::PlaceLeft, k.pressed(KeyCode::KeyZ));
-    btn(raw, Action::PlaceRight, k.pressed(KeyCode::KeyC));
-    let zoom = (k.pressed(KeyCode::KeyR) as i32 - k.pressed(KeyCode::KeyF) as i32) as f32;
+    btn(raw, Action::SpinLeft, any(&[KeyCode::KeyQ]));
+    btn(raw, Action::SpinRight, any(&[KeyCode::KeyE]));
+    btn(raw, Action::PlaceLeft, any(&[KeyCode::KeyZ]));
+    btn(raw, Action::PlaceRight, any(&[KeyCode::KeyC]));
+    let zoom = (any(&[KeyCode::KeyR]) as i32 - any(&[KeyCode::KeyF]) as i32) as f32;
     put(raw, Action::Zoom, zoom != 0.0, Vec2::new(zoom, 0.0));
     put(raw, Action::Steer, lr != 0.0, Vec2::new(lr, 0.0));
     btn(raw, Action::Throttle, up);
     btn(raw, Action::Brake, down);
-    btn(raw, Action::Jump, k.pressed(KeyCode::Space));
-    btn(raw, Action::Respawn, k.pressed(KeyCode::KeyR));
+    btn(raw, Action::Jump, any(&[KeyCode::Space]));
+    btn(raw, Action::Respawn, any(&[KeyCode::KeyR]));
     let _ = ud;
 }
 
@@ -369,7 +371,7 @@ fn gamepad(raw: &mut Raw, p: &Gamepad) {
     use GamepadButton as B;
     let ls = dead_zone(p.left_stick(), STICK_DEAD);
     let rs = dead_zone(p.right_stick(), STICK_DEAD);
-    let b = |x: B| p.pressed(x);
+    let b = |x: B| p.pressed(x) || p.just_pressed(x);
     btn(raw, Action::Up, b(B::DPadUp) || ls.y > STICK_PRESS);
     btn(raw, Action::Down, b(B::DPadDown) || ls.y < -STICK_PRESS);
     btn(raw, Action::Left, b(B::DPadLeft) || ls.x < -STICK_PRESS);

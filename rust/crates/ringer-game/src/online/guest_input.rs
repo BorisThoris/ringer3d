@@ -48,7 +48,9 @@ impl Plugin for GuestInputPlugin {
             guest_pointer
                 .after(InputSystems)
                 .after(UiPointerSet)
-                .run_if(resource_exists::<Messages<CursorMoved>>).run_if(resource_exists::<Messages<MouseButtonInput>>).run_if(resource_exists::<Messages<TouchInput>>),
+                .run_if(resource_exists::<Messages<CursorMoved>>).run_if(resource_exists::<Messages<MouseButtonInput>>).run_if(resource_exists::<Messages<TouchInput>>)
+                // Apps without a ring match (Marble Mountain) have no shots to send.
+                .run_if(resource_exists::<Messages<ShotIntent>>),
         );
     }
 }

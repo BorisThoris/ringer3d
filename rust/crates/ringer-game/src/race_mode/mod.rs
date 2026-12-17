@@ -135,6 +135,11 @@ pub fn run(cfg: crate::Config) {
     app.insert_resource(crate::platform::Saves::new(crate::persist::store_for(cfg.data.as_deref(), cfg.automated())))
         .insert_resource(crate::controls::ActiveActionSet::new(crate::controls::ActionSetKind::Race))
         .add_plugins(crate::persist::PersistPlugin)
+        .add_plugins(crate::skin::SkinPlugin)
+        // The online and economy plugins also serve ring matches: their shot and restart
+        // messages exist here too (nothing sends them in a race).
+        .add_message::<crate::session::ShotIntent>()
+        .add_message::<crate::session::Restart>()
         .add_plugins(crate::platform::GamePlatformPlugins { shell: false })
         .add_plugins(crate::breakables::BreakablesPlugin)
         .add_plugins(crate::controls::ControlsPlugin);
