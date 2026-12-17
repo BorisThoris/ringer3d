@@ -270,7 +270,8 @@ pub fn ground_texture(id: ArenaId, size: u32) -> Image {
         s = n;
         mips += 1;
     }
-    let mut img = Image::new(Extent3d { width: size, height: size, depth_or_array_layers: 1 }, TextureDimension::D2, Vec::new(), TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    let mut img = Image::new(Extent3d { width: size, height: size, depth_or_array_layers: 1 }, TextureDimension::D2, data[..(size * size * 4) as usize].to_vec(), TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    // Level 0 first (Image::new checks its size), then the whole chain.
     img.data = Some(data);
     img.texture_descriptor.mip_level_count = mips;
     img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
@@ -746,6 +747,14 @@ fn apply_quality(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A ground tile carries its whole mip chain (64 -> 1 is 7 levels).
+    #[test]
+    fn ground_textures_have_mips() {
+        let img = ground_texture(ArenaId::Gravel, 64);
+        assert_eq!(img.texture_descriptor.mip_level_count, 7);
+        assert_eq!(img.data.as_ref().unwrap().len(), (0..7).map(|l| (64usize >> l).pow(2) * 4).sum::<usize>());
+    }
 
     /// Every tile is seamless (groundArt's own test): the first column continues the last.
     #[test]

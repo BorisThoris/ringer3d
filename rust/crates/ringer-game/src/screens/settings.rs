@@ -1,21 +1,36 @@
 //! Settings (screens.tsx `settings`), bound to `save::Settings` and saved on every change:
+//! your name (typed: up to 14 characters, Enter or the pad's A to finish, Esc or B to undo),
 //! aim guide, graphics quality, effects and music volume, aim sensitivity, vibration, and
 //! "Reset Tower progress" behind a confirm. (The online connection choice is the online
 //! screen's: it can add its own row with the kit.)
 
-use bevy::prelude::*;
+use bevy::{
+    input::{ButtonState, keyboard::{Key, KeyboardInput}},
+    prelude::*,
+};
 use ringer_core::save::{GuideMode, Quality};
 
 use super::Screen;
 use crate::persist::GameSettings;
-use crate::ui::{OverlayRoot, UiEvent, UiKit, UiValue};
+use crate::ui::{OverlayRoot, UiEvent, UiFocus, UiKit, UiValue, ink};
 
 pub struct SettingsPlugin;
 
 impl Plugin for SettingsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(Screen::Settings), build).add_systems(Update, react.run_if(in_state(Screen::Settings)));
+        app.add_systems(OnEnter(Screen::Settings), build).add_systems(Update, (react, typing).chain().after(crate::ui::UiSet).run_if(in_state(Screen::Settings)))
+            .add_systems(OnExit(Screen::Settings), |mut f: ResMut<UiFocus>| f.editing = false);
     }
+}
+
+/// The TS name field's limit.
+pub const NAME_MAX: usize = 14;
+
+/// The name being typed (None = not editing) and what it was before.
+#[derive(Component)]
+struct NameField {
+    editing: Option<String>,
+    before: String,
 }
 
 pub const GUIDES: [GuideMode; 3] = [GuideMode::Full, GuideMode::Short, GuideMode::Off];
@@ -24,13 +39,23 @@ pub const QUALITIES: [Quality; 3] = [Quality::Low, Quality::Medium, Quality::Hig
 fn build(mut ui: UiKit, gs: Res<GameSettings>) {
     let s = &gs.s;
     let body = ui.screen_root(Screen::Settings, "Settings", true);
-    let p = ui.panel(body);
-    ui.commands.entity(p).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), width: Val::Px(720.0), padding: UiRect::new(Val::Px(34.0), Val::Px(34.0), Val::Px(20.0), Val::Px(26.0)), ..default() });
-    let name = format!("Your name: {}   ·   Shooter: {}", s.player_name, super::play::marble_name(&s.marble));
-    ui.label(p, &name);
+    // Two panels side by side so everything fits a 1280x800 (Steam Deck) screen.
+    let cols = ui.row(body, 24.0);
+    ui.commands.entity(cols).insert(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(24.0), align_items: AlignItems::FlexStart, ..default() });
+    let panel_node = || Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), width: Val::Px(540.0), padding: UiRect::new(Val::Px(30.0), Val::Px(30.0), Val::Px(20.0), Val::Px(24.0)), ..default() };
+    let p = ui.panel(cols);
+    ui.commands.entity(p).insert(panel_node());
+    let row = ui.row(p, 14.0);
+    ui.label(row, "Your name");
+    let t = ui.text(row, &s.player_name, 24.0, true, ink());
+    ui.commands.entity(t).insert((NameField { editing: None, before: s.player_name.clone() }, Node { min_width: Val::Px(200.0), ..default() }));
+    ui.button_quiet(row, "Change", "set.name");
+    ui.label(p, &format!("Shooter: {}", super::play::marble_name(&s.marble)));
     ui.choice(p, "Aim guide", &["Full", "Short", "Off"], GUIDES.iter().position(|g| *g == s.guide).unwrap_or(0), "set.guide");
     ui.heading(p, "Graphics");
     ui.choice(p, "Graphics quality", &["Battery saver", "Balanced", "Best"], QUALITIES.iter().position(|q| *q == s.quality).unwrap_or(2), "set.quality");
+    let p = ui.panel(cols);
+    ui.commands.entity(p).insert(panel_node());
     ui.heading(p, "Sound & feel");
     ui.slider(p, "Effects volume", s.sfx, 0.0, 1.0, 0.05, "set.sfx");
     ui.slider(p, "Music volume", s.music, 0.0, 1.0, 0.05, "set.music");
@@ -50,6 +75,10 @@ fn react(mut ev: MessageReader<UiEvent>, mut gs: ResMut<GameSettings>, mut ui: U
             ("set.music", UiValue::Slider(v)) => s.music = *v,
             ("set.aim", UiValue::Slider(v)) => s.aim_sensitivity = *v,
             ("set.haptics", UiValue::Toggle(on)) => s.haptics = *on,
+            ("set.name", UiValue::Pressed) => {
+                // Handled by `typing` (start, or finish when already typing).
+                continue;
+            }
             ("set.reset", UiValue::Pressed) => {
                 let card = ui.overlay(Screen::Settings);
                 ui.heading(card, "Reset the Tower?");
@@ -72,5 +101,104 @@ fn react(mut ev: MessageReader<UiEvent>, mut gs: ResMut<GameSettings>, mut ui: U
             _ => continue,
         }
         gs.changed();
+    }
+}
+
+/// Apply one key to the name being typed: Some(true) = done, Some(false) = undo.
+pub fn type_key(name: &mut String, key: &Key) -> Option<bool> {
+    match key {
+        Key::Enter => return Some(true),
+        Key::Escape => return Some(false),
+        Key::Backspace => {
+            name.pop();
+        }
+        Key::Space if name.chars().count() < NAME_MAX => name.push(' '),
+        Key::Character(c) => {
+            for ch in c.chars().filter(|c| !c.is_control()) {
+                if name.chars().count() < NAME_MAX {
+                    name.push(ch);
+                }
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
+/// The name field: "Change" starts typing, keys edit, Enter / A / "Change" keep it, Esc / B undo.
+#[allow(clippy::too_many_arguments)]
+fn typing(
+    mut ev: MessageReader<UiEvent>,
+    mut keys: MessageReader<KeyboardInput>,
+    pads: Query<&Gamepad>,
+    mut f: ResMut<UiFocus>,
+    mut gs: ResMut<GameSettings>,
+    mut field: Query<(&mut NameField, &mut Text)>,
+) {
+    let Ok((mut nf, mut text)) = field.single_mut() else { return };
+    let mut finish: Option<bool> = None;
+    let mut started = false;
+    for e in ev.read() {
+        if e.action == "set.name" {
+            match nf.editing {
+                None => {
+                    nf.before = gs.s.player_name.clone();
+                    nf.editing = Some(gs.s.player_name.clone());
+                    f.editing = true;
+                    started = true;
+                }
+                Some(_) => finish = Some(true),
+            }
+        }
+    }
+    if let Some(name) = nf.editing.as_mut() {
+        for k in keys.read() {
+            if k.state == ButtonState::Pressed && finish.is_none() && !started {
+                finish = type_key(name, &k.logical_key);
+            }
+        }
+        // (The press that opened the field is not also the one that closes it.)
+        for p in pads.iter().filter(|_| !started) {
+            if p.just_pressed(GamepadButton::South) || p.just_pressed(GamepadButton::Start) {
+                finish = Some(true);
+            } else if p.just_pressed(GamepadButton::East) {
+                finish = Some(false);
+            }
+        }
+    } else {
+        keys.clear();
+    }
+    match (finish, nf.editing.clone()) {
+        (Some(keep), Some(name)) => {
+            let name = name.trim().to_string();
+            gs.s.player_name = if keep && !name.is_empty() { name } else { nf.before.clone() };
+            gs.changed();
+            nf.editing = None;
+            f.editing = false;
+            text.0 = gs.s.player_name.clone();
+        }
+        (None, Some(name)) => {
+            let shown = format!("{name}_");
+            if text.0 != shown {
+                text.0 = shown;
+            }
+        }
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_name_field_types_up_to_fourteen_characters() {
+        let mut n = String::from("Vee");
+        assert_eq!(type_key(&mut n, &Key::Backspace), None);
+        assert_eq!(type_key(&mut n, &Key::Character("ry long marble name".into())), None);
+        assert_eq!(n, "Very long marb");
+        assert_eq!(n.chars().count(), NAME_MAX);
+        assert_eq!(type_key(&mut n, &Key::Enter), Some(true));
+        assert_eq!(type_key(&mut n, &Key::Escape), Some(false));
     }
 }

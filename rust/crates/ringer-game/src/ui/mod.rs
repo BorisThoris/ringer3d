@@ -134,6 +134,8 @@ pub struct UiFocus {
     pub block_game: bool,
     /// Set by screens while a modal layer is open (pause menu, result card).
     pub modal: bool,
+    /// A text field has the keyboard (and the pad's confirm/back): navigation keys pause.
+    pub editing: bool,
 }
 
 #[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
@@ -607,6 +609,10 @@ fn ui_keys(
     mut out: MessageWriter<UiEvent>,
     mut back: MessageWriter<NavBack>,
 ) {
+    if f.editing {
+        keys.clear();
+        return;
+    }
     let mut got = Vec::new();
     for k in keys.read() {
         if k.state != ButtonState::Pressed {
@@ -712,23 +718,20 @@ pub fn neighbour(live: &[(Entity, Vec2, Vec2)], cur: Entity, d: Vec2) -> Option<
 fn ui_visuals(
     f: Res<UiFocus>,
     theme: Option<Res<UiTheme>>,
-    mut ws: Query<(Entity, &Widget, &mut Outline, &mut ImageNode), Changed<Widget>>,
+    mut toggles: Query<(&Widget, &mut ImageNode), Changed<Widget>>,
     mut outlines: Query<(Entity, &mut Outline), With<Widget>>,
     all: Query<&Widget>,
-    rows: Query<&ChipRow, Changed<ChipRow>>,
-    mut chip_art: Query<(&Widget, &mut ImageNode), Without<Outline>>,
     mut texts: Query<(&ValueText, &mut Text)>,
     mut fills: Query<(&SliderFill, &mut Node)>,
 ) {
     let Some(theme) = theme else { return };
-    let _ = &mut chip_art;
     for (e, mut o) in &mut outlines {
         let want = if f.focused == Some(e) { rgb(SUN) } else { Color::NONE };
         if o.color != want {
             o.color = want;
         }
     }
-    for (_, w, _, mut img) in &mut ws {
+    for (w, mut img) in &mut toggles {
         if let WidgetKind::Toggle(on) = w.kind {
             let want = if on { &theme.chip_on } else { &theme.chip };
             if img.image != *want {
@@ -755,12 +758,6 @@ fn ui_visuals(
             }
         }
     }
-    if !rows.is_empty() {
-        for (_e, w, _, mut img) in &mut ws.iter_mut().filter(|_| false) {
-            let _ = (w, &mut img);
-        }
-    }
-    let _ = rows;
 }
 
 /// Chip rows repaint their chips when the selection changes.

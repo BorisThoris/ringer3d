@@ -23,6 +23,8 @@ use crate::view::SceneAssets;
 enum Step {
     /// Frames to wait.
     Wait(u32),
+    /// Seconds to wait (the first screen: pipelines compile in the background on a fast GPU).
+    Secs(f32),
     /// Until the field for the session's arena is built (and some frames to settle).
     Field,
     /// Until this screen is showing.
@@ -38,7 +40,7 @@ enum Step {
 
 fn script() -> Vec<Step> {
     use Step::*;
-    let mut s = vec![On(Screen::Home), Field, Wait(20), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup")];
+    let mut s = vec![On(Screen::Home), Field, Secs(4.0), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup")];
     // A match on every field: pick it in the setup (the field behind follows), play, shoot.
     let names = ["desk", "culdesac", "grass", "sand", "ice", "gravel", "minigolf"];
     for (i, n) in names.iter().enumerate() {
@@ -94,13 +96,15 @@ struct Tour {
     wait: u32,
     since: u32,
     shot_frames: u32,
+    waited: f32,
+    step_t: f32,
 }
 
 pub struct TourPlugin;
 
 impl Plugin for TourPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
+        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0, waited: 0.0, step_t: 0.0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
     }
 }
 
@@ -110,6 +114,7 @@ fn run_tour(
     mut tour: ResMut<Tour>,
     cfg: Res<crate::Config>,
     stats: Res<crate::Stats>,
+    time: Res<Time<Real>>,
     state: Res<State<Screen>>,
     s: Res<Session>,
     scene: Option<Res<SceneAssets>>,
@@ -122,8 +127,10 @@ fn run_tour(
 ) {
     let Some(step) = tour.steps.get(tour.at).cloned() else { return };
     tour.since += 1;
-    // A step that never completes is a failure worth seeing, not a hang.
-    if tour.since > 1800 {
+    tour.step_t += time.delta_secs();
+    // A step that never completes (a minute of real time, or 20k frames) is a failure worth
+    // seeing, not a hang.
+    if tour.step_t > 60.0 || tour.since > 20_000 {
         error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
         exit.write(AppExit::error());
         tour.at = usize::MAX;
@@ -134,6 +141,11 @@ fn run_tour(
         Step::Wait(n) => {
             tour.wait += 1;
             tour.wait >= n
+        }
+        Step::Secs(t) => {
+            tour.wait += 1;
+            tour.waited += time.delta_secs();
+            tour.waited >= t
         }
         Step::Field => scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && tour.since > 10,
         Step::On(sc) => *state.get() == sc,
@@ -200,5 +212,7 @@ fn run_tour(
         tour.wait = 0;
         tour.since = 0;
         tour.shot_frames = 0;
+        tour.waited = 0.0;
+        tour.step_t = 0.0;
     }
 }
