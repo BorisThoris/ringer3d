@@ -36,7 +36,10 @@ struct NameField {
 pub const GUIDES: [GuideMode; 3] = [GuideMode::Full, GuideMode::Short, GuideMode::Off];
 pub const QUALITIES: [Quality; 3] = [Quality::Low, Quality::Medium, Quality::High];
 
-fn build(mut ui: UiKit, gs: Res<GameSettings>) {
+/// The breakables row: Auto (follows graphics quality), Off, Low, High.
+const BREAK_LEVELS: [Option<crate::breakables::BreakLevel>; 4] = [None, Some(crate::breakables::BreakLevel::Off), Some(crate::breakables::BreakLevel::Low), Some(crate::breakables::BreakLevel::High)];
+
+fn build(mut ui: UiKit, gs: Res<GameSettings>, brk: Option<Res<crate::breakables::BreakSettings>>, cs: Option<Res<crate::controls::ControlSettings>>) {
     let s = &gs.s;
     let body = ui.screen_root(Screen::Settings, "Settings", true);
     // Two panels side by side so everything fits a 1280x800 (Steam Deck) screen.
@@ -56,6 +59,10 @@ fn build(mut ui: UiKit, gs: Res<GameSettings>) {
     ui.choice(p, "Aim guide", &["Full", "Short", "Off"], GUIDES.iter().position(|g| *g == s.guide).unwrap_or(0), "set.guide");
     ui.heading(p, "Graphics");
     ui.choice(p, "Graphics quality", &["Battery saver", "Balanced", "Best"], QUALITIES.iter().position(|q| *q == s.quality).unwrap_or(2), "set.quality");
+    if let Some(b) = &brk {
+        let i = BREAK_LEVELS.iter().position(|l| *l == b.choice).unwrap_or(0);
+        ui.choice(p, "Breakables", &["Auto", "Off", "Low", "High"], i, "set.breakables");
+    }
     let p = ui.panel(cols);
     ui.commands.entity(p).insert(panel_node());
     ui.heading(p, "Sound & feel");
@@ -63,14 +70,32 @@ fn build(mut ui: UiKit, gs: Res<GameSettings>) {
     ui.slider(p, "Music volume", s.music, 0.0, 1.0, 0.05, "set.music");
     ui.slider(p, "Aim sensitivity", s.aim_sensitivity, 0.4, 2.0, 0.05, "set.aim");
     ui.toggle(p, "Vibration", s.haptics, "set.haptics");
+    if let Some(c) = &cs {
+        ui.slider(p, "Rumble strength", c.rumble_strength as f64, 0.0, 1.0, 0.1, crate::controls::UI_RUMBLE_STRENGTH);
+    }
     let row = ui.row(p, 12.0);
     ui.button_danger(row, "Reset Tower progress", "set.reset");
 }
 
-fn react(mut ev: MessageReader<UiEvent>, mut gs: ResMut<GameSettings>, mut ui: UiKit, overlays: Query<Entity, With<OverlayRoot>>, mut tower: crate::tower::TowerWriter) {
+#[allow(clippy::too_many_arguments)]
+fn react(
+    mut ev: MessageReader<UiEvent>,
+    mut gs: ResMut<GameSettings>,
+    mut ui: UiKit,
+    overlays: Query<Entity, With<OverlayRoot>>,
+    mut tower: crate::tower::TowerWriter,
+    brk: Option<ResMut<crate::breakables::BreakSettings>>,
+) {
+    let mut brk = brk;
     for e in ev.read() {
         let s = &mut gs.s;
         match (e.action.as_str(), &e.value) {
+            ("set.breakables", UiValue::Choice(i)) => {
+                if let Some(b) = brk.as_deref_mut() {
+                    crate::breakables::set_break_level(b, Some(&mut tower.saves), BREAK_LEVELS[(*i).min(3)]);
+                }
+                continue;
+            }
             ("set.guide", UiValue::Choice(i)) => s.guide = GUIDES[*i],
             ("set.quality", UiValue::Choice(i)) => s.quality = QUALITIES[*i],
             ("set.sfx", UiValue::Slider(v)) => s.sfx = *v,

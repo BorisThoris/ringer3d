@@ -36,7 +36,8 @@ pub use play::PadShot;
 pub use rumble::Rumble;
 
 /// Player options for controls (the settings screen edits these; see `apply_settings_events`).
-#[derive(Resource, Clone, Debug, PartialEq)]
+#[derive(Resource, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct ControlSettings {
     pub rumble: bool,
     /// 0..1, scales every rumble.
@@ -60,6 +61,33 @@ pub struct ControlsSet;
 /// The settings screen's widget actions this layer understands (UiKit `UiEvent`s).
 pub const UI_RUMBLE: &str = "controls.rumble";
 pub const UI_RUMBLE_STRENGTH: &str = "controls.rumble_strength";
+
+/// Where `ControlSettings` are saved (a record in the game's saves).
+pub const CONTROLS_KEY: &str = "ringer3d.controls.v1";
+
+/// Load the saved controls once, then save them whenever they change. "Vibration" in the
+/// settings (`GameSettings::haptics`) is the rumble switch: one setting, not two.
+fn persist_settings(
+    mut s: ResMut<ControlSettings>,
+    saves: Option<ResMut<crate::platform::Saves>>,
+    gs: Option<Res<crate::persist::GameSettings>>,
+    mut loaded: Local<bool>,
+) {
+    let Some(mut saves) = saves else { return };
+    if !*loaded {
+        *loaded = true;
+        let r: ControlSettings = crate::persist::read_record(&saves, CONTROLS_KEY);
+        *s = r;
+    }
+    if let Some(g) = gs {
+        if s.rumble != g.s.haptics {
+            s.rumble = g.s.haptics;
+        }
+    }
+    if s.is_changed() && !s.is_added() {
+        crate::persist::write_record(&mut saves, CONTROLS_KEY, &*s);
+    }
+}
 
 fn apply_settings_events(mut ev: MessageReader<crate::ui::UiEvent>, mut s: ResMut<ControlSettings>) {
     for e in ev.read() {
@@ -124,6 +152,7 @@ impl Plugin for ControlsCorePlugin {
                 ),
             )
             .add_systems(Update, apply_settings_events.run_if(resource_exists::<Messages<crate::ui::UiEvent>>))
+            .add_systems(Update, persist_settings.after(apply_settings_events))
             .add_systems(Update, race_controls.run_if(resource_exists::<crate::race_mode::RaceActions>).before(crate::race_mode::RaceSet::Input));
     }
 }

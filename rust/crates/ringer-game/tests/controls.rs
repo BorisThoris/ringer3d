@@ -403,3 +403,32 @@ fn a_steam_input_shot_is_sent_once() {
     assert!((mine[0].1 - 0.6).abs() < 2e-3, "the trigger's power: {mine:?}");
     assert_eq!(app.world().resource::<Session>().shots.len(), 1);
 }
+
+// ---- settings persist -------------------------------------------------------------------------
+
+/// Rumble strength survives a restart (a saved record), and "Vibration" (the game settings'
+/// haptics) is the rumble switch.
+#[test]
+fn control_settings_are_saved_and_loaded() {
+    use ringer_game::platform::{MemStore, Saves};
+    let mut a = app_with(None, Duration::from_millis(16));
+    a.insert_resource(Saves::new(Box::new(MemStore::default())));
+    a.update();
+    a.world_mut().resource_mut::<ControlSettings>().rumble_strength = 0.3;
+    a.update();
+    let saved = a.world().resource::<Saves>().read(controls::CONTROLS_KEY).expect("controls saved");
+
+    let mut store = MemStore::default();
+    store.0.insert(controls::CONTROLS_KEY.into(), saved);
+    let mut b = app_with(None, Duration::from_millis(16));
+    b.insert_resource(Saves::new(Box::new(store)));
+    b.update();
+    let s = b.world().resource::<ControlSettings>().clone();
+    assert!((s.rumble_strength - 0.3).abs() < 1e-6, "loaded {s:?}");
+
+    let mut gs = ringer_game::persist::GameSettings::default();
+    gs.s.haptics = false;
+    b.insert_resource(gs);
+    b.update();
+    assert!(!b.world().resource::<ControlSettings>().rumble, "Vibration off turns rumble off");
+}
