@@ -143,10 +143,55 @@ pub fn earned_now(w: &Wallet, level: u32, has_phenomenon: bool) -> Vec<&'static 
     due
 }
 
+// ---- The Supporter Pack (Steam DLC) ----
+//
+// What Roblox sold for Robux, translated for Steam. Roblox had a VIP pass (double coins and the
+// Golden Taw), a Trails pass, coin products, Robux bags and Premium (Prism, +25% coins). On Steam
+// the game is bought once and sells nothing inside itself: coins come from play only and bags
+// open for coins only, so no money ever reaches a random item. The one paid extra is a DLC, the
+// Supporter Pack, and everything in it is cosmetic and shown, never a coin boost (a coin boost
+// would buy bags, which is money into random items by the back door). Golden Taw and Prism stay
+// earned in play (they are achievement-gated Steam items, `catalog::EARNED_ITEMS`).
+
+/// The DLC's Steam App ID: 0 until the owner creates the DLC on the partner site (nothing owns
+/// app 0, so the perks stay off until then).
+pub const SUPPORTER_DLC_APP_ID: u32 = 0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SupporterPerk {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub what: &'static str,
+}
+
+pub const SUPPORTER_PERKS: [SupporterPerk; 4] = [
+    SupporterPerk { id: "crown", name: "Supporter crown", what: "A crown by your name on your profile card, and on the versus card online" },
+    SupporterPerk { id: "card", name: "Gold profile card", what: "Your profile card in gold leaf" },
+    SupporterPerk { id: "mascot", name: "Chalky's party hat", what: "The Home mascot wears a party hat for you" },
+    SupporterPerk { id: "thanks", name: "Supporter tag", what: "\"Supporter: thank you!\" on your profile card; online opponents see your crown once the versus tag ships" },
+];
+
+/// Whether a perk is on: perks are only ever cosmetic, so this never touches coins or odds.
+pub fn supporter_perk(owned: bool, id: &str) -> bool {
+    owned && SUPPORTER_PERKS.iter().any(|p| p.id == id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::economy::fresh_wallet;
+
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    fn supporter_perks_are_cosmetic_only() {
+        assert!(supporter_perk(true, "crown") && !supporter_perk(false, "crown") && !supporter_perk(true, "coins"));
+        // No perk is a coin boost or a marble: those would be pay-to-win or money into bags.
+        for p in SUPPORTER_PERKS {
+            let s = format!("{} {}", p.name, p.what).to_lowercase();
+            assert!(!s.contains("coin") && !s.contains("bag") && !s.contains("odds"), "{}", p.id);
+        }
+        assert_eq!(SUPPORTER_DLC_APP_ID, 0, "set when the DLC exists; update this test then");
+    }
 
     #[cfg_attr(not(target_arch = "wasm32"), test)]
     #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]

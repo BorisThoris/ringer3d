@@ -43,6 +43,11 @@ fn main() {
     let screens = args.windows(2).any(|w| w[0] == "--mode" && w[1] == "screens");
     // `--mode skin`: every skin widget in every colourway (skin/demo.rs).
     let skin = args.windows(2).any(|w| w[0] == "--mode" && w[1] == "skin");
+    // `--mode hooks`: the profile, boards, mascot, coach, replay and stats tour (hooks/tour.rs).
+    if args.windows(2).any(|w| w[0] == "--mode" && w[1] == "hooks") {
+        cfg.tour = true;
+        cfg.hooks_tour = true;
+    }
     let mut i = 0;
     while i < args.len() {
         let key = args[i].trim_start_matches("--");

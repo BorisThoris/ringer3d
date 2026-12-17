@@ -20,6 +20,7 @@ pub mod breakables;
 pub mod collection;
 pub mod controls;
 pub mod field;
+pub mod hooks;
 pub mod hud;
 pub mod input;
 pub mod marble;
@@ -86,6 +87,8 @@ pub struct Config {
     pub audio_out: Option<String>,
     /// Play sound on the output device (only ever in a normal, windowed run).
     pub audio: bool,
+    /// With `tour`: walk the hooks screens instead (`--mode hooks`, hooks/tour.rs).
+    pub hooks_tour: bool,
 }
 
 impl Config {
@@ -117,6 +120,7 @@ impl Default for Config {
             tour: false,
             audio_out: None,
             audio: true,
+            hooks_tour: false,
         }
     }
 }
@@ -189,12 +193,16 @@ pub fn run(cfg: Config) {
             if cfg.shell() {
                 app.add_plugins((ui::UiKitPlugin, screens::ShellPlugin));
                 app.add_plugins(skin::SkinPlugin);
-                if cfg.tour {
+                if cfg.tour && cfg.hooks_tour {
+                    app.add_plugins(hooks::tour::HooksTourPlugin);
+                } else if cfg.tour {
                     app.add_plugins(tour::TourPlugin);
                 }
             } else if cfg.autoplay || offscreen {
                 app.add_plugins(autoplay::AutoplayPlugin);
             }
+            // Levels, profile, toasts, mascot, coach, replay check, stats, juice (hooks/).
+            app.add_plugins(hooks::HooksPlugin { shell: cfg.shell() });
         }
         SceneKind::Closeup => {
             app.add_systems(Update, bench);

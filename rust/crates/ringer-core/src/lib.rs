@@ -4,6 +4,7 @@
 
 pub mod arenas;
 pub mod bot;
+pub mod coach;
 pub mod economy;
 pub mod flex;
 pub mod forge;
@@ -11,6 +12,7 @@ pub mod jsmath;
 pub mod maps;
 pub mod physics;
 pub mod premium;
+pub mod profile;
 pub mod props;
 pub mod story;
 pub mod progression;
@@ -18,6 +20,7 @@ pub mod race;
 pub mod rng;
 pub mod rules;
 pub mod save;
+pub mod shot_check;
 pub mod types;
 
 pub use physics::{Layout, LayoutMarble, SHOOTER_ID, ShotSim, layout_hash, starting_layout};
