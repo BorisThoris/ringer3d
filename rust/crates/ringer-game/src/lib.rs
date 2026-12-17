@@ -13,6 +13,7 @@
 //! records the game's sounds to a WAV instead of playing them.
 
 pub mod arena_look;
+pub mod field_paint;
 pub mod art;
 pub mod audio;
 pub mod autoplay;

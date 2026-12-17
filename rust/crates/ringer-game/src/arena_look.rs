@@ -63,6 +63,13 @@ pub struct FieldBuild {
     ver: u32,
 }
 
+impl FieldBuild {
+    /// Whether the field already has this ground tile on the GPU.
+    pub fn has_ground(&self, id: ArenaId, size: u32) -> bool {
+        self.grounds.contains_key(&(id, size))
+    }
+}
+
 /// The render quality the field is built at (from the settings; Low drops shadows and MSAA
 /// and paints smaller ground tiles).
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -81,8 +88,14 @@ impl Plugin for ArenaLookPlugin {
         app.init_resource::<FieldBuild>()
             .init_resource::<FieldQuality>()
             .add_systems(Update, (apply_quality, ensure_field).chain().in_set(FieldSet).after(crate::session::SessionSet))
-            .add_systems(Update, spin);
+            .add_systems(Update, spin)
+            .add_plugins(crate::field_paint::FieldPaintPlugin);
     }
+}
+
+/// The ground tile's size at a quality (Low paints smaller tiles).
+pub fn ground_size(q: Quality) -> u32 {
+    if q == Quality::Low { 512 } else { 1024 }
 }
 
 /// groundArt.ts recipes: tile size (world units) and roughness.
@@ -241,7 +254,13 @@ pub fn paint(id: ArenaId, u: f32, v: f32) -> Vec3 {
 /// A field's ground tile as an sRGB texture with a full mip chain.
 pub fn ground_texture(id: ArenaId, size: u32) -> Image {
     let mut level = vec![0u8; (size * size * 4) as usize];
-    for y in 0..size {
+    paint_rows(id, size, 0..size, &mut level);
+    finish_ground(level, size)
+}
+
+/// Paint rows `rows` of a field's `size`² ground tile into `level` (RGBA8, the whole tile).
+pub fn paint_rows(id: ArenaId, size: u32, rows: std::ops::Range<u32>, level: &mut [u8]) {
+    for y in rows {
         for x in 0..size {
             let c = paint(id, x as f32 / size as f32, y as f32 / size as f32);
             let i = ((y * size + x) * 4) as usize;
@@ -251,6 +270,10 @@ pub fn ground_texture(id: ArenaId, size: u32) -> Image {
             level[i + 3] = 255;
         }
     }
+}
+
+/// A painted level 0 as the ground texture: mip chain, repeat sampler.
+pub fn finish_ground(level: Vec<u8>, size: u32) -> Image {
     let mut data = level.clone();
     let (mut prev, mut s, mut mips) = (level, size, 1);
     while s > 1 {
@@ -564,6 +587,7 @@ fn ensure_field(
     old: Query<Entity, With<FieldEntity>>,
     mut cams: Query<(Entity, &mut DistanceFog, &mut AmbientLight, &mut Msaa), With<MainCam>>,
     mut stats: ResMut<crate::Stats>,
+    mut painter: Option<ResMut<crate::field_paint::GroundPainter>>,
 ) {
     let want = s.setup.arena;
     if fb.built == Some(want) && fb.pending.is_none() {
@@ -596,11 +620,16 @@ fn ensure_field(
     let t0 = crate::now_ms();
     let (sky, up, down) = fb.skies[&want].clone();
     let low = q.0 == Quality::Low;
-    let size = if low { 512 } else { 1024 };
+    let size = ground_size(q.0);
     let ground = match fb.grounds.get(&(want, size)) {
         Some(g) => g.clone(),
         None => {
-            let g = images.add(ground_texture(want, size));
+            // Painted ahead (field_paint.rs) when there was time; else paint it now.
+            let img = match painter.as_deref_mut().and_then(|p| p.take(want, size)) {
+                Some(img) => img,
+                None => ground_texture(want, size),
+            };
+            let g = images.add(img);
             fb.grounds.insert((want, size), g.clone());
             g
         }
