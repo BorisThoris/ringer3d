@@ -209,7 +209,10 @@ pub fn spawn_pet(
     screen: Screen,
 ) -> Entity {
     let look = Look::for_id(id);
-    let e = spawn_marble(commands, kit, marble_mats, std_mats, &look, Vec2::ZERO, radius, 3.0, &assets.lit, assets.sky.clone(), assets.ground.clone(), ink);
+    // No ink hull: a pet floats a few metres from the camera, where the table's back-face hull
+    // drew as a big dark disc behind the glass.
+    let _ = ink;
+    let e = spawn_marble(commands, kit, marble_mats, std_mats, &look, Vec2::ZERO, radius, 3.0, &assets.lit, assets.sky.clone(), assets.ground.clone(), false);
     commands.entity(e).insert((Transform::from_translation(at), Pet { base: at, id: id.to_string() }, DespawnOnExit(screen), ChildOf(cam)));
     e
 }

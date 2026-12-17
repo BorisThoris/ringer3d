@@ -3,6 +3,7 @@
 //! touch controls, the respawn button, and the results card (medal, time, best, coins, stars,
 //! "Race again"). Art drawn by script (art.rs's canvas and the game's panels); the game's fonts.
 
+use crate::skin::{Role, Skin, SkinImage, Surface};
 use bevy::{
     prelude::*,
     sprite::{BorderRect, SliceScaleMode, TextureSlicer},
@@ -270,6 +271,7 @@ fn build_hud(
     mut images: ResMut<Assets<Image>>,
     mut fonts: ResMut<Assets<Font>>,
     art: Option<Res<RaceHudArt>>,
+    skin: Option<Res<Skin>>,
 ) {
     let (Some(_), Some(scene)) = (run, scene) else { return };
     if !existing.is_empty() {
@@ -285,6 +287,20 @@ fn build_hud(
         }
     };
     let sl = art.slice;
+    // With the skin: LCD strips for the timer and medal boxes, gel buttons, the chrome frame
+    // for the results card, light text on them.
+    let skin = skin.map(|k| k.clone());
+    let look = |house: Handle<Image>, sf: Surface| -> (ImageNode, SkinImage) {
+        match &skin {
+            Some(k) => k.surface(0, sf),
+            None => (sliced(house, sl), SkinImage::new("")),
+        }
+    };
+    let pad = |house: UiRect, sf: Surface| if skin.is_some() { sf.padding() } else { house };
+    let on = match &skin {
+        Some(k) => k.colour(0, Role::Text),
+        None => ink(),
+    };
     let (panel, blue, orange, green) = (art.panel.clone(), art.button_respawn.clone(), art.button_leave.clone(), art.button_again.clone());
     let (star, coin, medals, finished) = (art.star.clone(), art.coin.clone(), art.medals.clone(), art.finished.clone());
 
@@ -304,8 +320,8 @@ fn build_hud(
     let top = commands
         .spawn(Node { position_type: PositionType::Absolute, top: Val::Px(14.0), width: Val::Percent(100.0), flex_direction: FlexDirection::Column, align_items: AlignItems::Center, ..default() })
         .id();
-    let timer_box = commands.spawn((Node { padding: UiRect::new(Val::Px(30.0), Val::Px(30.0), Val::Px(6.0), Val::Px(10.0)), min_width: Val::Px(220.0), justify_content: JustifyContent::Center, ..default() }, sliced(panel.clone(), sl))).id();
-    let timer = commands.spawn((text(&f.title, 50.0, 800, ink(), "0:00.00"), TimerText)).id();
+    let timer_box = commands.spawn((Node { padding: pad(UiRect::new(Val::Px(30.0), Val::Px(30.0), Val::Px(6.0), Val::Px(10.0)), Surface::Strip), min_width: Val::Px(220.0), justify_content: JustifyContent::Center, ..default() }, look(panel.clone(), Surface::Strip))).id();
+    let timer = commands.spawn((text(&f.title, 50.0, 800, on, "0:00.00"), TimerText)).id();
     commands.entity(timer_box).add_child(timer);
     let section = commands.spawn((text(&f.title, 24.0, 800, Color::srgb_u8(0xc8, 0xf0, 0xff), ""), shadow(), SectionText)).id();
     commands.entity(top).add_children(&[timer_box, section]);
@@ -313,18 +329,18 @@ fn build_hud(
 
     // ---- medal targets and stars, top right ---------------------------------------------
     let targets = commands
-        .spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: UiRect::new(Val::Px(18.0), Val::Px(22.0), Val::Px(12.0), Val::Px(16.0)), ..abs(Some(16.0), Some(16.0), None, None) }, sliced(panel.clone(), sl)))
+        .spawn((Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), padding: pad(UiRect::new(Val::Px(18.0), Val::Px(22.0), Val::Px(12.0), Val::Px(16.0)), Surface::Strip), ..abs(Some(16.0), Some(16.0), None, None) }, look(panel.clone(), Surface::Strip)))
         .id();
     for (i, m) in MEDALS.iter().enumerate() {
         let row = commands.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), ..default() }).id();
         let ic = commands.spawn((Node { width: Val::Px(30.0), height: Val::Px(30.0), ..default() }, ImageNode::new(medals[i].clone()))).id();
-        let t = commands.spawn(text(&f.title, 22.0, 700, ink(), &fmt(m.time))).id();
+        let t = commands.spawn(text(&f.title, 22.0, 700, on, &fmt(m.time))).id();
         commands.entity(row).add_children(&[ic, t]);
         commands.entity(targets).add_child(row);
     }
     let srow = commands.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), margin: UiRect::top(Val::Px(4.0)), ..default() }).id();
     let sic = commands.spawn((Node { width: Val::Px(30.0), height: Val::Px(30.0), ..default() }, ImageNode::new(star.clone()))).id();
-    let st = commands.spawn((text(&f.title, 22.0, 800, ink(), &format!("0/{}", Course::get().stars.len())), StarText)).id();
+    let st = commands.spawn((text(&f.title, 22.0, 800, on, &format!("0/{}", Course::get().stars.len())), StarText)).id();
     commands.entity(srow).add_children(&[sic, st]);
     commands.entity(targets).add_child(srow);
     commands.entity(root).add_child(targets);
@@ -354,10 +370,10 @@ fn build_hud(
 
     // ---- respawn and leave, bottom left --------------------------------------------------
     let bl = commands.spawn(Node { column_gap: Val::Px(10.0), ..abs(None, None, Some(18.0), Some(18.0)) }).id();
-    let respawn = commands.spawn((Node { padding: UiRect::axes(Val::Px(22.0), Val::Px(10.0)), ..default() }, sliced(blue.clone(), sl), RaceButton::Respawn)).id();
+    let respawn = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(22.0), Val::Px(10.0)), Surface::ButtonQuiet), ..default() }, look(blue.clone(), Surface::ButtonQuiet), RaceButton::Respawn)).id();
     let rl = commands.spawn((text(&f.title, 20.0, 800, cream(), "Respawn (R)"), shadow())).id();
     commands.entity(respawn).add_child(rl);
-    let leave = commands.spawn((Node { padding: UiRect::axes(Val::Px(18.0), Val::Px(10.0)), ..default() }, sliced(orange.clone(), sl), RaceButton::Leave)).id();
+    let leave = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(18.0), Val::Px(10.0)), Surface::ButtonDanger), ..default() }, look(orange.clone(), Surface::ButtonDanger), RaceButton::Leave)).id();
     let ll = commands.spawn((text(&f.title, 20.0, 800, cream(), "Leave"), shadow())).id();
     commands.entity(leave).add_child(ll);
     commands.entity(bl).add_children(&[respawn, leave]);
@@ -399,23 +415,23 @@ fn build_hud(
         ))
         .id();
     let card = commands
-        .spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), padding: UiRect::new(Val::Px(60.0), Val::Px(60.0), Val::Px(26.0), Val::Px(34.0)), min_width: Val::Px(460.0), ..default() }, sliced(panel.clone(), sl)))
+        .spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(4.0), padding: pad(UiRect::new(Val::Px(60.0), Val::Px(60.0), Val::Px(26.0), Val::Px(34.0)), Surface::Panel), min_width: Val::Px(460.0), ..default() }, look(panel.clone(), Surface::Panel)))
         .id();
     let icon = commands.spawn((Node { width: Val::Px(104.0), height: Val::Px(104.0), ..default() }, ImageNode::new(finished.clone()), ResultIcon)).id();
-    let title = commands.spawn((text(&f.title, 52.0, 800, ink(), "FINISHED!"), ResultField::Title)).id();
+    let title = commands.spawn((text(&f.title, 52.0, 800, on, "FINISHED!"), ResultField::Title)).id();
     let time = commands.spawn((text(&f.title, 60.0, 800, Color::srgb_u8(0xff, 0x7a, 0x2a), "0:00.00"), ResultField::Time)).id();
-    let best = commands.spawn((text(&f.body, 22.0, 800, ink(), ""), ResultField::Best)).id();
+    let best = commands.spawn((text(&f.body, 22.0, 800, on, ""), ResultField::Best)).id();
     let row = commands.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(10.0), margin: UiRect::top(Val::Px(6.0)), ..default() }).id();
     let ci = commands.spawn((Node { width: Val::Px(36.0), height: Val::Px(36.0), ..default() }, ImageNode::new(coin))).id();
-    let coins = commands.spawn((text(&f.title, 30.0, 800, ink(), ""), ResultField::Coins)).id();
+    let coins = commands.spawn((text(&f.title, 30.0, 800, on, ""), ResultField::Coins)).id();
     let si = commands.spawn((Node { width: Val::Px(36.0), height: Val::Px(36.0), margin: UiRect::left(Val::Px(18.0)), ..default() }, ImageNode::new(star))).id();
-    let stars = commands.spawn((text(&f.title, 30.0, 800, ink(), ""), ResultField::Stars)).id();
+    let stars = commands.spawn((text(&f.title, 30.0, 800, on, ""), ResultField::Stars)).id();
     commands.entity(row).add_children(&[ci, coins, si, stars]);
     let buttons = commands.spawn(Node { column_gap: Val::Px(16.0), margin: UiRect::top(Val::Px(16.0)), ..default() }).id();
-    let again = commands.spawn((Node { padding: UiRect::axes(Val::Px(36.0), Val::Px(14.0)), ..default() }, sliced(green, sl), RaceButton::RaceAgain)).id();
+    let again = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(36.0), Val::Px(14.0)), Surface::ButtonGo), ..default() }, look(green.clone(), Surface::ButtonGo), RaceButton::RaceAgain)).id();
     let al = commands.spawn((text(&f.title, 30.0, 800, cream(), "Race again"), shadow())).id();
     commands.entity(again).add_child(al);
-    let lv = commands.spawn((Node { padding: UiRect::axes(Val::Px(30.0), Val::Px(14.0)), ..default() }, sliced(orange, sl), RaceButton::Leave)).id();
+    let lv = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(30.0), Val::Px(14.0)), Surface::Button), ..default() }, look(orange.clone(), Surface::Button), RaceButton::Leave)).id();
     let lvl = commands.spawn((text(&f.title, 30.0, 800, cream(), "Leave"), shadow())).id();
     commands.entity(lv).add_child(lvl);
     commands.entity(buttons).add_children(&[again, lv]);

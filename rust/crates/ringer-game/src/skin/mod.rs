@@ -24,6 +24,7 @@
 //!   scanlines and a refresh bar, shells unfold when opened and fold away on [`close_shell`].
 //! * WebGL2-safe: no compute, no custom shaders; atlases are 1024 px wide (<= 2048 tall).
 
+pub mod adopt;
 pub mod demo;
 pub mod kit;
 pub mod manifest;
@@ -104,6 +105,82 @@ impl Skin {
         };
         let [r, g, b] = manifest::hex_rgb(h);
         Color::srgb_u8(r, g, b)
+    }
+}
+
+/// The game's surfaces, every screen's and HUD's: what each is drawn with from the skin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    /// A card / window: the chamfered modal frame with racing stripes.
+    Panel,
+    /// A small dark strip (scores, banners, toasts, status lines): the LCD bezel.
+    Strip,
+    /// The tall side pod (big side panels).
+    Pod,
+    /// Gel buttons: the main one and tinted kinds.
+    Button,
+    ButtonQuiet,
+    ButtonDanger,
+    ButtonGo,
+    /// Tabs / chips.
+    Chip,
+    ChipOn,
+    /// A meter or slider groove and its lit fill.
+    Well,
+    Fill,
+    ToggleOn,
+    ToggleOff,
+    TitlePlate,
+}
+
+impl Surface {
+    pub fn piece(self) -> &'static str {
+        match self {
+            Surface::Panel => "frame/modal",
+            Surface::Strip => "lcd",
+            Surface::Pod => "frame/pod",
+            Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo => "button/idle",
+            Surface::Chip => "tab/idle",
+            Surface::ChipOn => "tab/active",
+            Surface::Well => "slider/track",
+            Surface::Fill => "slider/fill",
+            Surface::ToggleOn => "toggle/on",
+            Surface::ToggleOff => "toggle/off",
+            Surface::TitlePlate => "title_plate",
+        }
+    }
+    /// The tint a kind of button gets over the gel (white = as drawn).
+    pub fn tint(self) -> Color {
+        match self {
+            Surface::ButtonQuiet => Color::srgb(0.62, 0.66, 0.78),
+            Surface::ButtonDanger => Color::srgb(1.0, 0.42, 0.38),
+            Surface::ButtonGo => Color::srgb(0.55, 1.0, 0.55),
+            _ => Color::WHITE,
+        }
+    }
+    /// Padding that keeps content on the piece's face (clear of chrome, fins and shadow).
+    pub fn padding(self) -> UiRect {
+        let px = |l: f32, r: f32, t: f32, b: f32| UiRect::new(Val::Px(l), Val::Px(r), Val::Px(t), Val::Px(b));
+        match self {
+            Surface::Panel => px(52.0, 58.0, 58.0, 54.0),
+            Surface::Pod => px(56.0, 46.0, 76.0, 52.0),
+            Surface::Strip => px(26.0, 26.0, 16.0, 20.0),
+            Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo => px(30.0, 36.0, 9.0, 15.0),
+            Surface::Chip | Surface::ChipOn => px(26.0, 28.0, 6.0, 10.0),
+            Surface::Well => px(13.0, 15.0, 12.0, 16.0),
+            Surface::TitlePlate => px(42.0, 48.0, 11.0, 19.0),
+            _ => UiRect::ZERO,
+        }
+    }
+}
+
+impl Skin {
+    /// A surface in colourway `cw`: its image (tinted) and the `SkinImage` that keeps it on the
+    /// theme. Spawn both on the node.
+    pub fn surface(&self, cw: usize, s: Surface) -> (ImageNode, SkinImage) {
+        let mut img = self.image_node(cw, s.piece());
+        img.color = s.tint();
+        (img, SkinImage::new(s.piece()))
     }
 }
 
@@ -326,6 +403,8 @@ pub struct SkinPlugin;
 impl Plugin for SkinPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkinTheme>()
+            .init_resource::<adopt::HouseArt>()
+            .add_systems(PostUpdate, (adopt::adopt_house, adopt::pad_to_face, adopt::ink_text).chain().before(bevy::ui::UiSystems::Prepare))
             .init_resource::<SkinFocus>()
             .init_resource::<SkinPointer>()
             .add_message::<SkinEvent>()
@@ -373,7 +452,7 @@ fn scanline_tile() -> Image {
     img
 }
 
-fn load_skin(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>) {
+pub fn load_skin(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>) {
     let manifest = Manifest::embedded();
     let atlases = manifest
         .colourways

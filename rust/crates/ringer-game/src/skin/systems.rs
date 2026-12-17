@@ -661,7 +661,8 @@ pub fn cursor(ptr: Res<SkinPointer>, skin: Res<Skin>, mut q: Query<(&mut Node, &
 pub fn theme_images(skin: Res<Skin>, theme: Res<SkinTheme>, mut q: Query<(Ref<SkinImage>, &mut ImageNode)>, mut glyphs: Query<&mut ImageNode, (With<Glyph>, Without<SkinImage>)>) {
     let changed = theme.is_changed();
     for (si, mut node) in &mut q {
-        if !(changed || si.is_changed()) {
+        // An empty piece: a house-art node that only carries the marker (no skin loaded then).
+        if !(changed || si.is_changed()) || si.piece.is_empty() {
             continue;
         }
         let fresh = skin.image_node(theme.colourway, &si.piece);

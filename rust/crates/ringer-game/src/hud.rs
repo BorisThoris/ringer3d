@@ -18,6 +18,7 @@ use crate::art::{self, INK};
 use crate::input::Gesture;
 use crate::marble::Look;
 use crate::session::{BOT, HUMAN, Session, SessionSet};
+use crate::skin::{Role, Skin, SkinImage, Surface};
 
 #[derive(Resource, Clone)]
 pub struct HudFonts {
@@ -125,8 +126,24 @@ fn shadow() -> TextShadow {
     TextShadow { offset: Vec2::new(2.0, 3.0), color: ink() }
 }
 
-pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>, s: Res<Session>) {
+pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>, s: Res<Session>, skin: Option<Res<Skin>>) {
     let f = font(&mut fonts);
+    // With the skin, every HUD surface is its piece: LCD strips for seats and banner, the
+    // slider groove for the meter, the chrome frame and a gel button for the result card.
+    let skin = skin.map(|k| k.clone());
+    let look = |house: Handle<Image>, sf: Surface| -> (ImageNode, SkinImage) {
+        match &skin {
+            Some(k) => k.surface(0, sf),
+            None if sf == Surface::Fill => (ImageNode { image: house, image_mode: NodeImageMode::Stretch, ..default() }, SkinImage::new("")),
+            None => (sliced(house), SkinImage::new("")),
+        }
+    };
+    let pad = |house: UiRect, sf: Surface| if skin.is_some() { sf.padding() } else { house };
+    // Text on a surface: ink, or the skin's light text.
+    let on = match &skin {
+        Some(k) => k.colour(0, Role::Text),
+        None => ink(),
+    };
     let human_look = Look::for_id(&s.setup.human_marble);
     let bot_look = Look::for_id(&s.setup.bot_marble);
     let a = HudArt {
@@ -154,7 +171,7 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
         let mut node = Node {
             position_type: PositionType::Absolute,
             top: Val::Px(18.0),
-            padding: UiRect::new(Val::Px(18.0), Val::Px(26.0), Val::Px(12.0), Val::Px(16.0)),
+            padding: pad(UiRect::new(Val::Px(18.0), Val::Px(26.0), Val::Px(12.0), Val::Px(16.0)), Surface::Strip),
             column_gap: Val::Px(12.0),
             align_items: AlignItems::Center,
             min_width: Val::Px(250.0),
@@ -166,16 +183,16 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
             node.right = Val::Px(18.0);
             node.flex_direction = FlexDirection::RowReverse;
         }
-        let panel = commands.spawn((node, sliced(a.panel.clone()), SeatPanel(seat))).id();
+        let panel = commands.spawn((node, look(a.panel.clone(), Surface::Strip), SeatPanel(seat))).id();
         let who = commands
             .spawn((Node { width: Val::Px(56.0), height: Val::Px(56.0), ..default() }, ImageNode::new(if left { a.person.clone() } else { a.bot.clone() })))
             .id();
         let col = commands
             .spawn(Node { flex_direction: FlexDirection::Column, align_items: if left { AlignItems::FlexStart } else { AlignItems::FlexEnd }, ..default() })
             .id();
-        let label = commands.spawn(text(&f.body, 17.0, 700, ink(), &name.to_uppercase())).id();
+        let label = commands.spawn(text(&f.body, 17.0, 700, on, &name.to_uppercase())).id();
         let row = commands.spawn(Node { align_items: AlignItems::Center, column_gap: Val::Px(8.0), flex_direction: if left { FlexDirection::Row } else { FlexDirection::RowReverse }, ..default() }).id();
-        let score = commands.spawn((text(&f.title, 46.0, 800, ink(), "0"), SeatScore(seat))).id();
+        let score = commands.spawn((text(&f.title, 46.0, 800, on, "0"), SeatScore(seat))).id();
         let marble = commands.spawn((Node { width: Val::Px(30.0), height: Val::Px(30.0), ..default() }, ImageNode::new(marbles[seat].clone()))).id();
         commands.entity(row).add_children(&[score, marble]);
         commands.entity(col).add_children(&[label, row]);
@@ -188,9 +205,9 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
         .spawn(Node { position_type: PositionType::Absolute, top: Val::Px(22.0), width: Val::Percent(100.0), justify_content: JustifyContent::Center, ..default() })
         .id();
     let banner = commands
-        .spawn((Node { padding: UiRect::axes(Val::Px(30.0), Val::Px(14.0)), max_width: Val::Percent(46.0), ..default() }, sliced(a.panel.clone()), Banner))
+        .spawn((Node { padding: pad(UiRect::axes(Val::Px(30.0), Val::Px(14.0)), Surface::Strip), max_width: Val::Percent(46.0), ..default() }, look(a.panel.clone(), Surface::Strip), Banner))
         .id();
-    let bt = commands.spawn((text(&f.title, 25.0, 700, ink(), ""), TextLayout::justify(Justify::Center), BannerText)).id();
+    let bt = commands.spawn((text(&f.title, 25.0, 700, on, ""), TextLayout::justify(Justify::Center), BannerText)).id();
     commands.entity(banner).add_child(bt);
     commands.entity(banner_wrap).add_child(banner);
     commands.entity(root).add_child(banner_wrap);
@@ -206,9 +223,9 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
         .id();
     let meter_col = commands.spawn(Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(6.0), ..default() }).id();
     let mt = commands.spawn((text(&f.title, 26.0, 800, cream, "POWER 0%"), shadow(), MeterText)).id();
-    let well = commands.spawn((Node { width: Val::Px(420.0), height: Val::Px(44.0), padding: UiRect::all(Val::Px(11.0)), ..default() }, sliced(a.well.clone()))).id();
+    let well = commands.spawn((Node { width: Val::Px(420.0), height: Val::Px(44.0), padding: pad(UiRect::all(Val::Px(11.0)), Surface::Well), ..default() }, look(a.well.clone(), Surface::Well))).id();
     let fill = commands
-        .spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), ..default() }, ImageNode { image: a.meter.clone(), image_mode: NodeImageMode::Stretch, ..default() }, MeterFill))
+        .spawn((Node { width: Val::Percent(0.0), height: Val::Percent(100.0), ..default() }, look(a.meter.clone(), Surface::Fill), MeterFill))
         .id();
     commands.entity(well).add_child(fill);
     commands.entity(meter_col).add_children(&[mt, well]);
@@ -226,15 +243,15 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
         .id();
     let card = commands
         .spawn((
-            Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(10.0), padding: UiRect::new(Val::Px(64.0), Val::Px(64.0), Val::Px(34.0), Val::Px(40.0)), ..default() },
-            sliced(a.panel.clone()),
+            Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(10.0), padding: pad(UiRect::new(Val::Px(64.0), Val::Px(64.0), Val::Px(34.0), Val::Px(40.0)), Surface::Panel), ..default() },
+            look(a.panel.clone(), Surface::Panel),
         ))
         .id();
     let icon = commands.spawn((Node { width: Val::Px(112.0), height: Val::Px(112.0), ..default() }, ImageNode::new(a.trophy.clone()), ResultIcon)).id();
-    let title = commands.spawn((text(&f.title, 64.0, 800, ink(), "You win!"), ResultTitle)).id();
-    let score = commands.spawn((text(&f.body, 24.0, 700, ink(), ""), ResultScore)).id();
+    let title = commands.spawn((text(&f.title, 64.0, 800, on, "You win!"), ResultTitle)).id();
+    let score = commands.spawn((text(&f.body, 24.0, 700, on, ""), ResultScore)).id();
     let button = commands
-        .spawn((Node { margin: UiRect::top(Val::Px(14.0)), padding: UiRect::axes(Val::Px(44.0), Val::Px(16.0)), ..default() }, sliced(a.button.clone()), PlayAgainButton))
+        .spawn((Node { margin: UiRect::top(Val::Px(14.0)), padding: pad(UiRect::axes(Val::Px(44.0), Val::Px(16.0)), Surface::Button), ..default() }, look(a.button.clone(), Surface::Button), PlayAgainButton))
         .id();
     let bl = commands.spawn((text(&f.title, 32.0, 800, cream, "Play again"), shadow())).id();
     commands.entity(button).add_child(bl);
@@ -253,7 +270,7 @@ fn update_hud(
     art: Res<HudArt>,
     time: Res<Time>,
     mut toast: ResMut<Toast>,
-    mut panels: Query<(&SeatPanel, &mut ImageNode), Without<ResultIcon>>,
+    mut panels: Query<(&SeatPanel, &mut ImageNode, &SkinImage), Without<ResultIcon>>,
     mut texts: ParamSet<(
         Query<(&SeatScore, &mut Text)>,
         Query<&mut Text, With<BannerText>>,
@@ -294,7 +311,15 @@ fn update_hud(
         }
     }
     let active = if m.phase == Phase::GameOver { usize::MAX } else { m.current };
-    for (p, mut img) in &mut panels {
+    for (p, mut img, si) in &mut panels {
+        if !si.piece.is_empty() {
+            // The skin's LCD strip: the seat to shoot glows sun yellow.
+            let want = if p.0 == active { Color::srgb(1.0, 0.86, 0.35) } else { Color::WHITE };
+            if img.color != want {
+                img.color = want;
+            }
+            continue;
+        }
         let want = if p.0 == active { &art.panel_active } else { &art.panel };
         if img.image != *want {
             img.image = want.clone();

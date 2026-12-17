@@ -388,12 +388,14 @@ fn build_prompts(
 #[derive(Component)]
 pub struct MatchPromptBar;
 
-fn spawn_match_bar(mut commands: Commands, session: Option<Res<Session>>, images: Option<ResMut<Assets<Image>>>) {
+fn spawn_match_bar(mut commands: Commands, session: Option<Res<Session>>, images: Option<ResMut<Assets<Image>>>, mut house: Option<ResMut<crate::skin::adopt::HouseArt>>) {
     if session.is_none() {
         return;
     }
     let Some(mut images) = images else { return };
     let bg = images.add(art::panel(0x2a2236));
+    // With the skin it is an LCD strip like the HUD's.
+    crate::skin::adopt::register(&mut house, &[(&bg, crate::skin::Surface::Strip)]);
     // A full-width strip at the bottom centres the bar.
     let strip = commands
         .spawn((

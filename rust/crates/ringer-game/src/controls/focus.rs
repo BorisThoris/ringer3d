@@ -138,16 +138,20 @@ pub fn ring_image() -> Image {
     c.image()
 }
 
-fn make_ring(mut commands: Commands, images: Option<ResMut<Assets<Image>>>) {
+/// The one focus ring: the skin's chrome focus brackets when the skin is loaded (they follow
+/// the colourway), else the drawn sun-yellow ring.
+fn make_ring(mut commands: Commands, images: Option<ResMut<Assets<Image>>>, skin: Option<Res<crate::skin::Skin>>) {
     let Some(mut images) = images else { return };
-    let h = images.add(ring_image());
-    commands.spawn((
-        FocusRing,
-        Node { position_type: PositionType::Absolute, ..default() },
-        crate::ui::sliced(h),
-        GlobalZIndex(90),
-        Visibility::Hidden,
-    ));
+    let ring = commands.spawn((FocusRing, Node { position_type: PositionType::Absolute, ..default() }, GlobalZIndex(90), Visibility::Hidden)).id();
+    match skin {
+        Some(k) => {
+            commands.entity(ring).insert((k.image_node(0, "focus/0"), crate::skin::SkinImage::new("focus/0")));
+        }
+        None => {
+            let h = images.add(ring_image());
+            commands.entity(ring).insert(crate::ui::sliced(h));
+        }
+    }
 }
 
 type FocusQ<'w, 's> = Query<'w, 's, (Entity, &'static Focusable, &'static ComputedNode, &'static UiGlobalTransform, &'static InheritedVisibility)>;

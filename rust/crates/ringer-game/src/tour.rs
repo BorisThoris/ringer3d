@@ -40,7 +40,7 @@ enum Step {
 
 fn script() -> Vec<Step> {
     use Step::*;
-    let mut s = vec![On(Screen::Home), Field, Secs(4.0), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup")];
+    let mut s = vec![On(Screen::Home), Field, Secs(4.0), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup"), Key(KeyCode::ArrowDown), Wait(6), Key(KeyCode::ArrowRight), Wait(10), Snap("play-focus")];
     // A match on every field: pick it in the setup (the field behind follows), play, shoot.
     let names = ["desk", "culdesac", "grass", "sand", "ice", "gravel", "minigolf"];
     for (i, n) in names.iter().enumerate() {
@@ -62,6 +62,12 @@ fn script() -> Vec<Step> {
         On(Screen::Settings),
         Wait(15),
         Snap("settings"),
+        // The focus ring from the keyboard (the pad's road): down the left panel.
+        Key(KeyCode::ArrowDown),
+        Wait(6),
+        Key(KeyCode::ArrowDown),
+        Wait(10),
+        Snap("settings-focus"),
         Key(KeyCode::Escape),
         On(Screen::Home),
         Wait(5),
@@ -130,7 +136,9 @@ fn run_tour(
     tour.step_t += time.delta_secs();
     // A step that never completes (a minute of real time, or 20k frames) is a failure worth
     // seeing, not a hang.
-    if tour.step_t > 60.0 || tour.since > 20_000 {
+    // (Waiting for the person's turn can take the bot several capturing shots: longer.)
+    let limit = if matches!(step, Step::Shoot) { 240.0 } else { 60.0 };
+    if tour.step_t > limit || tour.since > 20_000 {
         error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
         exit.write(AppExit::error());
         tour.at = usize::MAX;

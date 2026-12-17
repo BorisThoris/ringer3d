@@ -137,13 +137,13 @@ pub struct Kit {
     pub meter: Handle<Image>,
 }
 
-pub fn make_kit(mut commands: Commands, images: Option<ResMut<Assets<Image>>>, fonts: Option<ResMut<Assets<Font>>>, have: Option<Res<Kit>>) {
+pub fn make_kit(mut commands: Commands, images: Option<ResMut<Assets<Image>>>, fonts: Option<ResMut<Assets<Font>>>, have: Option<Res<Kit>>, mut house: Option<ResMut<crate::skin::adopt::HouseArt>>) {
     let (Some(mut images), Some(mut fonts)) = (images, fonts) else { return };
     if have.is_some() {
         return;
     }
     let f = crate::hud::font(&mut fonts);
-    commands.insert_resource(Kit {
+    let kit = Kit {
         title: f.title,
         body: f.body,
         panel: images.add(art::panel(CREAM)),
@@ -157,7 +157,13 @@ pub fn make_kit(mut commands: Commands, images: Option<ResMut<Assets<Image>>>, f
         backdrop: images.add(backdrop()),
         well: images.add(art::well()),
         meter: images.add(art::meter_fill()),
-    });
+    };
+    use crate::skin::Surface as S;
+    crate::skin::adopt::register(
+        &mut house,
+        &[(&kit.panel, S::Panel), (&kit.panel_hi, S::ChipOn), (&kit.dark, S::Strip), (&kit.orange, S::Button), (&kit.blue, S::Button), (&kit.green, S::ButtonGo), (&kit.grey, S::ButtonQuiet), (&kit.well, S::Well), (&kit.meter, S::Fill)],
+    );
+    commands.insert_resource(kit);
 }
 
 pub fn sliced(image: Handle<Image>) -> ImageNode {

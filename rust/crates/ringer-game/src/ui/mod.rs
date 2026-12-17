@@ -40,6 +40,8 @@ use bevy::{
 
 use crate::art::{self, INK};
 use crate::hud::HudFonts;
+pub use crate::skin::Surface;
+use crate::skin::{Role, Skin, SkinImage};
 
 /// No text smaller than this (readable on a Steam Deck at 1280x800).
 pub const MIN_TEXT: f32 = 18.0;
@@ -64,6 +66,55 @@ pub struct UiTheme {
     pub chip_on: Handle<Image>,
     pub well: Handle<Image>,
     pub fill: Handle<Image>,
+    /// The skin, when loaded: every surface is drawn with it (chrome 2000s shells, gel
+    /// buttons, LCD strips) and text on it is light.
+    pub skin: Option<Skin>,
+}
+
+impl UiTheme {
+    /// The house art for a surface (no skin).
+    fn house(&self, s: Surface) -> Handle<Image> {
+        match s {
+            Surface::Panel | Surface::Pod => self.panel.clone(),
+            Surface::Strip => self.panel_dark.clone(),
+            Surface::Button | Surface::ButtonGo => self.button.clone(),
+            Surface::ButtonQuiet => self.button_quiet.clone(),
+            Surface::ButtonDanger => self.button_danger.clone(),
+            Surface::Chip | Surface::ToggleOff => self.chip.clone(),
+            Surface::ChipOn | Surface::ToggleOn | Surface::TitlePlate => self.chip_on.clone(),
+            Surface::Well => self.well.clone(),
+            Surface::Fill => self.fill.clone(),
+        }
+    }
+    /// A surface for a node: the skin's piece (and the marker that keeps it on the colourway),
+    /// else the house art. Spawn the pair on the node.
+    pub fn surface(&self, s: Surface) -> (ImageNode, SkinImage) {
+        match &self.skin {
+            Some(k) => k.surface(0, s),
+            None if s == Surface::Fill => (ImageNode { image: self.fill.clone(), image_mode: NodeImageMode::Stretch, ..default() }, SkinImage::new("")),
+            None => (sliced(self.house(s)), SkinImage::new("")),
+        }
+    }
+    /// Padding that keeps content on a surface's face (the house art's when there is no skin).
+    pub fn pad(&self, s: Surface, house: UiRect) -> UiRect {
+        if self.skin.is_some() { s.padding() } else { house }
+    }
+    pub fn skinned(&self) -> bool {
+        self.skin.is_some()
+    }
+    /// The colour for body text on a surface: the skin's light text, else ink.
+    pub fn ink(&self) -> Color {
+        match &self.skin {
+            Some(k) => k.colour(0, Role::Text),
+            None => ink(),
+        }
+    }
+    /// `c` as it should read on a surface: ink (any alpha) becomes the skin's text colour.
+    pub fn on_surface(&self, c: Color) -> Color {
+        let (Some(_), Srgba { red, green, blue, alpha }) = (&self.skin, c.to_srgba()) else { return c };
+        let i = ink().to_srgba();
+        if (red - i.red).abs() + (green - i.green).abs() + (blue - i.blue).abs() < 0.02 { self.ink().with_alpha(alpha) } else { c }
+    }
 }
 
 /// What a widget is and its current value.
@@ -145,13 +196,14 @@ impl Plugin for UiKitPlugin {
         app.init_resource::<UiFocus>()
             .add_message::<UiEvent>()
             .add_message::<NavBack>()
-            .add_systems(PreStartup, make_theme)
+            .add_systems(PreStartup, make_theme.after(crate::skin::load_skin))
             .add_systems(Update, (adopt_focus, ui_pointer, focus_events, ui_visuals).chain().in_set(UiSet).after(crate::controls::focus::FocusSet));
     }
 }
 
-fn make_theme(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>) {
+fn make_theme(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fonts: ResMut<Assets<Font>>, skin: Option<Res<Skin>>, mut house: Option<ResMut<crate::skin::adopt::HouseArt>>) {
     let t = UiTheme {
+        skin: skin.map(|s| s.clone()),
         fonts: crate::hud::font(&mut fonts),
         panel: images.add(art::panel(CREAM)),
         panel_dark: images.add(art::panel(0x2a2236)),
@@ -163,6 +215,21 @@ fn make_theme(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fon
         well: images.add(art::well()),
         fill: images.add(art::meter_fill()),
     };
+    // Hooks and screens that draw with these handles directly wear the skin too.
+    crate::skin::adopt::register(
+        &mut house,
+        &[
+            (&t.panel, Surface::Panel),
+            (&t.panel_dark, Surface::Strip),
+            (&t.button, Surface::Button),
+            (&t.button_quiet, Surface::ButtonQuiet),
+            (&t.button_danger, Surface::ButtonDanger),
+            (&t.chip, Surface::Chip),
+            (&t.chip_on, Surface::ChipOn),
+            (&t.well, Surface::Well),
+            (&t.fill, Surface::Fill),
+        ],
+    );
     commands.insert_resource(t);
 }
 
@@ -194,6 +261,7 @@ pub struct UiKit<'w, 's> {
 impl UiKit<'_, '_> {
     pub fn text(&mut self, parent: Entity, s: &str, size: f32, title: bool, color: Color) -> Entity {
         let font = if title { self.theme.fonts.title.clone() } else { self.theme.fonts.body.clone() };
+        // Ink becomes the skin's light text where it sits on a skinned surface (skin::adopt).
         let e = self
             .commands
             .spawn((
@@ -230,17 +298,21 @@ impl UiKit<'_, '_> {
         self.node(parent, Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(gap), align_items: AlignItems::Stretch, ..default() })
     }
 
-    /// A cream card.
-    pub fn panel(&mut self, parent: Entity) -> Entity {
-        let e = self
-            .commands
-            .spawn((
-                Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), padding: UiRect::new(Val::Px(30.0), Val::Px(34.0), Val::Px(22.0), Val::Px(28.0)), ..default() },
-                sliced(self.theme.panel.clone()),
-            ))
-            .id();
+    /// A surface node (the skin's piece, or the house art), padded onto its face.
+    pub fn surface(&mut self, parent: Entity, s: Surface, mut node: Node) -> Entity {
+        if self.theme.skinned() {
+            node.padding = s.padding();
+        }
+        let look = self.theme.surface(s);
+        let e = self.commands.spawn((node, look)).id();
         self.commands.entity(parent).add_child(e);
         e
+    }
+
+    /// A card: the skin's chamfered chrome frame (the house's cream card without a skin).
+    pub fn panel(&mut self, parent: Entity) -> Entity {
+        let node = Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), padding: UiRect::new(Val::Px(30.0), Val::Px(34.0), Val::Px(22.0), Val::Px(28.0)), ..default() };
+        self.surface(parent, Surface::Panel, node)
     }
 
     pub fn image(&mut self, parent: Entity, image: Handle<Image>, size: f32) -> Entity {
@@ -249,37 +321,39 @@ impl UiKit<'_, '_> {
         e
     }
 
-    fn widget(&mut self, parent: Entity, art: Handle<Image>, node: Node, w: Widget) -> Entity {
-        let e = self.commands.spawn((node, sliced(art), w)).id();
+    fn widget(&mut self, parent: Entity, s: Surface, mut node: Node, w: Widget) -> Entity {
+        if self.theme.skinned() && !matches!(s, Surface::ToggleOn | Surface::ToggleOff | Surface::Well) {
+            node.padding = s.padding();
+        }
+        let look = self.theme.surface(s);
+        let e = self.commands.spawn((node, look, w)).id();
         self.commands.entity(parent).add_child(e);
         e
     }
 
-    /// An orange button with a title-type label.
+    /// A gel button (orange without the skin) with a title-type label.
     pub fn button(&mut self, parent: Entity, label: &str, action: &str) -> Entity {
-        let art = self.theme.button.clone();
-        self.button_with(parent, label, action, art)
+        self.button_with(parent, label, action, Surface::Button)
     }
     pub fn button_quiet(&mut self, parent: Entity, label: &str, action: &str) -> Entity {
-        let art = self.theme.button_quiet.clone();
-        self.button_with(parent, label, action, art)
+        self.button_with(parent, label, action, Surface::ButtonQuiet)
     }
     pub fn button_danger(&mut self, parent: Entity, label: &str, action: &str) -> Entity {
-        let art = self.theme.button_danger.clone();
-        self.button_with(parent, label, action, art)
+        self.button_with(parent, label, action, Surface::ButtonDanger)
     }
-    fn button_with(&mut self, parent: Entity, label: &str, action: &str, art: Handle<Image>) -> Entity {
-        let node = Node { padding: UiRect::axes(Val::Px(34.0), Val::Px(14.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
-        let b = self.widget(parent, art, node, Widget { kind: WidgetKind::Button, action: action.into() });
-        self.title(b, label, 28.0);
+    fn button_with(&mut self, parent: Entity, label: &str, action: &str, s: Surface) -> Entity {
+        let node = Node { padding: UiRect::axes(Val::Px(34.0), Val::Px(14.0)), min_height: Val::Px(if self.theme.skinned() { 60.0 } else { 0.0 }), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
+        let b = self.widget(parent, s, node, Widget { kind: WidgetKind::Button, action: action.into() });
+        let size = if self.theme.skinned() { 24.0 } else { 28.0 };
+        self.title(b, label, size);
         b
     }
 
     /// A big menu card: icon, title, sub-line (the home screen's cards, list rows).
     pub fn card(&mut self, parent: Entity, icon: Option<Handle<Image>>, title: &str, sub: &str, action: &str) -> Entity {
         let node = Node { padding: UiRect::new(Val::Px(22.0), Val::Px(28.0), Val::Px(14.0), Val::Px(18.0)), column_gap: Val::Px(16.0), align_items: AlignItems::Center, ..default() };
-        let art = self.theme.panel.clone();
-        let c = self.widget(parent, art, node, Widget { kind: WidgetKind::Button, action: action.into() });
+        let s = if self.theme.skinned() { Surface::Strip } else { Surface::Panel };
+        let c = self.widget(parent, s, node, Widget { kind: WidgetKind::Button, action: action.into() });
         if let Some(i) = icon {
             self.image(c, i, 58.0);
         }
@@ -293,23 +367,27 @@ impl UiKit<'_, '_> {
 
     /// A row of chips (tabs, or one-of-n choices); sends `Choice(i)` with the row's action.
     pub fn chips(&mut self, parent: Entity, options: &[&str], selected: usize, action: &str) -> Entity {
-        let row = self.row(parent, 8.0);
+        let row = self.row(parent, if self.theme.skinned() { 2.0 } else { 8.0 });
         self.commands.entity(row).insert(ChipRow { selected, action: action.into() });
         for (i, o) in options.iter().enumerate() {
-            let art = if i == selected { self.theme.chip_on.clone() } else { self.theme.chip.clone() };
-            let node = Node { padding: UiRect::axes(Val::Px(18.0), Val::Px(9.0)), ..default() };
-            let c = self.widget(row, art, node, Widget { kind: WidgetKind::Chip { group: row, idx: i }, action: action.into() });
+            let s = if i == selected { Surface::ChipOn } else { Surface::Chip };
+            let node = Node { padding: UiRect::axes(Val::Px(18.0), Val::Px(9.0)), min_height: Val::Px(if self.theme.skinned() { 42.0 } else { 0.0 }), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
+            let c = self.widget(row, s, node, Widget { kind: WidgetKind::Chip { group: row, idx: i }, action: action.into() });
             self.text(c, o, 19.0, true, ink());
         }
         row
     }
 
-    /// "Label ........ [ On ]": a toggle.
+    /// "Label ........ [ On ]": a toggle (the skin's chrome rocker with an LED).
     pub fn toggle(&mut self, parent: Entity, label: &str, on: bool, action: &str) -> Entity {
         let row = self.setting_row(parent, label);
-        let art = if on { self.theme.chip_on.clone() } else { self.theme.chip.clone() };
+        let s = if on { Surface::ToggleOn } else { Surface::ToggleOff };
+        if self.theme.skinned() {
+            let node = Node { width: Val::Px(88.0), height: Val::Px(44.0), flex_shrink: 0.0, ..default() };
+            return self.widget(row, s, node, Widget { kind: WidgetKind::Toggle(on), action: action.into() });
+        }
         let node = Node { padding: UiRect::axes(Val::Px(18.0), Val::Px(9.0)), min_width: Val::Px(88.0), justify_content: JustifyContent::Center, ..default() };
-        let t = self.widget(row, art, node, Widget { kind: WidgetKind::Toggle(on), action: action.into() });
+        let t = self.widget(row, if on { Surface::ChipOn } else { Surface::Chip }, node, Widget { kind: WidgetKind::Toggle(on), action: action.into() });
         let v = self.text(t, if on { "On" } else { "Off" }, 19.0, true, ink());
         self.commands.entity(v).insert(ValueText(t));
         t
@@ -319,11 +397,12 @@ impl UiKit<'_, '_> {
     #[allow(clippy::too_many_arguments)]
     pub fn slider(&mut self, parent: Entity, label: &str, value: f64, min: f64, max: f64, step: f64, action: &str) -> Entity {
         let row = self.setting_row(parent, label);
-        let node = Node { width: Val::Px(260.0), height: Val::Px(34.0), padding: UiRect::all(Val::Px(9.0)), ..default() };
-        let well = self.theme.well.clone();
-        let s = self.widget(row, well, node, Widget { kind: WidgetKind::Slider { value, min, max, step }, action: action.into() });
+        let pad = if self.theme.skinned() { Surface::Well.padding() } else { UiRect::all(Val::Px(9.0)) };
+        let node = Node { width: Val::Px(260.0), height: Val::Px(34.0), padding: pad, ..default() };
+        let s = self.widget(row, Surface::Well, node, Widget { kind: WidgetKind::Slider { value, min, max, step }, action: action.into() });
         let k = ((value - min) / (max - min)).clamp(0.0, 1.0);
-        let fill = self.commands.spawn((Node { width: Val::Percent((k * 100.0) as f32), height: Val::Percent(100.0), ..default() }, ImageNode { image: self.theme.fill.clone(), image_mode: NodeImageMode::Stretch, ..default() }, SliderFill(s))).id();
+        let fill_look = self.theme.surface(Surface::Fill);
+        let fill = self.commands.spawn((Node { width: Val::Percent((k * 100.0) as f32), height: Val::Percent(100.0), ..default() }, fill_look, SliderFill(s))).id();
         self.commands.entity(s).add_child(fill);
         let v = self.text(row, &slider_text(value, min, max), 19.0, true, ink());
         self.commands.entity(v).insert((ValueText(s), Node { min_width: Val::Px(64.0), ..default() }));
@@ -357,18 +436,27 @@ impl UiKit<'_, '_> {
             .id();
         let bar = self.node(root, Node { width: Val::Percent(100.0), flex_direction: FlexDirection::Row, align_items: AlignItems::Center, column_gap: Val::Px(18.0), ..default() });
         if back {
-            let art = self.theme.panel.clone();
-            let node = Node { padding: UiRect::axes(Val::Px(20.0), Val::Px(10.0)), ..default() };
-            let b = self.widget(bar, art, node, Widget { kind: WidgetKind::Button, action: "nav.back".into() });
-            self.text(b, "Back", 22.0, true, ink());
+            if self.theme.skinned() {
+                self.button_with(bar, "Back", "nav.back", Surface::ButtonQuiet);
+            } else {
+                let node = Node { padding: UiRect::axes(Val::Px(20.0), Val::Px(10.0)), ..default() };
+                let b = self.widget(bar, Surface::Panel, node, Widget { kind: WidgetKind::Button, action: "nav.back".into() });
+                self.text(b, "Back", 22.0, true, ink());
+            }
         }
         if !title.is_empty() {
-            self.title(bar, title, 46.0);
+            if self.theme.skinned() {
+                // The slanted chrome title plate.
+                let plate = self.surface(bar, Surface::TitlePlate, Node { min_height: Val::Px(56.0), min_width: Val::Px(200.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() });
+                self.title(plate, title, 34.0);
+            } else {
+                self.title(bar, title, 46.0);
+            }
         }
         self.node(root, Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(14.0), align_items: AlignItems::Center, flex_grow: 1.0, justify_content: JustifyContent::Center, ..default() })
     }
 
-    /// A modal layer over everything: dimmed backdrop and a centred cream card (returned).
+    /// A modal layer over everything: dimmed backdrop and a centred card (returned).
     /// Despawn the returned card's parent (`OverlayRoot`) to close it.
     pub fn overlay<S: States + Clone>(&mut self, state: S) -> Entity {
         let root = self
@@ -383,7 +471,8 @@ impl UiKit<'_, '_> {
             ))
             .id();
         let card = self.panel(root);
-        self.commands.entity(card).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), align_items: AlignItems::Center, padding: UiRect::new(Val::Px(56.0), Val::Px(56.0), Val::Px(30.0), Val::Px(36.0)), min_width: Val::Px(420.0), ..default() });
+        let pad = self.theme.pad(Surface::Panel, UiRect::new(Val::Px(56.0), Val::Px(56.0), Val::Px(30.0), Val::Px(36.0)));
+        self.commands.entity(card).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), align_items: AlignItems::Center, padding: pad, min_width: Val::Px(420.0), ..default() });
         card
     }
 }
@@ -634,24 +723,37 @@ fn focus_events(
     }
 }
 
-/// Focus ring, chip and toggle art, slider fill and value text follow the widgets' state.
+/// Toggle and button looks, slider fill and value text follow the widgets' state (the focus
+/// ring is the controls layer's).
 #[allow(clippy::type_complexity)]
 fn ui_visuals(
     f: Res<UiFocus>,
     theme: Option<Res<UiTheme>>,
-    mut toggles: Query<(&Widget, &mut ImageNode), Changed<Widget>>,
+    mut looks: Query<(Entity, Ref<Widget>, &mut ImageNode, &mut SkinImage)>,
     all: Query<&Widget>,
     mut texts: Query<(&ValueText, &mut Text)>,
     mut fills: Query<(&SliderFill, &mut Node)>,
 ) {
     let Some(theme) = theme else { return };
-    let _ = &f;
-    for (w, mut img) in &mut toggles {
-        if let WidgetKind::Toggle(on) = w.kind {
-            let want = if on { &theme.chip_on } else { &theme.chip };
-            if img.image != *want {
-                img.image = want.clone();
+    for (e, w, mut img, mut si) in &mut looks {
+        match w.kind {
+            WidgetKind::Toggle(on) if w.is_changed() => {
+                let s = match (theme.skinned(), on) {
+                    (true, true) => Surface::ToggleOn,
+                    (true, false) => Surface::ToggleOff,
+                    (false, true) => Surface::ChipOn,
+                    (false, false) => Surface::Chip,
+                };
+                set_look(&theme, s, &mut img, &mut si);
             }
+            // Gel buttons press in (skin only; the tint stays).
+            WidgetKind::Button if theme.skinned() && si.piece.starts_with("button/") => {
+                let want = if f.pressed == Some(e) { "button/pressed" } else { "button/idle" };
+                if si.piece != want {
+                    si.piece = want.into();
+                }
+            }
+            _ => {}
         }
     }
     for (vt, mut t) in &mut texts {
@@ -675,17 +777,28 @@ fn ui_visuals(
     }
 }
 
+/// Switch a node to surface `s` (the skin's piece by name, else the house art's image).
+fn set_look(theme: &UiTheme, s: Surface, img: &mut ImageNode, si: &mut SkinImage) {
+    if theme.skinned() {
+        if si.piece != s.piece() {
+            si.piece = s.piece().into();
+        }
+    } else {
+        let want = theme.house(s);
+        if img.image != want {
+            img.image = want;
+        }
+    }
+}
+
 /// Chip rows repaint their chips when the selection changes.
-pub fn chip_visuals(theme: Option<Res<UiTheme>>, rows: Query<(&ChipRow, &Children), Changed<ChipRow>>, mut chips: Query<(&Widget, &mut ImageNode)>) {
+pub fn chip_visuals(theme: Option<Res<UiTheme>>, rows: Query<(&ChipRow, &Children), Changed<ChipRow>>, mut chips: Query<(&Widget, &mut ImageNode, &mut SkinImage)>) {
     let Some(theme) = theme else { return };
     for (row, children) in &rows {
         for c in children.iter() {
-            if let Ok((w, mut img)) = chips.get_mut(c) {
+            if let Ok((w, mut img, mut si)) = chips.get_mut(c) {
                 if let WidgetKind::Chip { idx, .. } = w.kind {
-                    let want = if idx == row.selected { &theme.chip_on } else { &theme.chip };
-                    if img.image != *want {
-                        img.image = want.clone();
-                    }
+                    set_look(&theme, if idx == row.selected { Surface::ChipOn } else { Surface::Chip }, &mut img, &mut si);
                 }
             }
         }

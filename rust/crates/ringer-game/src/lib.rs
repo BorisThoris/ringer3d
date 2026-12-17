@@ -191,9 +191,10 @@ pub fn run(cfg: Config) {
             app.add_plugins(breakables::BreakablesPlugin);
             // Pad, keyboard and Steam Input actions, focus navigation, glyphs, rumble, Deck.
             app.add_plugins(controls::ControlsPlugin);
+            // The skin draws every surface (menus, HUD, collection, lobby), shell or not.
+            app.add_plugins(skin::SkinPlugin);
             if cfg.shell() {
                 app.add_plugins((ui::UiKitPlugin, screens::ShellPlugin));
-                app.add_plugins(skin::SkinPlugin);
                 if cfg.tour && cfg.hooks_tour {
                     app.add_plugins(hooks::tour::HooksTourPlugin);
                 } else if cfg.tour {
