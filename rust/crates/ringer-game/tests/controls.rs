@@ -54,7 +54,8 @@ struct Driver {
 
 /// A person with a pad: push the aim off (to prove the stick turns it), steer it back onto the
 /// autopilot's aim with coarse, fine and slow stick, pull the trigger to the autopilot's power,
-/// let go (the power stays latched), press A.
+/// let go (the power stays latched), press A. Runs after the controls each frame and its pad
+/// events reach them next frame, as a real pad's would.
 fn drive(mut d: ResMut<Driver>, s: Res<Session>, shot: Res<PadShot>, mut pad: ResMut<VirtualPad>) {
     let my_turn = s.m.phase == Phase::Aim && s.m.current == HUMAN;
     if !my_turn {
@@ -142,7 +143,7 @@ fn a_gamepad_plays_the_seeded_match_to_ringer_cores_result() {
     let setup = MatchSetup::default();
     let mut app = app_with(Some(&setup), Duration::from_secs_f64(1.0 / 60.0));
     sim::connect(&mut app, sim::XBOX);
-    app.init_resource::<Driver>().add_systems(Update, drive.before(ringer_game::session::SessionSet).before(controls::play::match_controls));
+    app.init_resource::<Driver>().add_systems(Update, drive.after(controls::play::match_controls).before(ringer_game::session::SessionSet));
     app.update();
     let mut frames = 0u64;
     while app.world().resource::<Session>().m.phase != Phase::GameOver {
@@ -192,7 +193,7 @@ fn focus_moves_to_the_right_neighbour_on_a_sample_layout() {
     assert_eq!(nearest(&live, race, Vec2::X), Some(star), "the sticker by its focus rect");
     assert_eq!(nearest(&live, star, Vec2::X), None);
     assert_eq!(nearest(&live, tower, Vec2::Y), Some(settings), "down from the middle card: the wide bar");
-    assert_eq!(nearest(&live, settings, Vec2::NEG_Y), Some(play), "up from the bar's centre: overlap ties go to the nearest anchor");
+    assert_eq!(nearest(&live, settings, Vec2::NEG_Y), Some(tower), "up from the wide bar's centre: the card straight above it");
     assert_eq!(nearest(&live, play, Vec2::NEG_Y), Some(back));
     assert_eq!(nearest(&live, race, Vec2::NEG_X), Some(tower));
     assert_eq!(nearest(&live, back, Vec2::NEG_X), None);

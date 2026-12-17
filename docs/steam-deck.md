@@ -5,29 +5,38 @@ the built-in controls, no keyboard or mouse needed. This page is the status of e
 how to build and ship the native Linux depot, launch options, and what the owner must set on the
 Steamworks partner site.
 
-No Deck hardware was used to write this. Everything marked *simulated* ran in headless tests or
-offscreen captures on a PC; *compile-checked* means the code builds against the real Steamworks
-SDK but has not run under Steam.
+No Deck hardware and no Steam client were used to write this. The words below mean:
+
+- **tested**: an automated test exercises it on a PC (headless Bevy app, simulated gamepad through
+  Bevy's own raw gamepad events, not a physical pad).
+- **compiled**: the code builds (named feature or target) but has never run in that configuration.
+- **not done**: the API exists in `controls/`, but the screen or module that has to use it has
+  not adopted it yet.
+- **needs a Deck**: can only be confirmed on hardware.
 
 ## Verified checklist
 
-| Valve item | Status | How |
+| Valve item | Status | Evidence |
 | --- | --- | --- |
-| **Input: all functionality accessible with the Deck's controls** | Match: done (*simulated*). Menus, Tower, settings, lobbies: API ready, screens must adopt it (see "Adoption" below). Race: actions ready, `race_mode` must read them. | `controls/` action layer; a virtual pad plays a whole seeded match to ringer-core's exact result (`tests/controls.rs`). |
-| **Input: on-screen glyphs match the Deck's controls** | Done (*simulated* for drawn glyphs; *compile-checked* for Valve's). | Under Steam Input the prompts use `GetGlyphPNGForActionOrigin` (Valve's own art for whatever the player bound). Elsewhere drawn Deck/Xbox/PlayStation/keyboard glyphs, chosen by the last device used. On a Deck the Deck set wins even though gilrs sees Steam's virtual Xbox pad. |
-| **Input: no mouse/keyboard needed for text entry** | API done (*compile-checked*); the name and lobby-code fields must carry `TextField`. | Confirming a focused `TextField` calls `ShowFloatingGamepadTextInput` over the field when `IsSteamRunningOnSteamDeck` (or Big Picture); the keyboard types into the game as key events. |
-| **Input: controller config** | `docs/steam/game_actions.vdf` updated (fine aim, spin, lag-line slide added to `ring`). Owner must publish the official config. | Generated from `ringer-steam/src/catalog.rs` (`RINGER_STEAM_WRITE_DOCS=1 cargo test -p ringer-steam partner`). |
-| **Display: default resolution 1280x800 / 16:10** | Layout checked at 1280x800 (offscreen captures). On a Deck the window goes borderless fullscreen at the panel's size. | `controls/deck.rs` `setup_deck`; screenshots in the hand-back. |
-| **Display: text legible (about 9 px x-height at 1280x800)** | Rule documented below; prompt and glyph text meet it. Other modules must keep to the minimum sizes. | x-height read from the shipped fonts' `OS/2` tables (`deck::font_x_height_ratio`). |
-| **Seamless: no launcher, no compatibility warnings, no unsupported-OS notices** | Done: the game starts straight into the shell. | |
-| **Seamless: sensible default graphics, 30+ fps** | Deck preset 60 fps cap, 2x MSAA, 1024 shadow map; 45 and 40 fps (battery) presets. Frame rate on hardware: **needs a real Deck**. | `deck::GraphicsPreset`; `view.rs` must read `msaa()` and `shadow_map()`. |
-| **Seamless: suspend/resume** | Done (*simulated*): a 30 s frame advances the game by at most 0.1 s (6 sim ticks of ordinary steps); losing focus or opening the Steam overlay pauses the match, focus back resumes it. | `deck::MAX_FRAME_DT` sets `Time<Virtual>::max_delta`; `deck::focus_pause`. |
-| **Seamless: Steam Cloud on Linux** | Works by design: saves go through the ISteamRemoteStorage API (`ringer-steam/src/cloud.rs`), which has no paths, so Windows, Proton and native Linux share the same three files. The local copy lives under `$XDG_DATA_HOME/ringer3d` (`~/.local/share/ringer3d`). **Needs a real Steam account test** across a Windows PC and a Deck. | |
-| **System support: Proton or native** | Native Linux build script: `scripts/build-linux.sh`. Proton also works with the Windows build (see below). | |
-| **Rumble** | Done (*simulated* through gilrs; Steam path *compile-checked*). Settings toggle `controls.rumble`. | `controls/rumble.rs`. |
-| **Browser build gamepad** | Compiles for wasm32 with the Gamepad API through gilrs (*compile-checked*). Browsers expose a pad only after its first button press; no rumble on the web. | |
+| **Input: all functionality accessible with the Deck's controls** | Match: **tested** (simulated pad). Menus, Tower, settings, lobbies, race: **not done** (screens and `race_mode` still use their own input; see "Adoption"). | `tests/controls.rs` `a_gamepad_plays_the_seeded_match_to_ringer_cores_result`: a virtual Xbox pad aims with the stick and LT, sets power with RT, shoots with A, and plays a whole seeded match (22 shots) to the same shots, scores and state hash as ringer-core's direct replay. |
+| **Input: on-screen glyphs match the Deck's controls** | Drawn glyphs: **tested** (glyph set flips with the last device). Valve's glyphs (`GetGlyphPNGForActionOrigin`): **compiled** only. | `the_last_device_used_picks_the_glyph_set_at_once`: keyboard, Xbox, DualSense and Deck (Xbox ids on a Deck) each pick their set in one frame. |
+| **Input: no mouse/keyboard needed for text entry** | Call path **tested** against a stand-in for Steam; real `ShowFloatingGamepadTextInput` **compiled** only; name and lobby-code fields **not done** (must carry `TextField`). | `rumble_and_the_deck_keyboard_go_through_steam_input_when_present`. |
+| **Input: controller config** | Action manifest regenerated (fine aim, spin, lag-line slide added to `ring`). Official config: **owner step**. | `docs/steam/game_actions.vdf`, generated from `ringer-steam/src/catalog.rs`. |
+| **Display: default resolution 1280x800 / 16:10** | See "1280x800 captures" below. Borderless fullscreen on a Deck: **compiled**, **needs a Deck**. | `controls/deck.rs` `setup_deck`. |
+| **Display: text legible (about 9 px x-height at 1280x800)** | Rule measured from the shipped fonts (**tested**). Whether every screen keeps to it: **not checked**. | `deck::tests::x_height_of_the_game_fonts`. |
+| **Seamless: sensible default graphics, 30+ fps** | Preset values exist (60 fps cap, 2x MSAA, 1024 shadow map; 45 and 40 fps battery presets); `view.rs` does **not** read them yet (**not done**). Frame rate: **needs a Deck**. | `deck::GraphicsPreset`. |
+| **Seamless: suspend/resume** | Long-frame clamp and focus pause: **tested**. Real suspend from the power button: **needs a Deck**. | `a_thirty_second_frame_is_clamped`: a 30 s frame advances the game 0.1 s (5 sim ticks, 10 physics steps) and stays on ringer-core's exact replay. `losing_focus_pauses_the_match_and_focus_back_resumes_it`. |
+| **Seamless: Steam Cloud on Linux** | By design, **not tested under Steam**: saves go through ISteamRemoteStorage (`ringer-steam/src/cloud.rs`), which has no paths, so Windows, Proton and native Linux share the same files. | Needs a real Steam account across a Windows PC and a Deck. |
+| **System support: Proton or native** | Native: see "Building the native Linux depot". Proton: the Windows build is unchanged by this work. | |
+| **Rumble** | gilrs path and the Steam stand-in: **tested** (requests recorded, not felt). Real `TriggerVibration`: **compiled** only. Settings toggle `controls.rumble`: **not done** (the settings screen must add it). | `controls/rumble.rs`. |
+| **Browser build gamepad** | See "Builds checked". Browsers expose a pad only after its first button press; no rumble on the web. | |
 
 ## Controls
+
+Wired today: everything in the match rows except Camera, Zoom and Pause, which the action layer
+reads but no system acts on yet (`view.rs` and the pause screen must adopt them). Menus are
+wired only for widgets that carry `Focusable` (today: Play again). Race: **not wired**
+(`race_mode` reads its own input).
 
 | Action | Deck / Xbox pad | PlayStation | Keyboard |
 | --- | --- | --- | --- |
@@ -54,12 +63,12 @@ Valve asks for about 9 px x-height at 1280x800. Measured from the fonts the game
 
 | Font | x-height / em | Smallest size at UiScale 1.0 | at Deck UiScale 1.25 |
 | --- | --- | --- | --- |
-| Manrope (body) | MANROPE_RATIO | MANROPE_1 px | MANROPE_125 px |
-| Bricolage Grotesque (titles) | BRICO_RATIO | BRICO_1 px | BRICO_125 px |
+| Manrope (body) | 0.540 | 17 px | 14 px |
+| Bricolage Grotesque (titles) | 0.528 | 18 px | 14 px |
 
-So: **no body text below MANROPE_1 px as authored** (it renders at 1.25x on a Deck through the
-platform's `UiScale(DECK_UI_SCALE)`, and the UI is laid out for 1280x800 logical px, so the rule
-holds at Deck size with margin). `deck::min_font_px(ratio, ui_scale)` computes it; use it in
+So: **no text below 14 px as authored** if the Deck's `UiScale(DECK_UI_SCALE = 1.25)` is
+applied, and **no text below 17 px (body) / 18 px (titles)** for anything drawn without that
+scale. The game's existing screens have not been audited against this rule. `deck::min_font_px(ratio, ui_scale)` computes it; use it in
 tests for new screens.
 
 ## Building the native Linux depot
@@ -80,15 +89,16 @@ in Steamworks set the Linux launch option to run in "Steam Linux Runtime 3.0 (sn
 
 ## Proton vs native
 
-- **Native (recommended)**: one less layer, Steam Input and the Deck keyboard work directly, the
-  Cloud files are the same. Vulkan is wgpu's first backend on Linux; if a driver misbehaves,
-  `WGPU_BACKEND=gl` falls back to OpenGL.
-- **Proton**: the Windows build already forces Vulkan (`lib.rs` `wgpu_settings`), which maps
-  straight onto the Deck's RADV driver through Proton's Vulkan passthrough. Steam API calls work
-  under Proton. Use Proton only if the native depot is not shipped; Valve tests whichever build
-  the Deck runs by default (native if a Linux depot exists).
-- `IsSteamRunningOnSteamDeck` and the `SteamDeck=1` environment variable are both checked
-  (`deck::detect`), so Deck defaults apply in either case.
+Neither path has been run on a Deck or under Steam.
+
+- **Native (recommended)**: one less layer; Steam Input and the Deck keyboard are called
+  directly. On Linux `wgpu_settings` leaves wgpu's backend choice alone (Vulkan first);
+  `WGPU_BACKEND=gl` should select OpenGL through wgpu's own environment override (untested).
+- **Proton**: on Windows `lib.rs` `wgpu_settings` defaults to Vulkan (`WGPU_BACKEND` overrides it),
+  which Proton passes through to the Deck's Vulkan driver. Use Proton only if no native depot is
+  shipped; the Deck runs the native depot when one exists.
+- `deck::detect` treats the game as on a Deck if the platform reports
+  `IsSteamRunningOnSteamDeck` or the `SteamDeck` / `RINGER_DECK` environment variable is set to 1.
 
 ## Launch options
 
@@ -102,6 +112,49 @@ in Steamworks set the Linux launch option to run in "Steam Linux Runtime 3.0 (sn
 
 For the Steamworks "Launch Options" page: one Linux entry, executable `ringer3d.sh`, OS Linux,
 and the Windows entry for the exe.
+
+## Builds checked (2026-12-17, WSL Ubuntu 24.04)
+
+| Command | Result |
+| --- | --- |
+| `cargo check -p ringer-game --tests` | passes |
+| `cargo check -p ringer-steam --features steam --tests` | passes |
+| `cargo check -p ringer-game --features steam` | passes |
+| `cargo check -p ringer-game --target wasm32-unknown-unknown --features webgl2` | passes (gilrs is in the wasm dependency tree through `bevy_gilrs`; no browser run) |
+| `scripts/build-linux.sh <dir>` (host toolchain, not `--sniper`) | release build with `--features steam` links; depot staged (118 MB: binary, `libsteam_api.so`, launcher, assets); `ldd` finds every library. Needs glibc 2.35, newer than sniper's 2.31, so a release depot must use `--sniper`. Not started (no display in WSL). |
+| `scripts/build-linux.sh --sniper` | not run (needs docker and the Steam Runtime SDK image) |
+
+## 1280x800 captures
+
+Offscreen Windows release build, 1280x800, run in an isolated window station with
+`RINGER_PAD_AUTOPLAY=xbox|ps|deck`: a virtual pad (Bevy raw gamepad events, not a physical pad)
+plays the human seat of a full match against the Casual bot, then presses Play again with A /
+cross. All three runs finished the match and started a new one. The prompt bar showed the Xbox,
+PlayStation and Deck glyph sets as expected, and the focus ring sat on Play again.
+
+Found in the captures, still open:
+
+- The prompt bar covers the lower half of the power meter (HUD layout; one of them must move).
+- The LB/RB (L1/R1) pill labels are smaller than the 14 px minimum above.
+
+Not captured: menus, Tower, settings, lobbies, race (they do not take the pad yet).
+
+## Adoption (what other modules still have to do)
+
+The controls layer only drives what opts in. Until these land, the Deck checklist's input items
+stay incomplete:
+
+- `platform/pad.rs` reads Steam Input `ring`/`menu` itself; with `controls/` also reading them, a
+  Steam pad would shoot twice. Remove its `ShotIntent`/`MenuNav` writes (must do).
+- `ui/mod.rs` UiKit: put `Focusable` on its buttons (or have its focus read `ActionState`), so
+  menus, Tower and settings answer the pad with one focus ring.
+- Screens: set `ActiveActionSet` (Menu on every non-match screen), handle `PauseRequest` and set
+  `FocusPause::adopted` when they own pausing; add the `controls.rumble` toggle to settings and
+  persist `ControlSettings`.
+- `race_mode`: read `ActionState` (Steer, Throttle, Brake, Jump, Respawn) with the Race set.
+- `online`: put `TextField` on the name and lobby-code fields.
+- `view.rs`: read `Camera`/`Zoom`, and `GraphicsPreset::msaa()` / `shadow_map()`.
+- `skin`: give irregular widgets a `Focusable { rect: Some(..) }` focus rect.
 
 ## What the owner sets on the Steamworks partner site
 
@@ -127,3 +180,5 @@ and the Windows entry for the exe.
   frames and focus events only).
 - Text legibility judged on the 7" panel at arm's length.
 - Touch screen use alongside the pad (touch switches prompts off; pointer road unchanged).
+- A physical pad of any kind: every pad test drives Bevy's raw gamepad events, not gilrs, SDL or
+  Steam Input.

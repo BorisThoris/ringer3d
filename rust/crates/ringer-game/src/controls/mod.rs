@@ -88,7 +88,10 @@ impl Plugin for ControlsCorePlugin {
             .init_resource::<rumble::RumbleLog>()
             .add_message::<Rumble>()
             .add_plugins(deck::DeckPlugin)
-            .add_systems(PreUpdate, actions::read_actions.in_set(ControlsSet).after(InputSystems))
+            .add_systems(
+                PreUpdate,
+                (actions::cursor_device.run_if(resource_exists::<Messages<bevy::window::CursorMoved>>), actions::read_actions).chain().in_set(ControlsSet).after(InputSystems),
+            )
             .add_systems(
                 Update,
                 (

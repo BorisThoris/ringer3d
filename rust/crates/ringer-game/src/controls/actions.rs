@@ -380,8 +380,8 @@ fn gamepad(raw: &mut Raw, p: &Gamepad) {
     btn(raw, Action::TabRight, b(B::RightTrigger));
     btn(raw, Action::Pause, b(B::Start));
     put(raw, Action::Aim, ls != Vec2::ZERO, ls);
-    let lt = p.get(B::LeftTrigger2).unwrap_or(0.0);
-    let rt = p.get(B::RightTrigger2).unwrap_or(0.0);
+    let lt = trigger(p.get(B::LeftTrigger2).unwrap_or(0.0));
+    let rt = trigger(p.get(B::RightTrigger2).unwrap_or(0.0));
     put(raw, Action::FineAim, lt > 0.5, Vec2::new(lt, 0.0));
     put(raw, Action::Power, rt > 0.5, Vec2::new(rt, 0.0));
     btn(raw, Action::Shoot, b(B::South));
@@ -398,6 +398,12 @@ fn gamepad(raw: &mut Raw, p: &Gamepad) {
     put(raw, Action::Brake, lt > 0.5, Vec2::new(lt, 0.0));
     btn(raw, Action::Jump, b(B::South));
     btn(raw, Action::Respawn, b(B::North));
+}
+
+/// Bevy reports a trigger as its raw travel, snapped to 0 at or below 5% and to 1 at or above
+/// 95% (`ButtonAxisSettings`). Spread the live band back over 0..1 so every power is reachable.
+pub fn trigger(v: f32) -> f32 {
+    ((v - 0.05) / 0.9).clamp(0.0, 1.0)
 }
 
 /// Whether a pad was touched this frame (button edge, stick or trigger moved past half).
@@ -448,7 +454,6 @@ pub fn read_actions(
     keys: Option<Res<ButtonInput<KeyCode>>>,
     mut key_msgs: MessageReader<KeyboardInput>,
     mut mouse_btn: MessageReader<MouseButtonInput>,
-    mut cursor: MessageReader<CursorMoved>,
     mut touches: MessageReader<TouchInput>,
     pads: Query<(Entity, &Gamepad, Option<&Name>)>,
     platform: Option<Res<PlatformRes>>,
@@ -457,7 +462,6 @@ pub fn read_actions(
     set: Res<ActiveActionSet>,
     mut state: ResMut<ActionState>,
     mut last: ResMut<LastDevice>,
-    mut last_cursor: Local<Option<Vec2>>,
 ) {
     let dt = time.delta_secs();
     let mut raw: Raw = [(false, Vec2::ZERO); Action::ALL.len()];
@@ -495,16 +499,20 @@ pub fn read_actions(
     if key_msgs.read().any(|k| k.state == ButtonState::Pressed) || mouse_btn.read().any(|b| b.state == ButtonState::Pressed) {
         last.set(InputDevice::KeyboardMouse);
     }
+    if touches.read().any(|t| t.phase == TouchPhase::Started) {
+        last.set(InputDevice::Touch);
+    }
+    state.advance(&raw, dt);
+}
+
+/// Mouse movement switches to keyboard/mouse (only where bevy_window registers `CursorMoved`).
+pub fn cursor_device(mut cursor: MessageReader<CursorMoved>, mut last: ResMut<LastDevice>, mut last_cursor: Local<Option<Vec2>>) {
     for c in cursor.read() {
         if last_cursor.is_some_and(|p| p.distance(c.position) > 4.0) {
             last.set(InputDevice::KeyboardMouse);
         }
         *last_cursor = Some(c.position);
     }
-    if touches.read().any(|t| t.phase == TouchPhase::Started) {
-        last.set(InputDevice::Touch);
-    }
-    state.advance(&raw, dt);
 }
 
 /// A shorthand used by the gamepad readers in tests: the axis Bevy reports for a pad.

@@ -81,7 +81,7 @@ pub fn flush(pad: Option<ResMut<VirtualPad>>, mut out: MessageWriter<RawGamepadE
     }
 }
 
-/// Raw trigger value Bevy reports back as `v` (its default trigger scaling maps 0.05..0.95 to 0..1).
+/// The raw trigger travel the controls read back as `v` (`actions::trigger` spreads 0.05..0.95 over 0..1).
 pub fn trigger_raw(v: f64) -> f32 {
     (0.05 + v * 0.9) as f32
 }

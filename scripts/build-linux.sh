@@ -54,7 +54,9 @@ for a in desk culdesac grass sand ice gravel minigolf; do
 done
 cp "$ws/crates/ringer-audio/assets/sfx/"*.ogg "$out/assets/sfx/"
 if [ -n "$features" ]; then
-  so="$(find "$target_dir/$triple/release/build" -path '*steamworks-sys-*/out/libsteam_api.so' | head -1)"
+  # Cargo's old layout: <triple>/release/build/steamworks-sys-<hash>/out; the build-dir layout:
+  # build/<triple>/release/build/steamworks-sys/<hash>/out (or similar). Accept either.
+  so="$(find "$target_dir" -name libsteam_api.so -path '*steamworks-sys*' -path "*$triple*" -path '*release*' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)"
   [ -n "$so" ] || { echo "libsteam_api.so not found under $target_dir" >&2; exit 1; }
   cp "$so" "$out/"
 fi

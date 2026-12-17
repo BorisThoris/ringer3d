@@ -21,11 +21,16 @@
 			"AnalogTrigger"
 			{
 				"power"	"#Action_power"
+				"fine_aim"	"#Action_fine_aim"
 			}
 			"Button"
 			{
 				"shoot"	"#Action_shoot"
 				"cancel_shot"	"#Action_cancel_shot"
+				"spin_left"	"#Action_spin_left"
+				"spin_right"	"#Action_spin_right"
+				"place_left"	"#Action_place_left"
+				"place_right"	"#Action_place_right"
 				"pause"	"#Action_pause"
 			}
 		}
@@ -84,8 +89,13 @@
 			"Action_aim"	"Aim"
 			"Action_camera"	"Look around"
 			"Action_power"	"Power"
+			"Action_fine_aim"	"Fine aim"
 			"Action_shoot"	"Shoot"
 			"Action_cancel_shot"	"Cancel the shot"
+			"Action_spin_left"	"Spin left"
+			"Action_spin_right"	"Spin right"
+			"Action_place_left"	"Move along the line (left)"
+			"Action_place_right"	"Move along the line (right)"
 			"Action_pause"	"Pause"
 			"Set_race"	"Marble Mountain"
 			"Action_steer"	"Steer"

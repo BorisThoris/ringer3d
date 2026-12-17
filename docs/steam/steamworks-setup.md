@@ -83,7 +83,7 @@ Upload `rich_presence.vdf` (Localization > Rich Presence). Tokens: `#Menu`, `#Co
 `game_actions.vdf` declares the action sets; rename it to `game_actions_<AppID>.vdf`. Default bindings per
 controller type are made in Steam's configurator and published as the official config (owner step).
 
-- `ring` (Ring): `aim`, `camera`, `power`, `shoot`, `cancel_shot`, `pause`
+- `ring` (Ring): `aim`, `camera`, `power`, `fine_aim`, `shoot`, `cancel_shot`, `spin_left`, `spin_right`, `place_left`, `place_right`, `pause`
 - `race` (Marble Mountain): `steer`, `throttle`, `brake`, `jump`, `respawn`, `pause`
 - `menu` (Menus): `menu_cursor`, `menu_up`, `menu_down`, `menu_left`, `menu_right`, `menu_select`, `menu_back`, `menu_prev_tab`, `menu_next_tab`
 
