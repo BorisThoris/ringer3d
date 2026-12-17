@@ -1,0 +1,156 @@
+[
+  {
+    "api": "FIRST_WIN",
+    "art": "origin/play-store:roblox/store/art/badge-firstWin.png",
+    "desc": "Win your first match",
+    "hidden": false,
+    "name": "First knuckle"
+  },
+  {
+    "api": "CLEAN_SWEEP",
+    "art": null,
+    "desc": "Win a match without your opponent capturing a marble",
+    "hidden": false,
+    "name": "Clean sweep"
+  },
+  {
+    "api": "ONLINE_WIN",
+    "art": null,
+    "desc": "Win an online match",
+    "hidden": false,
+    "name": "Ringer abroad"
+  },
+  {
+    "api": "STREAK_5",
+    "art": null,
+    "desc": "Win five matches in a row",
+    "hidden": false,
+    "name": "On a roll"
+  },
+  {
+    "api": "TOWER_CLEARED",
+    "art": "origin/play-store:roblox/store/art/badge-towerTop.png",
+    "desc": "Beat the Tower with any fighter",
+    "hidden": false,
+    "name": "Black Taw"
+  },
+  {
+    "api": "FIRST_BAG",
+    "art": null,
+    "desc": "Open your first Marble Bag",
+    "hidden": false,
+    "name": "Mint condition"
+  },
+  {
+    "api": "LEGENDARY_PULL",
+    "art": null,
+    "desc": "Pull a Legendary marble",
+    "hidden": false,
+    "name": "Legend in the bag"
+  },
+  {
+    "api": "MYTHIC_PULL",
+    "art": null,
+    "desc": "Pull a Mythic marble",
+    "hidden": false,
+    "name": "Myth made glass"
+  },
+  {
+    "api": "SHINY_PULL",
+    "art": null,
+    "desc": "Own a Shiny marble",
+    "hidden": false,
+    "name": "Something shiny"
+  },
+  {
+    "api": "PHENOMENON_PULL",
+    "art": null,
+    "desc": "Own a marble with a phenomenon inside",
+    "hidden": false,
+    "name": "Something stirs"
+  },
+  {
+    "api": "MINT_PULL",
+    "art": null,
+    "desc": "Own a Mint marble",
+    "hidden": false,
+    "name": "Factory fresh"
+  },
+  {
+    "api": "TRADE_UP",
+    "art": null,
+    "desc": "Trade up five marbles",
+    "hidden": false,
+    "name": "Five for one"
+  },
+  {
+    "api": "BOOK_SET",
+    "art": null,
+    "desc": "Complete a Marble Book set",
+    "hidden": false,
+    "name": "Page complete"
+  },
+  {
+    "api": "COLLECTOR_25",
+    "art": null,
+    "desc": "Own 25 collectible marbles",
+    "hidden": false,
+    "name": "Pocketful"
+  },
+  {
+    "api": "DAILY_7",
+    "art": null,
+    "desc": "Claim the daily reward seven days in a row",
+    "hidden": false,
+    "name": "Every day a ringer"
+  },
+  {
+    "api": "FULL_SWEEP",
+    "art": "origin/play-store:roblox/store/art/badge-sweep.png",
+    "desc": "Capture all 13 marbles in one match",
+    "hidden": false,
+    "name": "Thirteen for thirteen"
+  },
+  {
+    "api": "QUEST_DONE",
+    "art": null,
+    "desc": "Finish a daily quest",
+    "hidden": false,
+    "name": "Errand runner"
+  },
+  {
+    "api": "RACE_FINISH",
+    "art": "origin/play-store:roblox/store/art/badge-raceFinish.png",
+    "desc": "Finish a race down Marble Mountain",
+    "hidden": false,
+    "name": "Down the Mountain"
+  },
+  {
+    "api": "RACE_GOLD",
+    "art": "origin/play-store:roblox/store/art/badge-raceGold.png",
+    "desc": "Win gold on Marble Mountain",
+    "hidden": false,
+    "name": "Mountain Gold"
+  },
+  {
+    "api": "RACE_STARS",
+    "art": "origin/play-store:roblox/store/art/badge-raceStars.png",
+    "desc": "Pick up all 24 stars on Marble Mountain in one run",
+    "hidden": false,
+    "name": "Star Collector"
+  },
+  {
+    "api": "LEVEL_20",
+    "art": null,
+    "desc": "Reach level 20",
+    "hidden": false,
+    "name": "Marble Master"
+  },
+  {
+    "api": "BAGS_25",
+    "art": null,
+    "desc": "Open 25 Marble Bags",
+    "hidden": false,
+    "name": "Bag habit"
+  }
+]

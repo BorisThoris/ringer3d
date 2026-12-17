@@ -4,6 +4,7 @@
 //! | --- | --- |
 //! | `steamworks-setup.md` | achievements, stats, leaderboards, cloud, presence, input, items: what to create |
 //! | `achievement-icons.txt` | the icon file per achievement (achieved + locked) and its art source |
+//! | `achievements.json` | the achievement list the icon script reads |
 //! | `rich_presence.vdf` | Localization > Rich Presence upload (English) |
 //! | `game_actions.vdf` | Steam Input in-game actions (rename to `game_actions_<AppID>.vdf`) |
 //! | `itemdefs-earned.json` | Inventory Service item definitions (earned marbles only) |
@@ -23,6 +24,7 @@ pub fn files() -> Vec<(&'static str, String)> {
     vec![
         ("steamworks-setup.md", setup_md()),
         ("achievement-icons.txt", icons_txt()),
+        ("achievements.json", achievements_json()),
         ("rich_presence.vdf", rich_presence_vdf()),
         ("game_actions.vdf", game_actions_vdf()),
         ("itemdefs-earned.json", itemdefs_json()),
@@ -98,8 +100,9 @@ pub fn setup_md() -> String {
 
     let _ = writeln!(w, "\n## Inventory (earned cosmetics only)\n");
     let _ = writeln!(w, "Upload `itemdefs-earned.json` (Inventory Service > Item Definitions) after setting `appid` and the icon URLs.");
-    let _ = writeln!(w, "Nothing is sold, nothing is random, nothing is tradable or marketable. The game claims an item with");
-    let _ = writeln!(w, "AddPromoItem; that call is compiled in only with the `inventory-grants` feature.\n");
+    let _ = writeln!(w, "Nothing is sold, nothing is random, nothing is tradable or marketable. Every promo rule is `ach:<API>`: the game");
+    let _ = writeln!(w, "asks with AddPromoItem and Steam grants the item only if that achievement is unlocked, so a client claim is");
+    let _ = writeln!(w, "never trusted. The call is compiled in only with the `inventory-grants` feature.\n");
     let _ = writeln!(w, "| itemdef | Marble | Promo rule | How it is earned |");
     let _ = writeln!(w, "| --- | --- | --- | --- |");
     for e in &EARNED_ITEMS {
@@ -111,13 +114,25 @@ pub fn setup_md() -> String {
 }
 
 pub fn icons_txt() -> String {
-    let mut s = String::from("# Achievement icons: 256x256, one achieved and one locked (greyed) per achievement.\n# file <- existing art to start from (\"needs art\": nothing exists yet; no new art is made by this tool).\n");
+    let mut s = String::from(
+        "# Achievement icons: 256x256 JPG, unlocked + locked (greyed), in project-media/steam-achievements/.\n# Made by `python3 scripts/achievement-icons/build.py` (reads achievements.json beside this file).\n# icon <- what is inside the frame\n",
+    );
     for a in &ACHIEVEMENTS {
-        let src = a.art.unwrap_or("needs art");
-        let _ = writeln!(s, "{}.jpg <- {}", a.api, src);
-        let _ = writeln!(s, "{}_locked.jpg <- {}", a.api, if a.art.is_some() { "greyed achieved icon" } else { "needs art" });
+        let src = a.art.map(|p| format!("Roblox badge {p}")).unwrap_or_else(|| "drawn by script".into());
+        let _ = writeln!(s, "{0}.jpg, {0}_locked.jpg <- {1}", a.api, src);
     }
     s
+}
+
+/// The achievement list for the icon script (scripts/achievement-icons/build.py).
+pub fn achievements_json() -> String {
+    let list: Vec<serde_json::Value> = ACHIEVEMENTS
+        .iter()
+        .map(|a| serde_json::json!({ "api": a.api, "name": a.name, "desc": a.desc, "hidden": a.hidden, "art": a.art }))
+        .collect();
+    let mut out = serde_json::to_string_pretty(&list).unwrap();
+    out.push('\n');
+    out
 }
 
 pub fn rich_presence_vdf() -> String {
@@ -191,7 +206,7 @@ pub fn itemdefs_json() -> String {
                 "marketable": false,
                 "store_hidden": true,
                 "promo": e.promo,
-                "granted_manually": e.promo == "manual",
+                "granted_manually": false,
                 "tags": format!("type:earned;marble:{}", e.marble),
             })
         })
@@ -269,7 +284,8 @@ mod tests {
             assert_eq!((it["tradable"].as_bool(), it["marketable"].as_bool()), (Some(false), Some(false)));
             assert!(it.get("price").is_none() && it.get("price_category").is_none() && it.get("bundle").is_none() && it.get("exchange").is_none());
             let promo = it["promo"].as_str().unwrap();
-            assert!(promo == "manual" || promo.strip_prefix("ach:").is_some_and(|a| achievement(a).is_some()), "{promo}");
+            // Never `manual`: Steam must check the unlock, not trust the client.
+            assert!(promo.strip_prefix("ach:").is_some_and(|a| achievement(a).is_some()), "{promo}");
         }
         assert!(achievement(FULL_SWEEP).unwrap().desc.contains(&TARGET_COUNT_IN_TEXT.to_string()));
     }

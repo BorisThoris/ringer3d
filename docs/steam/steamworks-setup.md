@@ -4,7 +4,7 @@ Generated from `rust/crates/ringer-steam/src/catalog.rs` by `ringer_steam::partn
 `RINGER_STEAM_WRITE_DOCS=1 cargo test -p ringer-steam partner`. API names must match exactly. Nothing here is
 created yet: there is no App ID (development runs on App 480, whose own names differ).
 
-## Achievements (20)
+## Achievements (22)
 
 Stats & Achievements > Achievements. Icons: 256x256 JPG/PNG, achieved and locked (see `achievement-icons.txt`).
 Where a progress stat is given, set it as the achievement's progress stat (min 0, max as shown).
@@ -31,8 +31,10 @@ Where a progress stat is given, set it as the achievement's progress stat (min 0
 | `RACE_FINISH` | Down the Mountain | Finish a race down Marble Mountain | no | - |
 | `RACE_GOLD` | Mountain Gold | Win gold on Marble Mountain | no | - |
 | `RACE_STARS` | Star Collector | Pick up all 24 stars on Marble Mountain in one run | no | `race_best_stars` 0..24 |
+| `LEVEL_20` | Marble Master | Reach level 20 | no | `player_level` 0..20 |
+| `BAGS_25` | Bag habit | Open 25 Marble Bags | no | `bags_opened` 0..25 |
 
-## Stats (11)
+## Stats (12)
 
 Stats & Achievements > Stats. Set by the game client ("SetBy: client"), default 0, no max change limit.
 
@@ -41,13 +43,14 @@ Stats & Achievements > Stats. Set by the game client ("SetBy: client"), default 
 | `games_played` | INT | Games played | yes | Matches finished |
 | `games_won` | INT | Games won | yes | Matches won |
 | `marbles_captured` | INT | Marbles captured | yes | Marbles knocked out of the ring, all matches |
-| `bags_opened` | INT | Marble Bags opened | yes | Bags opened (coins earned in play only) |
+| `bags_opened` | INT | Marble Bags opened | yes | Bags opened (coins earned in play only); progress for BAGS_25 |
 | `marbles_owned` | INT | Marbles owned | no | Collectible marbles held now (melting lowers it); progress for COLLECTOR_25 |
 | `best_streak` | INT | Best win streak | yes | Longest run of wins; progress for STREAK_5 |
 | `daily_streak` | INT | Daily streak | no | Daily rewards claimed in a row now; progress for DAILY_7 |
 | `races_finished` | INT | Races finished | yes | Marble Mountain finishes |
 | `race_best_stars` | INT | Most stars in a run | yes | Most Marble Mountain stars in one run; progress for RACE_STARS |
 | `aura_points` | INT | Aura points | no | The aura status score (can fall) |
+| `player_level` | INT | Level | yes | ringer_core::progression::player_level from match stats; progress for LEVEL_20 |
 | `race_best_time` | FLOAT | Best Marble Mountain time | no | Seconds, best run (0 = none yet); the board keeps milliseconds |
 
 ## Leaderboards (5)
@@ -87,12 +90,13 @@ controller type are made in Steam's configurator and published as the official c
 ## Inventory (earned cosmetics only)
 
 Upload `itemdefs-earned.json` (Inventory Service > Item Definitions) after setting `appid` and the icon URLs.
-Nothing is sold, nothing is random, nothing is tradable or marketable. The game claims an item with
-AddPromoItem; that call is compiled in only with the `inventory-grants` feature.
+Nothing is sold, nothing is random, nothing is tradable or marketable. Every promo rule is `ach:<API>`: the game
+asks with AddPromoItem and Steam grants the item only if that achievement is unlocked, so a client claim is
+never trusted. The call is compiled in only with the `inventory-grants` feature.
 
 | itemdef | Marble | Promo rule | How it is earned |
 | --- | --- | --- | --- |
 | 2001 | Golden Taw | `ach:FULL_SWEEP` | Win a match 13 to 0 |
-| 2002 | Prism | `manual` | Reach level 20 |
+| 2002 | Prism | `ach:LEVEL_20` | Reach level 20 |
 | 2003 | Aurora | `ach:PHENOMENON_PULL` | Own a marble with a phenomenon inside |
-| 2004 | Comet | `manual` | Open 25 Marble Bags |
+| 2004 | Comet | `ach:BAGS_25` | Open 25 Marble Bags |

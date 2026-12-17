@@ -22,7 +22,7 @@ use steamworks::{
     AppId, CallbackHandle, ChatMemberStateChange, Client, FriendFlags, FriendState, GameLobbyJoinRequested,
     GameOverlayActivated, GameRichPresenceJoinRequested, Leaderboard, LeaderboardDataRequest,
     LeaderboardDisplayType, LeaderboardSortMethod, LobbyChatUpdate, LobbyDataUpdate, LobbyId, LobbyType,
-    LobbyKey, MicroTxnAuthorizationResponse, OverlayToStoreFlag, SteamId, StringFilter, StringFilterKind, TimelineEventClipPriority,
+    LobbyKey, OverlayToStoreFlag, SteamId, StringFilter, StringFilterKind, TimelineEventClipPriority,
     TimelineGameMode, UploadScoreMethod,
     networking_types::{NetworkingIdentity, SendFlags},
     sys,
@@ -118,10 +118,13 @@ impl SteamPlatform {
         }));
         let ev = events.clone();
         callbacks.push(client.register_callback(move |o: GameOverlayActivated| push(&ev, PlatformEvent::OverlayActive(o.active))));
-        let ev = events.clone();
-        callbacks.push(client.register_callback(move |m: MicroTxnAuthorizationResponse| {
-            push(&ev, PlatformEvent::MicroTxn { order: m.order_id, authorized: m.authorized })
-        }));
+        #[cfg(feature = "legacy-inventory")]
+        {
+            let ev = events.clone();
+            callbacks.push(client.register_callback(move |m: steamworks::MicroTxnAuthorizationResponse| {
+                push(&ev, PlatformEvent::MicroTxn { order: m.order_id, authorized: m.authorized })
+            }));
+        }
         // Accept P2P sessions only from members of a lobby we are in.
         let known = peers.clone();
         client.networking_messages().session_request_callback(move |req| {
@@ -571,14 +574,17 @@ impl Platform for SteamPlatform {
             r
         }
     }
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_drop(&self, generator_def: i32) -> RequestId {
         let r = self.id();
         self.start_inventory(r, |inv, h| unsafe { sys::SteamAPI_ISteamInventory_TriggerItemDrop(inv, h, generator_def) })
     }
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_consume(&self, item_id: u64, quantity: u32) -> RequestId {
         let r = self.id();
         self.start_inventory(r, |inv, h| unsafe { sys::SteamAPI_ISteamInventory_ConsumeItem(inv, h, item_id, quantity) })
     }
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_exchange(&self, generate: &[i32], destroy: &[u64]) -> RequestId {
         let r = self.id();
         let gen_qty = vec![1u32; generate.len()];

@@ -1,6 +1,7 @@
 //! Game events to Steam: achievement unlocks and progress, stats, leaderboard scores. The rules
 //! are the TS `platformFeatures.ts` ones, plus FULL_SWEEP/QUEST_DONE (already there) and the
-//! three Marble Mountain achievements from the Roblox play-store badges.
+//! three Marble Mountain achievements from the Roblox play-store badges, and LEVEL_20/BAGS_25
+//! (the Prism and Comet marbles' conditions, so their itemdefs can use `ach:` promo rules).
 //!
 //! The mapping functions are pure (they read ringer-core values and return [`Award`]s); an
 //! [`AwardTracker`] drops repeats so progress toasts and leaderboard uploads happen only when a
@@ -11,6 +12,7 @@ use std::collections::HashMap;
 use ringer_core::economy::{Wallet, melt_value};
 use ringer_core::flex;
 use ringer_core::forge::{Collectible, Effect, Tier, Wear, collectible_from_id};
+use ringer_core::progression::player_level;
 use ringer_core::race::{MEDALS, RunResult};
 use ringer_core::save::Progress;
 use ringer_core::{Match, TARGET_COUNT};
@@ -89,6 +91,13 @@ pub fn progress_changed(p: &Progress) -> Vec<Award> {
     if best >= 5 {
         out.push(Award::Unlock(c::STREAK_5));
     }
+    let level = player_level(s.played, s.won, s.captured).level;
+    out.push(Award::Stat(c::STAT_PLAYER_LEVEL, level as i32));
+    if level >= 20 {
+        out.push(Award::Unlock(c::LEVEL_20));
+    }
+    // Level 1 is everyone's start: no toast for it.
+    out.extend(progress_toward(c::LEVEL_20, level as u64).filter(|_| level > 1));
     out.extend(progress_toward(c::STREAK_5, best));
     if s.won > 0 {
         out.push(Award::Score { board: &c::BOARD_WINS, score: score_i32(s.won), details: vec![score_i32(s.played), score_i32(s.won), score_i32(best)] });
@@ -117,6 +126,7 @@ pub fn wallet_changed(w: &Wallet, held: &[Collectible]) -> Vec<Award> {
         (any(&|m| m.effect != Effect::None), c::PHENOMENON_PULL),
         (any(&|m| m.wear == Wear::Mint), c::MINT_PULL),
         (n >= 25, c::COLLECTOR_25),
+        (w.bags_opened >= 25, c::BAGS_25),
         (w.streak >= 7, c::DAILY_7),
         (w.sets.as_ref().is_some_and(|s| !s.is_empty()), c::BOOK_SET),
         (w.quests.as_ref().is_some_and(|q| q.list.iter().any(|e| e.claimed)), c::QUEST_DONE),
@@ -124,6 +134,7 @@ pub fn wallet_changed(w: &Wallet, held: &[Collectible]) -> Vec<Award> {
     out.extend(unlocks.iter().filter(|(yes, _)| *yes).map(|(_, a)| Award::Unlock(a)));
     out.extend(progress_toward(c::COLLECTOR_25, n));
     out.extend(progress_toward(c::DAILY_7, w.streak as u64));
+    out.extend(progress_toward(c::BAGS_25, w.bags_opened as u64));
 
     // Collection board: what everything held would melt for (TS `collectionScore`).
     let score: u64 = all.iter().map(|m| melt_value(m.tier, m.wear, m.shiny, m.effect)).sum();
@@ -267,7 +278,9 @@ mod tests {
         let a = progress_changed(&p);
         assert_eq!(unlocks(&a), [c::TOWER_CLEARED, c::STREAK_5]);
         // At the goal there is no progress toast: Steam unlocks it.
-        assert!(!a.iter().any(|x| matches!(x, Award::Progress { .. })));
+        assert!(!a.iter().any(|x| matches!(x, Award::Progress { achievement: c::STREAK_5, .. })));
+        assert!(a.contains(&Award::Stat(c::STAT_PLAYER_LEVEL, 3)));
+        assert!(a.contains(&Award::Progress { achievement: c::LEVEL_20, current: 3, max: 20 }));
     }
 
     #[test]
@@ -314,6 +327,7 @@ mod tests {
         let mut p = Progress::default();
         p.cleared.push("ember".into());
         p.stats.best_streak = Some(9);
+        p.stats.played = 1000; // 20 000 XP: level 20
         got.extend(unlocks(&progress_changed(&p)));
         let mut w = fresh_wallet();
         w.bags_opened = 30;

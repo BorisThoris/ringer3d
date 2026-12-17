@@ -207,6 +207,7 @@ pub enum PlatformEvent {
     OverlayActive(bool),
     /// Microtransaction approved or declined in the overlay. The TS build's coin packs only: the
     /// native Steam build sells nothing inside the game.
+    #[cfg(feature = "legacy-inventory")]
     MicroTxn { order: u64, authorized: bool },
 }
 
@@ -282,11 +283,16 @@ pub trait Platform: Send + Sync {
     /// Claim an earned item (AddPromoItem; Steam checks the itemdef's promo rule). On Steam this
     /// only calls Steam with the `inventory-grants` feature; otherwise it answers an error.
     fn inventory_grant(&self, def: i32) -> RequestId;
+    // The TS build's paid/random inventory (drops, bag exchanges, consuming, and the MicroTxn
+    // event) exists only with the `legacy-inventory` feature, off by default.
     /// TS-era: a playtime drop from a `playtimegenerator` itemdef. Not used by the native build.
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_drop(&self, generator_def: i32) -> RequestId;
     /// TS-era: spend an item. Not used by the native build.
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_consume(&self, item_id: u64, quantity: u32) -> RequestId;
     /// TS-era: bag opening and trade-ups by exchange recipe. Not used by the native build.
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_exchange(&self, generate: &[i32], destroy: &[u64]) -> RequestId;
 
     // Overlay

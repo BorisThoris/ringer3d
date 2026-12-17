@@ -1,42 +1,25 @@
-# Achievement icons: 256x256, one achieved and one locked (greyed) per achievement.
-# file <- existing art to start from ("needs art": nothing exists yet; no new art is made by this tool).
-FIRST_WIN.jpg <- origin/play-store:roblox/store/art/badge-firstWin.png
-FIRST_WIN_locked.jpg <- greyed achieved icon
-CLEAN_SWEEP.jpg <- needs art
-CLEAN_SWEEP_locked.jpg <- needs art
-ONLINE_WIN.jpg <- needs art
-ONLINE_WIN_locked.jpg <- needs art
-STREAK_5.jpg <- needs art
-STREAK_5_locked.jpg <- needs art
-TOWER_CLEARED.jpg <- origin/play-store:roblox/store/art/badge-towerTop.png
-TOWER_CLEARED_locked.jpg <- greyed achieved icon
-FIRST_BAG.jpg <- needs art
-FIRST_BAG_locked.jpg <- needs art
-LEGENDARY_PULL.jpg <- needs art
-LEGENDARY_PULL_locked.jpg <- needs art
-MYTHIC_PULL.jpg <- needs art
-MYTHIC_PULL_locked.jpg <- needs art
-SHINY_PULL.jpg <- needs art
-SHINY_PULL_locked.jpg <- needs art
-PHENOMENON_PULL.jpg <- needs art
-PHENOMENON_PULL_locked.jpg <- needs art
-MINT_PULL.jpg <- needs art
-MINT_PULL_locked.jpg <- needs art
-TRADE_UP.jpg <- needs art
-TRADE_UP_locked.jpg <- needs art
-BOOK_SET.jpg <- needs art
-BOOK_SET_locked.jpg <- needs art
-COLLECTOR_25.jpg <- needs art
-COLLECTOR_25_locked.jpg <- needs art
-DAILY_7.jpg <- needs art
-DAILY_7_locked.jpg <- needs art
-FULL_SWEEP.jpg <- origin/play-store:roblox/store/art/badge-sweep.png
-FULL_SWEEP_locked.jpg <- greyed achieved icon
-QUEST_DONE.jpg <- needs art
-QUEST_DONE_locked.jpg <- needs art
-RACE_FINISH.jpg <- origin/play-store:roblox/store/art/badge-raceFinish.png
-RACE_FINISH_locked.jpg <- greyed achieved icon
-RACE_GOLD.jpg <- origin/play-store:roblox/store/art/badge-raceGold.png
-RACE_GOLD_locked.jpg <- greyed achieved icon
-RACE_STARS.jpg <- origin/play-store:roblox/store/art/badge-raceStars.png
-RACE_STARS_locked.jpg <- greyed achieved icon
+# Achievement icons: 256x256 JPG, unlocked + locked (greyed), in project-media/steam-achievements/.
+# Made by `python3 scripts/achievement-icons/build.py` (reads achievements.json beside this file).
+# icon <- what is inside the frame
+FIRST_WIN.jpg, FIRST_WIN_locked.jpg <- Roblox badge origin/play-store:roblox/store/art/badge-firstWin.png
+CLEAN_SWEEP.jpg, CLEAN_SWEEP_locked.jpg <- drawn by script
+ONLINE_WIN.jpg, ONLINE_WIN_locked.jpg <- drawn by script
+STREAK_5.jpg, STREAK_5_locked.jpg <- drawn by script
+TOWER_CLEARED.jpg, TOWER_CLEARED_locked.jpg <- Roblox badge origin/play-store:roblox/store/art/badge-towerTop.png
+FIRST_BAG.jpg, FIRST_BAG_locked.jpg <- drawn by script
+LEGENDARY_PULL.jpg, LEGENDARY_PULL_locked.jpg <- drawn by script
+MYTHIC_PULL.jpg, MYTHIC_PULL_locked.jpg <- drawn by script
+SHINY_PULL.jpg, SHINY_PULL_locked.jpg <- drawn by script
+PHENOMENON_PULL.jpg, PHENOMENON_PULL_locked.jpg <- drawn by script
+MINT_PULL.jpg, MINT_PULL_locked.jpg <- drawn by script
+TRADE_UP.jpg, TRADE_UP_locked.jpg <- drawn by script
+BOOK_SET.jpg, BOOK_SET_locked.jpg <- drawn by script
+COLLECTOR_25.jpg, COLLECTOR_25_locked.jpg <- drawn by script
+DAILY_7.jpg, DAILY_7_locked.jpg <- drawn by script
+FULL_SWEEP.jpg, FULL_SWEEP_locked.jpg <- Roblox badge origin/play-store:roblox/store/art/badge-sweep.png
+QUEST_DONE.jpg, QUEST_DONE_locked.jpg <- drawn by script
+RACE_FINISH.jpg, RACE_FINISH_locked.jpg <- Roblox badge origin/play-store:roblox/store/art/badge-raceFinish.png
+RACE_GOLD.jpg, RACE_GOLD_locked.jpg <- Roblox badge origin/play-store:roblox/store/art/badge-raceGold.png
+RACE_STARS.jpg, RACE_STARS_locked.jpg <- Roblox badge origin/play-store:roblox/store/art/badge-raceStars.png
+LEVEL_20.jpg, LEVEL_20_locked.jpg <- drawn by script
+BAGS_25.jpg, BAGS_25_locked.jpg <- drawn by script

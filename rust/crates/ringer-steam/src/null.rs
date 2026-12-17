@@ -367,11 +367,13 @@ impl Platform for NullPlatform {
         self.answer(PlatformEvent::Inventory { request, result });
         request
     }
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_drop(&self, _: i32) -> RequestId {
         let request = self.id();
         self.answer(PlatformEvent::Inventory { request, result: Ok(Vec::new()) });
         request
     }
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_consume(&self, item_id: u64, quantity: u32) -> RequestId {
         let request = self.id();
         let result = {
@@ -388,6 +390,7 @@ impl Platform for NullPlatform {
         self.answer(PlatformEvent::Inventory { request, result });
         request
     }
+    #[cfg(feature = "legacy-inventory")]
     fn inventory_exchange(&self, _: &[i32], _: &[u64]) -> RequestId {
         let request = self.id();
         self.answer(PlatformEvent::Inventory { request, result: Err("no exchange recipes on the null platform".into()) });
@@ -442,7 +445,8 @@ mod tests {
     #[test]
     fn every_request_answers_on_the_next_poll() {
         let p = NullPlatform::default();
-        let reqs = [
+        #[allow(unused_mut)]
+        let mut reqs = vec![
             p.submit_score("b", BoardSpec::MOST, 1, true, &[]),
             p.fetch_scores("b", BoardScope::Global, 1, 10),
             p.lobby_create(LobbyKind::Public, 4),
@@ -450,10 +454,9 @@ mod tests {
             p.lobby_list(&LobbyQuery::new(2)),
             p.inventory_all(),
             p.inventory_grant(2001),
-            p.inventory_drop(900),
-            p.inventory_consume(1, 1),
-            p.inventory_exchange(&[1], &[2]),
         ];
+        #[cfg(feature = "legacy-inventory")]
+        reqs.extend([p.inventory_drop(900), p.inventory_consume(1, 1), p.inventory_exchange(&[1], &[2])]);
         let ids: BTreeSet<RequestId> = p
             .poll()
             .into_iter()

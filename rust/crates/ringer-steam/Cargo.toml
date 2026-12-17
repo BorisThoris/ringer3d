@@ -13,6 +13,9 @@ steam = ["dep:steamworks"]
 # Let `inventory_grant` call ISteamInventory::AddPromoItem. Off until the earned itemdefs
 # (docs/steam/itemdefs-earned.json) are live on the partner site.
 inventory-grants = ["steam"]
+# The TS build's paid/random inventory: playtime drops, exchange recipes (bags, trade-ups),
+# consuming items and the MicroTxn event. Off: the native Steam build is earned-only.
+legacy-inventory = []
 
 [dependencies]
 # Game rules the awards map from (achievement conditions, race results, save keys).

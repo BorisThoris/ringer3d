@@ -58,9 +58,11 @@ pub const QUEST_DONE: &str = "QUEST_DONE";
 pub const RACE_FINISH: &str = "RACE_FINISH";
 pub const RACE_GOLD: &str = "RACE_GOLD";
 pub const RACE_STARS: &str = "RACE_STARS";
+pub const LEVEL_20: &str = "LEVEL_20";
+pub const BAGS_25: &str = "BAGS_25";
 
 /// Every achievement, in the order the partner site lists them.
-pub const ACHIEVEMENTS: [Achievement; 20] = [
+pub const ACHIEVEMENTS: [Achievement; 22] = [
     with_art(ach(FIRST_WIN, "First knuckle", "Win your first match"), "origin/play-store:roblox/store/art/badge-firstWin.png"),
     ach(CLEAN_SWEEP, "Clean sweep", "Win a match without your opponent capturing a marble"),
     ach(ONLINE_WIN, "Ringer abroad", "Win an online match"),
@@ -85,6 +87,9 @@ pub const ACHIEVEMENTS: [Achievement; 20] = [
         STAT_RACE_BEST_STARS,
         24,
     ),
+    // The two earned marbles no TS achievement matched (Prism, Comet): their itemdefs' promo rules.
+    with_progress(ach(LEVEL_20, "Marble Master", "Reach level 20"), STAT_PLAYER_LEVEL, 20),
+    with_progress(ach(BAGS_25, "Bag habit", "Open 25 Marble Bags"), STAT_BAGS_OPENED, 25),
 ];
 
 pub fn achievement(api: &str) -> Option<&'static Achievement> {
@@ -120,23 +125,25 @@ pub const STAT_RACES_FINISHED: &str = "races_finished";
 pub const STAT_RACE_BEST_STARS: &str = "race_best_stars";
 pub const STAT_AURA: &str = "aura_points";
 pub const STAT_RACE_BEST_TIME: &str = "race_best_time";
+pub const STAT_PLAYER_LEVEL: &str = "player_level";
 
 const fn int(api: &'static str, name: &'static str, increment_only: bool, desc: &'static str) -> Stat {
     Stat { api, name, kind: StatKind::Int, increment_only, desc }
 }
 
 /// The first five are the TS game's; the rest are new with the native build.
-pub const STATS: [Stat; 11] = [
+pub const STATS: [Stat; 12] = [
     int(STAT_GAMES_PLAYED, "Games played", true, "Matches finished"),
     int(STAT_GAMES_WON, "Games won", true, "Matches won"),
     int(STAT_MARBLES_CAPTURED, "Marbles captured", true, "Marbles knocked out of the ring, all matches"),
-    int(STAT_BAGS_OPENED, "Marble Bags opened", true, "Bags opened (coins earned in play only)"),
+    int(STAT_BAGS_OPENED, "Marble Bags opened", true, "Bags opened (coins earned in play only); progress for BAGS_25"),
     int(STAT_MARBLES_OWNED, "Marbles owned", false, "Collectible marbles held now (melting lowers it); progress for COLLECTOR_25"),
     int(STAT_BEST_STREAK, "Best win streak", true, "Longest run of wins; progress for STREAK_5"),
     int(STAT_DAILY_STREAK, "Daily streak", false, "Daily rewards claimed in a row now; progress for DAILY_7"),
     int(STAT_RACES_FINISHED, "Races finished", true, "Marble Mountain finishes"),
     int(STAT_RACE_BEST_STARS, "Most stars in a run", true, "Most Marble Mountain stars in one run; progress for RACE_STARS"),
     int(STAT_AURA, "Aura points", false, "The aura status score (can fall)"),
+    int(STAT_PLAYER_LEVEL, "Level", true, "ringer_core::progression::player_level from match stats; progress for LEVEL_20"),
     Stat { api: STAT_RACE_BEST_TIME, name: "Best Marble Mountain time", kind: StatKind::Float, increment_only: false, desc: "Seconds, best run (0 = none yet); the board keeps milliseconds" },
 ];
 
@@ -312,9 +319,9 @@ pub const ACTION_SETS: [ActionSet; 3] = [SET_RING, SET_RACE, SET_MENU];
 // ---- Steam Inventory: earned cosmetics only ----
 
 /// An earned named marble as a Steam item. Never sold, never random, not tradable or marketable,
-/// so it carries no money value. `promo` is the itemdef's promo rule: `ach:<API>` lets Steam check
-/// the unlock itself; `manual` means the game claims it (AddPromoItem) once `ringer_core::premium`
-/// says it is earned.
+/// so it carries no money value. `promo` is the itemdef's promo rule, always `ach:<API>`: the game
+/// asks (AddPromoItem) and Steam grants only if that achievement is unlocked on the account, so a
+/// client claim is never trusted on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EarnedItem {
     pub def: i32,
@@ -327,12 +334,12 @@ pub struct EarnedItem {
 pub const EARNED_ITEMS: [EarnedItem; 4] = [
     // "Win a match 13 to 0" = capture all 13, the FULL_SWEEP achievement.
     EarnedItem { def: 2001, marble: "gold", promo: "ach:FULL_SWEEP" },
-    // "Reach level 20": no achievement matches, so the game claims it.
-    EarnedItem { def: 2002, marble: "prism", promo: "manual" },
+    // "Reach level 20" = LEVEL_20.
+    EarnedItem { def: 2002, marble: "prism", promo: "ach:LEVEL_20" },
     // "Own a marble with a phenomenon inside" = PHENOMENON_PULL.
     EarnedItem { def: 2003, marble: "aurora", promo: "ach:PHENOMENON_PULL" },
-    // "Open 25 Marble Bags": no achievement matches, so the game claims it.
-    EarnedItem { def: 2004, marble: "comet", promo: "manual" },
+    // "Open 25 Marble Bags" = BAGS_25.
+    EarnedItem { def: 2004, marble: "comet", promo: "ach:BAGS_25" },
 ];
 
 pub fn earned_item(marble: &str) -> Option<&'static EarnedItem> {
