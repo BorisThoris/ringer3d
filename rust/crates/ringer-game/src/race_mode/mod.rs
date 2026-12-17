@@ -17,11 +17,13 @@
 //! person leaves; everything race mode spawns carries [`RaceEntity`] and goes when it closes.
 //! `--mode race` (web: `?mode=race`) runs it on its own via [`run`].
 
+pub mod audio;
 pub mod autoplay;
 pub mod controls;
 pub mod core;
 pub mod course;
 pub mod hud;
+pub mod signs;
 pub mod store;
 pub mod view;
 
@@ -69,7 +71,7 @@ impl Plugin for RaceModePlugin {
         if !app.world().contains_resource::<FxClock>() {
             app.insert_resource(FxClock { t: 0.0, fixed: false });
         }
-        app.add_plugins((RaceCorePlugin, view::RaceViewPlugin, controls::RaceControlsPlugin, hud::RaceHudPlugin));
+        app.add_plugins((RaceCorePlugin, view::RaceViewPlugin, controls::RaceControlsPlugin, hud::RaceHudPlugin, audio::RaceAudioPlugin));
         if self.autoplay {
             app.add_plugins(autoplay::RaceAutoplayPlugin);
         }
@@ -96,11 +98,14 @@ pub fn run(cfg: crate::Config) {
                 .set(asset)
                 .set(render)
                 .set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() })
-                .disable::<bevy::winit::WinitPlugin>(),
+                .disable::<bevy::winit::WinitPlugin>()
+                .disable::<bevy::audio::AudioPlugin>(),
         )
         .add_plugins(ScheduleRunnerPlugin::run_loop(Duration::ZERO));
     } else {
-        app.add_plugins(DefaultPlugins.set(asset).set(render).set(WindowPlugin {
+        // Bevy's AudioPlugin opens the output device: never in automated runs (as lib.rs).
+        let quiet = cfg.automated() || !cfg.audio;
+        let plugins = DefaultPlugins.set(asset).set(render).set(WindowPlugin {
             primary_window: Some(Window {
                 title: "Ringer 3D: Marble Mountain".into(),
                 canvas: Some("#bevy".into()),
@@ -110,7 +115,12 @@ pub fn run(cfg: crate::Config) {
                 ..default()
             }),
             ..default()
-        }));
+        });
+        if quiet {
+            app.add_plugins(plugins.disable::<bevy::audio::AudioPlugin>());
+        } else {
+            app.add_plugins(plugins);
+        }
     }
     let autoplay = cfg.autoplay || offscreen;
     let marble = std::env::var("RINGER_RACE_MARBLE").unwrap_or_else(|_| "ember".into());

@@ -12,7 +12,7 @@ use bevy::math::{Quat, Vec3};
 use ringer_core::{maps::ArenaId, rng::Rng};
 
 use super::fracture::{Part, Shape, Style};
-use super::world::{DebrisWorld, ObjId, Recipe};
+use super::world::{DebrisWorld, JointKind, ObjId, Recipe};
 
 /// The kinds of prop set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -236,51 +236,51 @@ pub fn spawn_set(w: &mut DebrisWorld, s: &PropSet, at: Vec3, seed: u32, set_id: 
     ids
 }
 
-/// The jointed mannequin: a stand, hips, chest, head and four limbs on springy ball joints.
-/// Limbs snap off at their joints on a hard hit; the chest shatters on a harder one.
+/// The jointed mannequin: a heavy stand (base, pole and hips in one), a chest and head held
+/// stiff, and arms on free ball joints that dangle and swing. A knock rocks the whole figure
+/// on its base; a hard hit snaps the head and arms off and shatters the chest.
 fn mannequin(w: &mut DebrisWorld, s: &PropSet, at: Vec3, face: Quat, seed: u32, set_id: u32, fine: usize) -> Vec<ObjId> {
     let k = s.scale;
-    let (wood, dark, stand) = (s.colors[0], s.colors[1], s.colors[2]);
+    let (wood, dark, stand_c) = (s.colors[0], s.colors[1], s.colors[2]);
     let mut ids = Vec::new();
-    let mut part = |w: &mut DebrisWorld, shape: Shape, color: u32, local: Vec3, dv: Option<f32>, density: f32, salt: u32| -> Option<ObjId> {
-        let kit = w.kit(&Recipe { parts: vec![Part { shape, offset: Vec3::ZERO, color }], fine: fine.min(6), coarse: 2, style: Style::Chunks, seed: seed.wrapping_add(salt) });
+    let mut part = |w: &mut DebrisWorld, parts: Vec<Part>, local: Vec3, dv: Option<f32>, density: f32, salt: u32| -> Option<ObjId> {
+        let kit = w.kit(&Recipe { parts, fine: fine.min(6), coarse: 2, style: Style::Chunks, seed: seed.wrapping_add(salt) });
         let mass = kit.volume * density;
         let id = w.place(kit, at + face * local, face, density, dv.map(|dv| break_force(mass, dv)), set_id)?;
         ids.push(id);
         Some(id)
     };
+    let one = |shape: Shape, color: u32| vec![Part { shape, offset: Vec3::ZERO, color }];
     let limb = |r: f32, len: f32| Shape::Prism { sides: 6, r, hh: len / 2.0 };
     let base_h = 0.05 * k;
-    let Some(base) = part(w, Shape::Prism { sides: 10, r: 0.22 * k, hh: base_h }, stand, Vec3::new(0.0, base_h, 0.0), None, 3.0, 1) else { return ids };
     let pole_len = 0.32 * k;
-    let pole_y = base_h * 2.0 + pole_len / 2.0;
-    let Some(pole) = part(w, limb(0.025 * k, pole_len), dark, Vec3::new(0.0, pole_y, 0.0), None, 1.0, 2) else { return ids };
-    let hip_y = pole_y + pole_len / 2.0 + 0.06 * k;
-    let Some(hips) = part(w, Shape::Box(Vec3::new(0.11, 0.06, 0.07) * k), wood, Vec3::new(0.0, hip_y, 0.0), None, WOOD, 3) else { return ids };
-    let chest_y = hip_y + 0.06 * k + 0.17 * k;
-    let Some(chest) = part(w, Shape::Box(Vec3::new(0.13, 0.15, 0.08) * k), wood, Vec3::new(0.0, chest_y, 0.0), Some(7.0), WOOD, 4) else { return ids };
-    let head_y = chest_y + 0.15 * k + 0.13 * k;
-    let head = part(w, Shape::Prism { sides: 8, r: 0.09 * k, hh: 0.1 * k }, wood, Vec3::new(0.0, head_y, 0.0), None, WOOD, 5);
+    let hip_y = base_h * 2.0 + pole_len + 0.06 * k;
+    // The stand, in its own frame with the origin on the ground.
+    let stand = vec![
+        Part { shape: Shape::Prism { sides: 10, r: 0.24 * k, hh: base_h }, offset: Vec3::new(0.0, base_h, 0.0), color: stand_c },
+        Part { shape: limb(0.025 * k, pole_len), offset: Vec3::new(0.0, base_h * 2.0 + pole_len / 2.0, 0.0), color: dark },
+        Part { shape: Shape::Box(Vec3::new(0.11, 0.06, 0.07) * k), offset: Vec3::new(0.0, hip_y, 0.0), color: wood },
+    ];
+    let Some(stand) = part(w, stand, Vec3::ZERO, None, 2.5, 1) else { return ids };
+    let chest_y = hip_y + 0.06 * k + 0.155 * k;
+    let Some(chest) = part(w, one(Shape::Box(Vec3::new(0.13, 0.15, 0.08) * k), wood), Vec3::new(0.0, chest_y, 0.0), Some(8.0), WOOD, 4) else { return ids };
+    let head_y = chest_y + 0.15 * k + 0.105 * k;
+    let head = part(w, one(Shape::Prism { sides: 8, r: 0.09 * k, hh: 0.1 * k }, wood), Vec3::new(0.0, head_y, 0.0), None, WOOD, 5);
     let arm_len = 0.3 * k;
     let shoulder_y = chest_y + 0.12 * k;
-    let arm_x = 0.13 * k + 0.035 * k;
-    // The stand's pole is its leg (a drawing mannequin); the arms hang from the shoulders.
-    let arm_l = part(w, limb(0.032 * k, arm_len), wood, Vec3::new(-arm_x, shoulder_y - arm_len / 2.0, 0.0), None, WOOD, 6);
-    let arm_r = part(w, limb(0.032 * k, arm_len), wood, Vec3::new(arm_x, shoulder_y - arm_len / 2.0, 0.0), None, WOOD, 7);
-    let arms = [arm_l, arm_r];
-    let wj = |w: &mut DebrisWorld, a: Option<ObjId>, b: Option<ObjId>, y: f32, x: f32, stiff: f32, limit: f32| {
-        if let (Some(a), Some(b)) = (a, b) {
-            w.joint(a, b, at + face * Vec3::new(x, y, 0.0), stiff, stiff * 0.12, limit);
+    let arm_x = 0.13 * k + 0.036 * k;
+    let arm_l = part(w, one(limb(0.032 * k, arm_len), wood), Vec3::new(-arm_x, shoulder_y - arm_len / 2.0, 0.0), None, WOOD, 6);
+    let arm_r = part(w, one(limb(0.032 * k, arm_len), wood), Vec3::new(arm_x, shoulder_y - arm_len / 2.0, 0.0), None, WOOD, 7);
+    let mut wj = |a: ObjId, b: Option<ObjId>, y: f32, x: f32, kind: JointKind, limit: f32| {
+        if let Some(b) = b {
+            w.joint(a, b, at + face * Vec3::new(x, y, 0.0), kind, limit);
         }
     };
-    // Stand, pole, hips: stiff (it sways back). Neck and shoulders: limbs come off.
-    wj(w, Some(base), Some(pole), base_h * 2.0, 0.0, 60.0, 400.0);
-    wj(w, Some(pole), Some(hips), hip_y - 0.06 * k, 0.0, 30.0, 300.0);
-    wj(w, Some(hips), Some(chest), hip_y + 0.06 * k, 0.0, 20.0, 160.0);
-    wj(w, Some(chest), head, chest_y + 0.15 * k, 0.0, 6.0, 40.0);
-    for (i, sx) in [-1.0f32, 1.0].into_iter().enumerate() {
-        wj(w, Some(chest), arms[i], shoulder_y, sx * arm_x, 3.0, 30.0);
-    }
+    // Limits (N) well above the parts' own weight (grams at g = 30) and well below a marble hit.
+    wj(stand, Some(chest), hip_y + 0.06 * k, 0.0, JointKind::Fixed, 6.0);
+    wj(chest, head, chest_y + 0.15 * k, 0.0, JointKind::Fixed, 1.5);
+    wj(chest, arm_l, shoulder_y, -arm_x, JointKind::Ball, 1.0);
+    wj(chest, arm_r, shoulder_y, arm_x, JointKind::Ball, 1.0);
     ids
 }
 

@@ -248,7 +248,8 @@ fn build_scene(
     let water = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.15, reflectance: 0.4, alpha_mode: AlphaMode::Blend, cull_mode: None, ..default() });
     let clouds = mats.add(StandardMaterial { base_color: Color::linear_rgb(1.15, 1.15, 1.2), unlit: true, ..default() });
     let fx = fx.map(|f| *f).unwrap_or_default();
-    let CourseGeo { track, ink: ink_geo, glow: glow_geo, land, water: water_geo, clouds: cloud_geo } = cg;
+    let CourseGeo { track, ink: ink_geo, glow: glow_geo, land, water: water_geo, clouds: cloud_geo, labels } = cg;
+    super::signs::spawn_labels(&mut commands, &labels, &mut meshes, &mut mats, &mut images);
     commands.spawn((Mesh3d(meshes.add(track.mesh())), MeshMaterial3d(lit_mat), RaceEntity));
     if fx.ink {
         commands.spawn((Mesh3d(meshes.add(ink_geo.mesh())), MeshMaterial3d(ink.clone()), NotShadowCaster, RaceEntity));

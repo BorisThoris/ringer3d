@@ -462,7 +462,7 @@ fn update_hud(
         Query<(&mut Visibility, &mut Node), With<StickKnob>>,
     )>,
     mut dots: Query<(&RailDot, &mut Node, &mut ImageNode), (Without<StickRing>, Without<StickKnob>)>,
-    mut icon: Query<&mut ImageNode, With<ResultIcon>>,
+    mut icon: Query<&mut ImageNode, (With<ResultIcon>, Without<RailDot>)>,
 ) {
     let (Some(run), Some(art), Some(mut toast)) = (run, art, toast) else { return };
     let course = Course::get();

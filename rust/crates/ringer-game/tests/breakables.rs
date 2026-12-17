@@ -170,26 +170,32 @@ fn the_mannequin_wobbles_and_comes_apart() {
     let mut w = DebrisWorld::new(Caps::high(false));
     let s = PropSet { kind: PropKind::Mannequin, colors: [0xd9b38c, 0xc49a6c, 0x8a5634, 0x5a3a22], scale: 1.0 };
     let ids = spawn_set(&mut w, &s, Vec3::new(10.0, 0.0, 0.0), 5, 1, 9);
-    let top = |w: &DebrisWorld| ids.iter().filter_map(|id| w.pose(*id)).map(|p| p.0.y).fold(0.0, f32::max);
-    let h0 = top(&w);
+    // stand, chest, head, arms
+    assert_eq!(ids.len(), 5);
+    let head = ids[2];
+    let h0 = w.pose(head).unwrap().0.y;
     let joints = w.joints_alive();
-    assert!(joints >= 5);
-    // A nudge: it sways and stays up.
-    w.impact(Vec3::new(9.6, 0.9, 0.0), Vec3::new(1.2, 0.0, 0.0), 0.6);
-    for _ in 0..180 {
+    assert_eq!(joints, 4);
+    // A nudge on the chest: it sways and stays up, nothing breaks.
+    w.impact(Vec3::new(9.7, 0.85, 0.0), Vec3::new(0.8, 0.0, 0.0), 0.35);
+    let mut lowest = h0;
+    for _ in 0..240 {
         w.begin_frame();
         w.step();
+        lowest = lowest.min(w.pose(head).map(|p| p.0.y).unwrap_or(0.0));
     }
-    let h1 = top(&w);
-    println!("mannequin top {h0:.3} -> {h1:.3} after a nudge; {:?}", w.stats);
-    assert!(h1 > h0 * 0.8, "it fell over from a nudge ({h0} -> {h1})");
+    let h1 = w.pose(head).unwrap().0.y;
+    println!("mannequin head {h0:.3} -> lowest {lowest:.3} -> {h1:.3} after a nudge; {:?}", w.stats);
+    assert_eq!(w.stats.breaks + w.stats.joints_snapped, 0, "a nudge broke it");
+    assert!(h1 > h0 * 0.85, "it fell over from a nudge ({h0} -> {h1})");
     // A marble at speed through the chest.
     for f in 0..90 {
         w.begin_frame();
         let x = 7.0 + f as f32 * 0.25;
-        w.set_marbles(&[(1, Vec3::new(x, 0.95, 0.0), 0.21)]);
+        w.set_marbles(&[(1, Vec3::new(x, 0.85, 0.0), 0.21)]);
         w.step();
     }
     println!("after the hit: {:?}, joints {} of {joints}", w.stats, w.joints_alive());
     assert!(w.stats.joints_snapped + w.stats.breaks > 0, "a hard hit took nothing off");
+    assert!(w.joints_alive() < joints);
 }

@@ -335,7 +335,7 @@ impl DebrisWorld {
             let cb = ColliderBuilder::convex_hull(&pts).unwrap_or_else(|| ColliderBuilder::ball(0.05));
             let mut cb = cb.density(density).friction(0.7).restitution(0.12).collision_groups(Self::debris_groups()).user_data(id as u128);
             if role == Role::Intact {
-                cb = cb.active_events(ActiveEvents::CONTACT_FORCE_EVENTS).contact_force_event_threshold(break_force * 0.5);
+                cb = cb.active_events(ActiveEvents::CONTACT_FORCE_EVENTS).contact_force_event_threshold(break_force * 0.9);
             }
             self.w.insert_collider(cb.build(), Some(body));
         }
@@ -361,24 +361,20 @@ impl DebrisWorld {
         Some(self.insert(role, Pose::from_parts(rv(at), rq(rot)), &hulls, mesh, Some(kit), density, break_force.unwrap_or(f32::INFINITY), f32::INFINITY, set, true))
     }
 
-    /// Join two objects at a world point with a springy ball joint (it sways back toward how it
-    /// was placed). `limit`: the force that snaps it (a limb comes off).
-    pub fn joint(&mut self, a: ObjId, b: ObjId, at: Vec3, stiffness: f32, damping: f32, limit: f32) -> Option<ImpulseJointHandle> {
+    /// Join two objects at a world point. `Fixed`: held as placed (stiff); `Ball`: free to
+    /// swing (a dangling limb). `limit`: the force (N) that snaps it (a limb comes off).
+    pub fn joint(&mut self, a: ObjId, b: ObjId, at: Vec3, kind: JointKind, limit: f32) -> Option<ImpulseJointHandle> {
         let (ba, bb) = (self.objs.get(&a)?.body, self.objs.get(&b)?.body);
         let (pa, pb) = (*self.w.bodies[ba].position(), *self.w.bodies[bb].position());
         let la = pa.inverse_transform_point(rv(at));
         let lb = pb.inverse_transform_point(rv(at));
-        let mut j = SphericalJointBuilder::new().local_anchor1(la).local_anchor2(lb).contacts_enabled(false);
-        for ax in [JointAxis::AngX, JointAxis::AngY, JointAxis::AngZ] {
-            j = j.motor_position(ax, 0.0, stiffness, damping);
-        }
-        let mut data = j.build().data;
-        // The motors hold the rest pose: the relative rotation as placed.
-        let rel = pa.rotation.inverse() * pb.rotation;
-        data.local_frame1.rotation = rel;
-        data.local_frame2.rotation = Rotation::IDENTITY;
-        data.local_frame1.translation = la;
-        data.local_frame2.translation = lb;
+        let mut data = match kind {
+            JointKind::Fixed => FixedJointBuilder::new().contacts_enabled(false).build().data,
+            JointKind::Ball => SphericalJointBuilder::new().contacts_enabled(false).build().data,
+        };
+        // Frames that coincide as placed: the rest pose is the pose they were stood in.
+        data.local_frame1 = Pose::from_parts(la, pa.rotation.inverse() * pb.rotation);
+        data.local_frame2 = Pose::from_parts(lb, Rotation::IDENTITY);
         let h = self.w.insert_impulse_joint(ba, bb, data);
         self.joints.push(BreakJoint { joint: h, limit });
         Some(h)
@@ -464,9 +460,13 @@ impl DebrisWorld {
                 }
                 let id = id as ObjId;
                 let Some(o) = self.objs.get(&id) else { continue };
-                if o.role == Role::Intact && force >= o.break_force && !self.pending.iter().any(|p| p.0 == id) {
+                // A marble breaks at the limit; a knock from a neighbour or the ground needs more
+                // (so a settling stack or a springy joint does not crush its own parts).
+                let by_marble = self.w.colliders.get(other).is_some_and(|c| c.user_data >= MARBLE_TAG);
+                let limit = if by_marble { o.break_force } else { o.break_force * 2.5 };
+                if o.role == Role::Intact && force >= limit && !self.pending.iter().any(|p| p.0 == id) {
                     let from = self.w.colliders.get(other).map(|c| bv(c.position().translation)).unwrap_or(Vec3::ZERO);
-                    self.pending.push_back((id, from, force / o.break_force));
+                    self.pending.push_back((id, from, force / limit));
                 }
             }
         }
@@ -703,6 +703,12 @@ impl DebrisWorld {
     pub fn take_cracks(&mut self) -> Vec<Crack> {
         std::mem::take(&mut self.cracks)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JointKind {
+    Fixed,
+    Ball,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -113,7 +113,22 @@ impl Plugin for NavPlugin {
                     .after(crate::session::SessionSet)
                     .run_if(resource_exists::<Messages<MenuNav>>),
             )
+            .add_systems(PreUpdate, hold_shell_keys)
             .add_systems(PostUpdate, outline);
+    }
+}
+
+/// While a field of ours has the keyboard, the shell's widget navigation pauses (its WASD,
+/// Backspace and Escape would otherwise move focus or leave the screen mid-word).
+fn hold_shell_keys(entry: Res<TextEntry>, focus: Option<ResMut<crate::ui::UiFocus>>, mut held: Local<bool>) {
+    let Some(mut focus) = focus else { return };
+    let typing = entry.active.as_ref().is_some_and(|r| !r.done);
+    if typing && !focus.editing {
+        focus.editing = true;
+        *held = true;
+    } else if !typing && *held {
+        focus.editing = false;
+        *held = false;
     }
 }
 

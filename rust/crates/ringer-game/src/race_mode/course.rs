@@ -17,6 +17,7 @@ use bevy::{
 use ringer_core::race::{Course, Frame, Path, PathId, track};
 use ringer_core::rng::Rng;
 
+use super::signs::Label;
 use crate::field::lin;
 
 /// Frames per mesh segment (8 studs), as RaceWorld's SEG.
@@ -220,6 +221,70 @@ pub struct CourseGeo {
     pub water: Geo,
     /// Clouds (soft, unlit-ish white).
     pub clouds: Geo,
+    /// Words: section signs and gate banner text (signs.rs draws them).
+    pub labels: Vec<Label>,
+}
+
+/// The horizontal direction a marble running along `f` sees as its right.
+fn viewer_right(f: &Frame) -> Vec3 {
+    let t = Vec3::new(f.tx as f32, 0.0, f.tz as f32).normalize_or(Vec3::X);
+    t.cross(Vec3::Y).normalize_or(Vec3::Z)
+}
+
+/// A label `half_h` tall (half), as wide as its text, no wider than `max_half_w`.
+fn label(text: &str, center: Vec3, right: Vec3, half_h: f32, max_half_w: f32, fg: [u8; 3], bg: Option<[u8; 3]>) -> Label {
+    let a = super::signs::aspect(text);
+    let mut half = Vec2::new(half_h * a, half_h);
+    if half.x > max_half_w {
+        half *= max_half_w / half.x;
+    }
+    Label { text: text.to_string(), center, right, up: Vec3::Y, half, fg, bg }
+}
+
+/// A roadside board announcing a section, standing just past the right-hand edge, facing the
+/// marble coming down the track.
+fn section_sign(cg: &mut CourseGeo, f0: &Frame, name: &str) {
+    let f = upright(f0);
+    let side = viewer_right(&f);
+    let t = side.cross(Vec3::Y).normalize_or(Vec3::Z) * -1.0;
+    let l = label(name, Vec3::ZERO, side, 2.0, 22.0, [255, 255, 255], None);
+    let (hw, hh) = (l.half.x + 1.2, l.half.y + 1.0);
+    let c = at(&f, 0.0, 0.0) + side * ((f.w / 2.0) as f32 + 3.0 + hw) + Vec3::Y * 9.0;
+    let col = theme(name)[2];
+    cg.track.obox(c, side * hw, Vec3::Y * hh, t * 0.35, col);
+    cg.ink.obox(c, side * (hw + 0.35), Vec3::Y * (hh + 0.35), t * 0.6, [0.0; 4]);
+    for e in [-1.0f32, 1.0] {
+        let base = c + side * e * (hw - 1.5) - Vec3::Y * 22.0;
+        cg.track.prism(base, 0.5, 22.0 - hh, 6, rgb(240, 240, 245));
+        cg.ink.prism(base - Vec3::Y * 0.2, 0.75, 22.0 - hh + 0.2, 6, [0.0; 4]);
+    }
+    cg.labels.push(Label { center: c - t * 0.5, ..l });
+}
+
+/// A sign where each section begins (on any path), a little way in so it's ahead of the
+/// camera; before the tunnel mouth rather than inside it.
+fn section_signs(cg: &mut CourseGeo, course: &Course, path: &Path) {
+    let fs = &path.frames;
+    for i in 0..fs.len() {
+        let starts = i == 0 || fs[i - 1].section != fs[i].section;
+        if !starts || fs[i].section == "Finish" {
+            continue;
+        }
+        let s0 = i as f64 * track::STEP;
+        let mut s = (s0 + 24.0).min(path.length);
+        if path.frame(s).roof {
+            s = (s0 - 16.0).max(0.0);
+        }
+        // A branch starts on the main path's floor: the sign goes where it has its own.
+        while on_main(course, path, &path.frame(s)) && s < (s0 + 120.0).min(path.length) {
+            s += 8.0;
+        }
+        let f = path.frame(s);
+        if on_main(course, path, &f) {
+            continue;
+        }
+        section_sign(cg, &f, fs[i].section);
+    }
 }
 
 /// Whether a branch frame lies on the main path's floor (where it leaves and rejoins): only the
@@ -320,7 +385,7 @@ fn build_path(cg: &mut CourseGeo, course: &Course, path: &Path) {
     }
 }
 
-fn gate(cg: &mut CourseGeo, f0: &Frame, color: Rgba, big: bool, finish: bool) {
+fn gate(cg: &mut CourseGeo, f0: &Frame, color: Rgba, big: bool, finish: bool, text: &str, plate: [u8; 3]) {
     let f = upright(f0);
     // Banners clear the chase camera (7 + 0.02 x speed studs up, about 9-11 at race pace).
     let h = if big { 24.0 } else { 19.0 };
@@ -352,6 +417,10 @@ fn gate(cg: &mut CourseGeo, f0: &Frame, color: Rgba, big: bool, finish: bool) {
         cg.track.obox(c, r * (half_w - 1.0), u * 0.35, t * 0.35, white);
     }
     cg.ink.obox(c, r * (half_w + 0.35), u * (bh + 0.35), t * 0.55, [0.0; 4]);
+    // The banner's words, on a plate in its colour, facing the oncoming marble.
+    let vr = viewer_right(&f);
+    let toward = vr.cross(Vec3::Y).normalize_or(Vec3::Z);
+    cg.labels.push(label(text, c + toward * 0.6, vr, bh * 0.8, half_w - 1.0, [255, 255, 255], Some(plate)));
     if big {
         // A chequered band on the floor.
         for k in 0..10 {
@@ -406,11 +475,14 @@ pub fn build_course(cg: &mut CourseGeo) {
         build_path(cg, course, course.path(id));
     }
     let main = course.path(PathId::Main);
-    gate(cg, &main.frame(course.checkpoints[0] + 6.0), rgb(70, 200, 120), true, false);
-    for &cp in &course.checkpoints[1..] {
-        gate(cg, &main.frame(cp), rgb(70, 160, 255), false, false);
+    gate(cg, &main.frame(course.checkpoints[0] + 6.0), rgb(70, 200, 120), true, false, "START", [70, 200, 120]);
+    for (k, &cp) in course.checkpoints[1..].iter().enumerate() {
+        gate(cg, &main.frame(cp), rgb(70, 160, 255), false, false, &format!("CHECKPOINT {}", k + 1), [70, 160, 255]);
     }
-    gate(cg, &main.frame(course.finish), rgb(255, 80, 120), true, true);
+    gate(cg, &main.frame(course.finish), rgb(255, 80, 120), true, true, "FINISH", [30, 30, 40]);
+    for id in PathId::ORDER {
+        section_signs(cg, course, course.path(id));
+    }
     // The start deck at the summit.
     let s0 = main.frame(0.0);
     let c = at(&s0, 0.0, -2.0) - fwd(&s0) * 20.0;

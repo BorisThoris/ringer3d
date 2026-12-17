@@ -337,7 +337,7 @@ fn rebuild(
         .spawn((
             Root,
             Node { position_type: PositionType::Absolute, width: Val::Percent(100.0), height: Val::Percent(100.0), flex_direction: FlexDirection::Column, padding: UiRect::all(Val::Px(18.0)), row_gap: Val::Px(12.0), ..default() },
-            ImageNode { image: kit.backdrop.clone(), ..default() },
+            ImageNode { image: kit.backdrop.clone(), image_mode: bevy::ui::widget::NodeImageMode::Stretch, ..default() },
             GlobalZIndex(20),
         ))
         .id();
@@ -400,7 +400,8 @@ fn tab_bag(c: &mut Commands, kit: &Kit, art: &RevealArt, parent: Entity, eco: &E
         let b = button(c, kit, &kit.orange, &format!("Open for {BAG_PRICE} coins"), 26.0, UiAct::Eco(EcoAction::OpenBag));
         c.entity(r).add_child(b);
     } else {
-        let b = button(c, kit, &kit.grey, &format!("{} more coins", BAG_PRICE - eco.wallet.coins), 24.0, UiAct::Tab(Tab::Bag));
+        // Its own action (the economy refuses it), so its focus id differs from the Bag tab.
+        let b = button(c, kit, &kit.grey, &format!("{} more coins", BAG_PRICE - eco.wallet.coins), 24.0, UiAct::Eco(EcoAction::OpenBag));
         c.entity(r).add_child(b);
     }
     spawn(c, r, body(kit, 16.0, ink(), &format!("{} opened so far", eco.wallet.bags_opened)));
@@ -680,7 +681,7 @@ fn tab_quests(c: &mut Commands, kit: &Kit, parent: Entity, eco: &Economy, day: i
         let left = spawn(c, r, Node { width: Val::Px(360.0), flex_direction: FlexDirection::Column, row_gap: Val::Px(6.0), ..default() });
         spawn(c, left, title(kit, 22.0, ink(), d.text));
         let well = spawn(c, left, (Node { width: Val::Px(340.0), height: Val::Px(30.0), padding: UiRect::all(Val::Px(8.0)), ..default() }, kit::sliced(kit.well.clone())));
-        spawn(c, well, (Node { width: Val::Percent(100.0 * e.progress as f32 / d.goal as f32), height: Val::Percent(100.0), ..default() }, ImageNode { image: kit.meter.clone(), ..default() }));
+        spawn(c, well, (Node { width: Val::Percent(100.0 * e.progress as f32 / d.goal as f32), height: Val::Percent(100.0), ..default() }, ImageNode { image: kit.meter.clone(), image_mode: bevy::ui::widget::NodeImageMode::Stretch, ..default() }));
         spawn(c, r, (Node { width: Val::Px(90.0), ..default() }, title(kit, 22.0, ink(), &format!("{}/{}", e.progress, d.goal))));
         let rew = spawn(c, r, row(6.0));
         spawn(c, rew, (Node { width: Val::Px(26.0), height: Val::Px(26.0), ..default() }, ImageNode::new(kit.coin.clone())));

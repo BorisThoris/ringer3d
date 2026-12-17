@@ -199,3 +199,133 @@ fn a_branch_switch_does_not_jump_on_screen() {
     assert!(worst_raw > 2.0, "the sim really snaps (else this test proves nothing)");
     assert!(worst_drawn <= 0.0, "the drawn marble jumps {worst_drawn:.2} studs past its pace at a switch");
 }
+
+#[test]
+fn race_sounds_follow_the_table() {
+    use ringer_audio::{Chime, ContactKind, Sfx, Surface, UiSound};
+    use ringer_game::race_mode::{
+        RaceImpact,
+        audio::{countdown_cue, race_cues, surface_for},
+    };
+    // Countdown: a tick passing 3, 2, 1; GO at 0; nothing in between.
+    let beeps: Vec<_> = [(3.2, 2.9), (2.9, 2.5), (2.01, 1.99), (1.02, 0.98), (0.4, 0.0)].iter().map(|&(a, b)| countdown_cue(a, b)).collect();
+    assert_eq!(beeps, [Some(Sfx::Ui(UiSound::Tick)), None, Some(Sfx::Ui(UiSound::Tick)), Some(Sfx::Ui(UiSound::Tick)), Some(Sfx::Chime(Chime::Turn))]);
+    // Events: a bump is silent unless it's a hard impact; back onto main is silent.
+    let ev = [race::Event::Bump, race::Event::Star(3), race::Event::Path(race::PathId::Main), race::Event::Finish];
+    assert_eq!(race_cues(&ev, &[], true), [Sfx::Ui(UiSound::Coin), Sfx::Ui(UiSound::Fanfare)]);
+    let hit = RaceImpact { course_version: 2, tick: 10, pos: Vec3::ZERO, normal: Vec3::X, speed: 10.0, impulse: 13.5 };
+    assert_eq!(race_cues(&[race::Event::Bump], &[hit], false), [Sfx::Clack { strength: 270.0, kind: ContactKind::Kerb }]);
+    assert_eq!(race_cues(&[race::Event::Finish], &[], false), [Sfx::Chime(Chime::Win)]);
+    assert_eq!((surface_for("Snowcap Esses"), surface_for("Ice Bridge"), surface_for("Pine Canyon"), surface_for("Glow Tunnel")), (Surface::Ice, Surface::Ice, Surface::Gravel, Surface::Concrete));
+}
+
+#[test]
+fn the_course_has_its_words() {
+    use ringer_game::race_mode::{course, signs};
+    let mut cg = course::CourseGeo::default();
+    course::build_course(&mut cg);
+    let texts: Vec<&str> = cg.labels.iter().map(|l| l.text.as_str()).collect();
+    let c = race::Course::get();
+    let mut want = vec!["START".to_string(), "FINISH".to_string()];
+    want.extend((1..c.checkpoints.len()).map(|k| format!("CHECKPOINT {k}")));
+    // A sign for every section of every path (bar the finish straight).
+    for f in race::PathId::ORDER.iter().flat_map(|&id| c.path(id).frames.iter()) {
+        if f.section != "Finish" && !want.iter().any(|w| w == f.section) {
+            want.push(f.section.to_string());
+        }
+    }
+    for w in &want {
+        assert!(texts.contains(&w.as_str()), "no label {w:?} (have {texts:?})");
+    }
+    for l in &cg.labels {
+        // Upright, readable from the oncoming side, sized to the text.
+        assert!(l.up == Vec3::Y && l.right.y.abs() < 1e-5 && l.half.x > 0.0 && l.half.y > 0.0);
+        assert!((l.half.x / l.half.y - signs::aspect(&l.text)).abs() < 1e-3, "{} is stretched", l.text);
+    }
+    // The font: "T" is a bar over a stem; gaps between letters are clear.
+    assert!((0..5).all(|x| signs::lit("T", x, 0)) && signs::lit("T", 2, 6) && !signs::lit("T", 0, 6));
+    assert!(!signs::lit("AA", 5, 3) && signs::lit("AA", 6, 3));
+    println!("{} labels: {texts:?}", cg.labels.len());
+}
+
+#[test]
+fn a_gamepad_drives_the_race() {
+    // Bevy's own gamepad pipeline (what gilrs feeds on a real pad, a Deck included): connect a
+    // pad, move its stick and triggers, press A; the race reads steer, push / brake and jump.
+    use bevy::input::{
+        InputPlugin,
+        gamepad::{GamepadAxis, GamepadButton, GamepadConnection, GamepadConnectionEvent, RawGamepadAxisChangedEvent, RawGamepadButtonChangedEvent, RawGamepadEvent},
+    };
+    use ringer_game::race_mode::{LiveControls, RaceActions, controls::RaceControlsPlugin};
+    let mut app = app(60.0);
+    app.add_plugins((InputPlugin, RaceControlsPlugin)).add_message::<bevy::window::CursorMoved>();
+    app.world_mut().write_message(EnterRace(RaceSetup { countdown: 0.3, no_rival: true, ..default() }));
+    app.update();
+    let pad = app.world_mut().spawn_empty().id();
+    app.world_mut().write_message(GamepadConnectionEvent::new(pad, GamepadConnection::Connected { name: "Test pad".into(), vendor_id: None, product_id: None }));
+    app.update();
+    let axis = |app: &mut App, a: GamepadAxis, v: f32| {
+        app.world_mut().write_message(RawGamepadEvent::Axis(RawGamepadAxisChangedEvent::new(pad, a, v)));
+    };
+    let button = |app: &mut App, b: GamepadButton, v: f32| {
+        app.world_mut().write_message(RawGamepadEvent::Button(RawGamepadButtonChangedEvent::new(pad, b, v)));
+    };
+    let live = |app: &App| {
+        let l = app.world().resource::<LiveControls>();
+        (l.steer, l.throttle)
+    };
+    // Stick right, right trigger: steer right, push.
+    axis(&mut app, GamepadAxis::LeftStickX, 0.8);
+    button(&mut app, GamepadButton::RightTrigger2, 1.0);
+    app.update();
+    let (steer, throttle) = live(&app);
+    assert!(steer > 0.6 && throttle == 1.0, "stick and trigger: steer {steer}, throttle {throttle}");
+    // Left trigger too: the brake wins.
+    button(&mut app, GamepadButton::LeftTrigger2, 1.0);
+    app.update();
+    assert_eq!(live(&app).1, -1.0);
+    // Let go (the stick inside its dead zone): coast, straight.
+    axis(&mut app, GamepadAxis::LeftStickX, 0.05);
+    button(&mut app, GamepadButton::RightTrigger2, 0.0);
+    button(&mut app, GamepadButton::LeftTrigger2, 0.0);
+    app.update();
+    assert_eq!(live(&app), (0.0, 0.0));
+    // The action layer (Steam Input) owns the pad: the raw pad is ignored, its intent drives.
+    axis(&mut app, GamepadAxis::LeftStickX, -0.9);
+    {
+        let mut a = app.world_mut().resource_mut::<RaceActions>();
+        a.owns_gamepad = true;
+        a.intent.steer = 0.5;
+        a.intent.push = 1.0;
+    }
+    app.update();
+    assert_eq!(live(&app), (0.5, 1.0));
+    app.world_mut().resource_mut::<RaceActions>().owns_gamepad = false;
+    axis(&mut app, GamepadAxis::LeftStickX, 0.0);
+    // Racing: A jumps.
+    while app.world().resource::<RaceRun>().phase == RacePhase::Countdown {
+        app.update();
+    }
+    for _ in 0..10 {
+        app.update();
+    }
+    button(&mut app, GamepadButton::South, 1.0);
+    let mut jumped = false;
+    for _ in 0..4 {
+        app.update();
+        jumped |= app.world().resource::<RaceRun>().events.iter().any(|e| matches!(e, race::Event::Jump));
+    }
+    assert!(jumped, "A on the pad jumps");
+}
+
+#[test]
+fn the_hud_and_controls_systems_have_no_query_conflicts() {
+    // Bevy checks system parameters for conflicting access (B0001) when a schedule initializes:
+    // do that for the HUD and controls without a renderer (a conflict here once crashed the exe).
+    let mut app = app(60.0);
+    app.add_plugins((ringer_game::race_mode::hud::RaceHudPlugin, ringer_game::race_mode::controls::RaceControlsPlugin));
+    let world = app.world_mut();
+    let mut schedules = world.remove_resource::<Schedules>().expect("schedules");
+    schedules.get_mut(Update).expect("an Update schedule").initialize(world).expect("the Update schedule builds");
+    world.insert_resource(schedules);
+}

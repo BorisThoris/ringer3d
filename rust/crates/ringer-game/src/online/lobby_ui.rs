@@ -181,7 +181,7 @@ fn rebuild(
         .spawn((
             LobbyRoot,
             Node { position_type: PositionType::Absolute, width: Val::Percent(100.0), height: Val::Percent(100.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
-            ImageNode { image: kit.backdrop.clone(), ..default() },
+            ImageNode { image: kit.backdrop.clone(), image_mode: bevy::ui::widget::NodeImageMode::Stretch, ..default() },
             GlobalZIndex(20),
         ))
         .id();

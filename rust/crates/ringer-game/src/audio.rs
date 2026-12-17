@@ -291,7 +291,7 @@ impl Plugin for GameAudioPlugin {
             cues: CueState { seed: 7, ..default() },
         })
         .add_systems(Startup, prerender)
-        .add_systems(Update, (match_sounds, continuous, ui_sounds).after(SessionSet));
+        .add_systems(Update, (match_sounds, continuous, ui_sounds.run_if(resource_exists::<Messages<crate::ui::UiEvent>>)).after(SessionSet));
         if let Some(path) = &self.record {
             let dir = app.world().get_resource::<crate::Config>().map(|c| format!("{}/sfx", c.asset_root)).unwrap_or_else(|| "assets/sfx".into());
             app.insert_resource(Recorder { path: path.clone(), mix: Vec::new(), t0: None, sample_dir: dir, roll: RollingSynth::new(11), pad: None, count: 0 }).add_systems(Last, write_recording);

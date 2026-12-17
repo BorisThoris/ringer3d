@@ -80,7 +80,7 @@ pub fn run(cfg: Config) {
 }
 
 fn camera(mut commands: Commands, cfg: Res<Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<Stats>) {
-    let mut cam = commands.spawn((Camera2d, Camera { clear_color: ClearColorConfig::Custom(Color::srgb_u8(0x2a, 0x1f, 0x3d)), ..default() }));
+    let mut cam = commands.spawn((Camera2d, IsDefaultUiCamera, Camera { clear_color: ClearColorConfig::Custom(Color::srgb_u8(0x2a, 0x1f, 0x3d)), ..default() }));
     crate::attach_offscreen_target(&mut cam, &cfg, &mut images, &mut stats);
 }
 

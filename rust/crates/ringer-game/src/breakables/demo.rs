@@ -50,6 +50,12 @@ pub fn add(app: &mut App) {
     if !active() || !app.world().contains_resource::<Assets<Mesh>>() {
         return;
     }
+    // Offscreen match runs have no UiKit, but `audio::ui_sounds` reads `UiEvent` unguarded and
+    // panics. Like controls::padplay, register the (empty) message for this test driver only;
+    // the real fix is a run_if in audio.rs.
+    if !app.world().contains_resource::<Messages<crate::ui::UiEvent>>() {
+        app.add_message::<crate::ui::UiEvent>();
+    }
     app.init_resource::<Demo>().add_systems(Update, run.after(super::BreakSet)).add_systems(PostUpdate, park_camera.before(TransformSystems::Propagate));
 }
 
