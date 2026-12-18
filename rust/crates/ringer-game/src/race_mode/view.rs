@@ -375,15 +375,17 @@ fn per_run(
 
 const GHOST_ALPHA: f32 = 0.42;
 const GHOST_LINE_ALPHA: f32 = 0.35;
-/// A ghost this close to the camera (studs) is gone, from here to `GHOST_CLEAR` it fades in: at
-/// the start (the ghosts sit on your spot, the camera just behind) and whenever one passes
-/// between the camera and your marble it would fill the view.
-pub const GHOST_GONE: f32 = 7.0;
-pub const GHOST_CLEAR: f32 = 15.0;
+/// A ghost between the chase camera and your marble fills the view (at the start the ghosts sit
+/// on your spot; a slower one drops back past the camera). Its distance from the camera as a
+/// share of your marble's: at `GHOST_GONE` or nearer it is gone, from there to `GHOST_CLEAR` it
+/// fades in, level with you or ahead it is solid. (The camera's distance grows with speed, so a
+/// share, not studs.)
+pub const GHOST_GONE: f32 = 0.5;
+pub const GHOST_CLEAR: f32 = 0.85;
 
-/// A ghost's opacity factor at `dist` from the camera.
-pub fn ghost_fade(dist: f32) -> f32 {
-    let k = ((dist - GHOST_GONE) / (GHOST_CLEAR - GHOST_GONE)).clamp(0.0, 1.0);
+/// A ghost's opacity factor: `share` = its distance from the camera / your marble's.
+pub fn ghost_fade(share: f32) -> f32 {
+    let k = ((share - GHOST_GONE) / (GHOST_CLEAR - GHOST_GONE)).clamp(0.0, 1.0);
     k * k * (3.0 - 2.0 * k)
 }
 
@@ -449,7 +451,7 @@ fn follow(
     for (gv, mut tf, mut vis, gm) in &mut ghosts {
         let Some(g) = run.ghosts.get(gv.0) else { continue };
         tf.translation = g.prev.lerp(g.cur, alpha) + g.offset;
-        let fade = cam_at.map(|c| ghost_fade(c.distance(tf.translation))).unwrap_or(1.0);
+        let fade = cam_at.map(|c| ghost_fade(c.distance(tf.translation) / c.distance(pos).max(1.0))).unwrap_or(1.0);
         let want = if g.p.st.finished || fade <= 0.01 { Visibility::Hidden } else { Visibility::Inherited };
         if *vis != want {
             *vis = want;
@@ -521,7 +523,10 @@ mod tests {
         assert_eq!(ghost_fade(GHOST_GONE), 0.0);
         assert!(ghost_fade((GHOST_GONE + GHOST_CLEAR) * 0.5) > 0.3 && ghost_fade((GHOST_GONE + GHOST_CLEAR) * 0.5) < 0.7);
         assert_eq!(ghost_fade(GHOST_CLEAR), 1.0);
-        // Your marble sits ~19 studs from the chase camera: a ghost level with you is solid.
-        assert_eq!(ghost_fade(19.0), 1.0);
+        // Level with your marble, or ahead: solid.
+        assert_eq!(ghost_fade(1.0), 1.0);
+        assert_eq!(ghost_fade(3.0), 1.0);
+        // The 2026-12-18 shot: a ghost at ~11 studs, your marble at ~25 (98 studs/s): gone.
+        assert_eq!(ghost_fade(11.0 / 25.0), 0.0);
     }
 }
