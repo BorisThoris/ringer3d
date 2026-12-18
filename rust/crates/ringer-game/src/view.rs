@@ -11,7 +11,7 @@ use bevy::{
     pbr::{DistanceFog, FogFalloff},
     post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter},
     prelude::*,
-    render::view::{Msaa, Tonemapping},
+    render::view::Tonemapping,
 };
 use ringer_core::{
     MatchEvent, Phase, Piece, SHOOTER_ID,
@@ -154,9 +154,10 @@ pub fn cascades() -> CascadeShadowConfigBuilder {
 
 /// The one camera (also the UI's), there from the first frame so menus draw before any field.
 fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<crate::Stats>, deck: Option<Res<crate::controls::DeckProfile>>) {
-    // The graphics preset (a Deck runs 2x MSAA and a 1024 shadow map; the desktop 4x / 2048).
+    // The graphics preset's shadow map (a Deck 1024, the desktop 2048). MSAA is the field's
+    // (arena_look: by quality and preset), set once when the field is built: setting it here too
+    // recompiled every pipeline mid-start and left frames with no scene or UI art.
     let preset = deck.map(|d| d.preset).unwrap_or_default();
-    let msaa = if preset.msaa() >= 4 { Msaa::Sample4 } else { Msaa::Sample2 };
     commands.insert_resource(bevy::light::DirectionalLightShadowMap { size: preset.shadow_map() });
     let fog = Color::srgb_u8(0xcd, 0xb7, 0x96);
     let mut cam = commands.spawn((
@@ -166,7 +167,6 @@ fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: Res
         Projection::Perspective(PerspectiveProjection { fov: 48f32.to_radians(), near: 0.05, far: 400.0, ..default() }),
         Transform::from_xyz(0.0, 8.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
         Hdr,
-        msaa,
         Tonemapping::AcesFitted,
         // three's ACESFilmic scales by exposure / 0.6 before the fit: ev100 -1 gives 1/0.6.
         bevy::camera::Exposure { ev100: -1.0 },

@@ -93,6 +93,15 @@ impl Plugin for ArenaLookPlugin {
     }
 }
 
+/// MSAA for the field: off at Low quality, else the graphics preset's (a Deck 2x, desktop 4x).
+fn field_msaa(low: bool, deck: Option<&crate::controls::DeckProfile>) -> Msaa {
+    match (low, deck.map(|d| d.preset.msaa()).unwrap_or(4)) {
+        (true, _) => Msaa::Off,
+        (false, n) if n >= 4 => Msaa::Sample4,
+        _ => Msaa::Sample2,
+    }
+}
+
 /// The ground tile's size at a quality (Low paints smaller tiles).
 pub fn ground_size(q: Quality) -> u32 {
     if q == Quality::Low { 512 } else { 1024 }
@@ -588,6 +597,7 @@ fn ensure_field(
     mut cams: Query<(Entity, &mut DistanceFog, &mut AmbientLight, &mut Msaa), With<MainCam>>,
     mut stats: ResMut<crate::Stats>,
     mut painter: Option<ResMut<crate::field_paint::GroundPainter>>,
+    deck: Option<Res<crate::controls::DeckProfile>>,
 ) {
     let want = s.setup.arena;
     if fb.built == Some(want) && fb.pending.is_none() {
@@ -723,7 +733,7 @@ fn ensure_field(
     fog.color = fog_c;
     fog.falloff = FogFalloff::Linear { start: FOG_NEAR, end: FOG_FAR };
     amb.color = srgb(hex(a.ambient.0));
-    let want_msaa = if low { Msaa::Off } else { Msaa::Sample4 };
+    let want_msaa = field_msaa(low, deck.as_deref());
     if *msaa != want_msaa {
         *msaa = want_msaa;
     }
@@ -758,6 +768,7 @@ fn apply_quality(
     mut q: ResMut<FieldQuality>,
     mut suns: Query<&mut DirectionalLight, With<FieldSun>>,
     mut cams: Query<&mut Msaa, With<MainCam>>,
+    deck: Option<Res<crate::controls::DeckProfile>>,
 ) {
     let Some(gs) = gs else { return };
     if gs.s.quality == q.0 {
@@ -769,7 +780,7 @@ fn apply_quality(
         l.shadow_maps_enabled = !low;
     }
     for mut m in &mut cams {
-        *m = if low { Msaa::Off } else { Msaa::Sample4 };
+        *m = field_msaa(low, deck.as_deref());
     }
 }
 
