@@ -81,7 +81,7 @@ impl UiTheme {
             Surface::ButtonQuiet => self.button_quiet.clone(),
             Surface::ButtonDanger => self.button_danger.clone(),
             Surface::Chip | Surface::ToggleOff => self.chip.clone(),
-            Surface::ChipOn | Surface::ToggleOn | Surface::TitlePlate => self.chip_on.clone(),
+            Surface::ChipOn | Surface::Selected | Surface::ToggleOn | Surface::TitlePlate => self.chip_on.clone(),
             Surface::Well => self.well.clone(),
             Surface::Fill => self.fill.clone(),
         }

@@ -483,7 +483,6 @@ def frame_modal(cw):
     screw(c, cw, W - 36, H - 52, 4.4, 0.2)
     screw(c, cw, 30, H - 34, 4.4, 1.3)
     led(c, 8, 85, cw['led'], 2.4, True)
-    etched(c, 'ALERT UNIT', 46, H - 31, 8.5, 'lm')
     return c, dict(slice=[96, 110, 96, 74], face=[38, 54, 44, 44], min=[260, 190])
 
 

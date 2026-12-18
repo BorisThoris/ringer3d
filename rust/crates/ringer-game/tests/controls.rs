@@ -432,3 +432,32 @@ fn control_settings_are_saved_and_loaded() {
     b.update();
     assert!(!b.world().resource::<ControlSettings>().rumble, "Vibration off turns rumble off");
 }
+
+// ---- one focus ring --------------------------------------------------------------------------
+
+/// The game draws focus once: the controls layer's ring (in the skin's brackets). The skin's
+/// own ring is only for apps without the controls layer (the skin demo).
+#[test]
+fn the_game_has_exactly_one_focus_ring() {
+    // The rings are made at start-up (the frame systems need a window this test has no use for).
+    fn startup(app: &mut App) {
+        app.world_mut().run_schedule(PreStartup);
+        app.world_mut().run_schedule(Startup);
+    }
+    fn rings(app: &mut App) -> usize {
+        let mut q = app.world_mut().query::<&ringer_game::skin::SkinImage>();
+        q.iter(app.world()).filter(|s| s.piece.starts_with("focus/")).count()
+    }
+    let mut app = app_with(None, Duration::from_millis(16));
+    app.add_plugins(bevy::asset::AssetPlugin::default()).init_asset::<Image>().init_asset::<Font>();
+    app.add_plugins((controls::focus::FocusPlugin, ringer_game::skin::SkinPlugin));
+    startup(&mut app);
+    assert_eq!(rings(&mut app), 1, "the controls ring and no second one from the skin");
+
+    // Without the controls layer the skin brings its own.
+    let mut demo = App::new();
+    demo.add_plugins((MinimalPlugins, InputPlugin, bevy::asset::AssetPlugin::default())).init_asset::<Image>().init_asset::<Font>();
+    demo.add_plugins(ringer_game::skin::SkinPlugin);
+    startup(&mut demo);
+    assert_eq!(rings(&mut demo), 1);
+}

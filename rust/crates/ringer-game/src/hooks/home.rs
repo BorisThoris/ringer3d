@@ -186,7 +186,8 @@ fn build(
 
 /// A green XP bar with its numbers on it.
 pub fn xp_bar(commands: &mut Commands, theme: &UiTheme, frac: f32, label: &str, width: f32) -> Entity {
-    let back = commands.spawn((Node { width: Val::Px(width), height: Val::Px(24.0), border_radius: BorderRadius::all(Val::Px(12.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(ink()))).id();
+    // Never wider than the card it sits in (a skinned card pads its content onto the face).
+    let back = commands.spawn((Node { width: Val::Px(width), max_width: Val::Percent(100.0), height: Val::Px(24.0), border_radius: BorderRadius::all(Val::Px(12.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(ink()))).id();
     let fill = commands.spawn((Node { width: Val::Percent(frac * 100.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(12.0)), ..abs(Some(0.0), Some(0.0), None, None) }, BackgroundColor(rgb(0x3ccf6a)))).id();
     let t = commands.spawn(text(theme, label, 18.0, true, rgb(crate::ui::CREAM))).id();
     commands.entity(back).add_children(&[fill, t]);

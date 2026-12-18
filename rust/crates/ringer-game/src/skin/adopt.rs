@@ -36,15 +36,34 @@ fn big(n: &Node) -> bool {
     n.flex_grow > 0.0 || px(n.width) >= 480.0 || px(n.min_width) >= 480.0
 }
 
+/// A cell of a grid or strip (a marble in the collection, a daily-reward day): sized by its
+/// screen, unlike tabs and buttons, which size to their label.
+fn cell(n: &Node) -> bool {
+    matches!(n.width, Val::Px(_))
+}
+
+/// A narrow cell keeps its own side padding (the piece's face insets would squeeze its text).
+fn narrow(n: &Node) -> bool {
+    matches!(n.width, Val::Px(w) if w < 120.0)
+}
+
+/// The skin surface a house image becomes on this node.
+pub fn surface_for(house: Surface, n: &Node) -> Surface {
+    match house {
+        Surface::Strip | Surface::Panel if big(n) => Surface::Panel,
+        Surface::Panel => Surface::Strip,
+        // A highlighted cell (the picked marble, today's reward) is not a tab: the lit gel.
+        Surface::ChipOn if cell(n) => Surface::Selected,
+        s => s,
+    }
+}
+
 #[allow(clippy::type_complexity)]
 pub fn adopt_house(skin: Res<Skin>, house: Res<HouseArt>, mut q: Query<(Entity, &mut ImageNode, &mut Node), (Changed<ImageNode>, Without<SkinImage>)>, mut commands: Commands) {
     for (e, mut img, mut node) in &mut q {
         let Some(&s0) = house.0.get(&img.image.id()) else { continue };
-        let s = match s0 {
-            Surface::Strip | Surface::Panel if big(&node) => Surface::Panel,
-            Surface::Panel => Surface::Strip,
-            s => s,
-        };
+        let s = surface_for(s0, &node);
+        let thin = narrow(&node);
         let (mut look, marker) = skin.surface(0, s);
         if s == Surface::Fill {
             look.image_mode = NodeImageMode::Stretch;
@@ -59,9 +78,11 @@ pub fn adopt_house(skin: Res<Skin>, house: Res<HouseArt>, mut q: Query<(Entity, 
             };
             let k = if s == Surface::Panel { 8.0 } else { 4.0 };
             if !matches!(s, Surface::Fill) {
-                grow(&mut node.padding.left, l + k);
+                if !thin {
+                    grow(&mut node.padding.left, l + k);
+                    grow(&mut node.padding.right, r + k);
+                }
                 grow(&mut node.padding.top, t + k);
-                grow(&mut node.padding.right, r + k);
                 grow(&mut node.padding.bottom, b + k);
             }
         }
@@ -133,7 +154,7 @@ pub fn pad_to_face(skin: Res<Skin>, mut q: Query<(&SkinImage, &mut Node), Or<(Ch
         let k = if piece.starts_with("frame/") { 8.0 } else { 2.0 };
         let [mut l, t, mut r, b] = p.face.map(|v| v + k);
         // Narrow cells (a daily-reward day, a book slot) keep their own side padding.
-        if matches!(node.width, Val::Px(w) if w < 120.0) {
+        if narrow(&node) {
             (l, r) = (0.0, 0.0);
         }
         let pad = node.padding;
@@ -142,5 +163,26 @@ pub fn pad_to_face(skin: Res<Skin>, mut q: Query<(&SkinImage, &mut Node), Or<(Ch
             let up = |v: Val, min: f32| if px(v) < min { Val::Px(min) } else { v };
             node.padding = UiRect::new(up(pad.left, l), up(pad.right, r), up(pad.top, t), up(pad.bottom, b));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn highlighted_cells_are_lit_gel_and_tabs_stay_tabs() {
+        let tab = Node { padding: UiRect::axes(Val::Px(22.0), Val::Px(9.0)), ..default() };
+        let day = Node { width: Val::Px(74.0), flex_direction: FlexDirection::Column, ..default() };
+        let marble = Node { width: Val::Px(112.0), ..default() };
+        assert_eq!(surface_for(Surface::ChipOn, &tab), Surface::ChipOn);
+        assert_eq!(surface_for(Surface::ChipOn, &day), Surface::Selected);
+        assert_eq!(surface_for(Surface::ChipOn, &marble), Surface::Selected);
+        assert_ne!(Surface::Selected.piece(), Surface::ChipOn.piece());
+        assert!(!Surface::Selected.piece().starts_with("tab/"));
+        // A plain day is a strip, and narrow: it keeps its own side padding.
+        assert_eq!(surface_for(Surface::Panel, &day), Surface::Strip);
+        let wide = Node { width: Val::Px(300.0), ..default() };
+        assert!(narrow(&day) && narrow(&marble) && !narrow(&wide) && !narrow(&tab));
     }
 }

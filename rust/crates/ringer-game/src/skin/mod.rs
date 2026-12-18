@@ -125,6 +125,8 @@ pub enum Surface {
     /// Tabs / chips.
     Chip,
     ChipOn,
+    /// A highlighted cell of a grid or strip (the picked marble, today's reward): the lit gel.
+    Selected,
     /// A meter or slider groove and its lit fill.
     Well,
     Fill,
@@ -142,6 +144,7 @@ impl Surface {
             Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo => "button/idle",
             Surface::Chip => "tab/idle",
             Surface::ChipOn => "tab/active",
+            Surface::Selected => "button/focus",
             Surface::Well => "slider/track",
             Surface::Fill => "slider/fill",
             Surface::ToggleOn => "toggle/on",
@@ -165,7 +168,7 @@ impl Surface {
             Surface::Panel => px(52.0, 58.0, 58.0, 54.0),
             Surface::Pod => px(56.0, 46.0, 76.0, 52.0),
             Surface::Strip => px(26.0, 26.0, 16.0, 20.0),
-            Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo => px(30.0, 36.0, 9.0, 15.0),
+            Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo | Surface::Selected => px(30.0, 36.0, 9.0, 15.0),
             Surface::Chip | Surface::ChipOn => px(26.0, 28.0, 6.0, 10.0),
             Surface::Well => px(13.0, 15.0, 12.0, 16.0),
             Surface::TitlePlate => px(42.0, 48.0, 11.0, 19.0),
@@ -410,7 +413,9 @@ impl Plugin for SkinPlugin {
             .add_message::<SkinEvent>()
             .add_message::<SkinCommand>()
             .add_systems(PreStartup, load_skin)
-            .add_systems(Startup, systems::spawn_focus_ring)
+            // The skin's own focus brackets only where nothing else draws focus: in the game the
+            // controls layer's ring (controls/focus.rs, drawn with these brackets) is the one.
+            .add_systems(Startup, systems::spawn_focus_ring.run_if(not(resource_exists::<crate::controls::focus::FocusState>)))
             .add_systems(
                 Update,
                 (
