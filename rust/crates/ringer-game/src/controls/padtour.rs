@@ -208,13 +208,13 @@ fn drive(
         p.done = true;
     };
     // A slow first compile (DX12) may hold Home for a long while: fine while the pipeline count
-    // still moves; a minute without progress is a failure.
+    // still moves within the table gate's own patience.
     let waiting = table.as_ref().map(|t| t.waiting).unwrap_or(0);
     if waiting != p.waiting {
         p.waiting = waiting;
         p.waiting_since = p.t;
     }
-    let stalled = p.t - p.waiting_since > 60.0;
+    let stalled = f64::from(p.t - p.waiting_since) > crate::scene_ready::MAX_WAIT_S + 10.0;
     // A tap: down for 6 frames, up for 8.
     if let Some((b, n)) = p.tap {
         pad.press(b, n < 6);

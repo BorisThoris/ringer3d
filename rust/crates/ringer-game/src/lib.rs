@@ -135,7 +135,22 @@ fn wgpu_settings() -> WgpuSettings {
     if cfg!(target_os = "windows") {
         s.backends = Some(Backends::from_env().unwrap_or(Backends::VULKAN));
     }
+    dxc_next_to_exe(&mut s);
     s
+}
+
+/// DX12 compiles shaders with DXC when `dxcompiler.dll` (and `dxil.dll`) ship beside the exe:
+/// about 10 s for the first pipelines instead of two minutes with FXC. Bevy only looks in the
+/// working directory, which a launcher may not set to the install folder. WGPU_DX12_COMPILER
+/// still overrides.
+pub(crate) fn dxc_next_to_exe(s: &mut WgpuSettings) {
+    if !cfg!(target_os = "windows") || std::env::var_os("WGPU_DX12_COMPILER").is_some() {
+        return;
+    }
+    let dll = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("dxcompiler.dll"))).filter(|p| p.is_file());
+    if let Some(dll) = dll {
+        s.dx12_shader_compiler = bevy::render::settings::Dx12Compiler::DynamicDxc { dxc_path: dll.to_string_lossy().into_owned() };
+    }
 }
 
 pub fn run(cfg: Config) -> AppExit {

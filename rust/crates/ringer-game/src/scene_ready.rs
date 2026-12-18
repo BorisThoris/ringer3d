@@ -11,10 +11,11 @@
 //!   no shot is taken against a table nobody can see, and the autoplays wait too.
 //!
 //! Holding only delays: the match is a pure function of its shots, it never reads the clock.
-//! A slow first compile (DX12's FXC took over a minute for the first batch) is waited out as
-//! long as pipelines keep finishing; a pipeline that never finishes (a driver that rejects one)
-//! can't hold the game forever: the gate opens after [`MAX_WAIT_S`] with no progress and says so
-//! in the log.
+//! A slow first compile is waited out as long as pipelines keep finishing (DX12 with FXC: about
+//! two minutes for the first batch, compiled in parallel, so over a minute can pass with none
+//! finishing; with DXC next to the exe, ~10 s); a pipeline that never finishes (a driver that
+//! rejects one) can't hold the game forever: the gate opens after [`MAX_WAIT_S`] with no
+//! progress and says so in the log.
 
 use bevy::{
     prelude::*,
@@ -29,7 +30,7 @@ use crate::view::SceneAssets;
 pub const CALM_FRAMES: u32 = 3;
 /// The gate opens after this long (real seconds) without a pipeline finishing, whatever the
 /// pipelines say.
-pub const MAX_WAIT_S: f64 = 45.0;
+pub const MAX_WAIT_S: f64 = 150.0;
 /// A later field shows the loading cover once it has been compiling this long.
 pub const COVER_DELAY_S: f64 = 0.4;
 
@@ -239,12 +240,13 @@ mod tests {
 
     #[test]
     fn a_slow_compile_that_keeps_finishing_pipelines_is_waited_out() {
-        // DX12 on first run: 23 pipelines over ~75 s, one finishing every few seconds.
-        let mut r = SceneReady { waiting: 23, ..default() };
+        // DX12 with FXC on first run: a parallel batch that takes minutes, with long gaps where
+        // none finishes, each shorter than the gate's patience.
+        let mut r = SceneReady { waiting: 4, ..default() };
         step(&mut r, Some(1), 0.0);
         let mut t = 0.0;
         while r.waiting > 0 {
-            t += 3.3;
+            t += MAX_WAIT_S * 0.8;
             r.waiting -= 1;
             step(&mut r, Some(1), t);
             if r.waiting > 0 {

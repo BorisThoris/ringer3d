@@ -84,6 +84,7 @@ fn wgpu_settings() -> WgpuSettings {
     if cfg!(target_os = "windows") {
         s.backends = Some(Backends::from_env().unwrap_or(Backends::VULKAN));
     }
+    crate::dxc_next_to_exe(&mut s);
     s
 }
 

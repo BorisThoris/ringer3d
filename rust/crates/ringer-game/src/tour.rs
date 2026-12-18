@@ -174,13 +174,13 @@ fn run_tour(
     // seeing, not a hang.
     // (Waiting for the person's turn can take the bot several capturing shots: longer.)
     // A field compiling its pipelines (a slow first compile, DX12) is waited out while the count
-    // still moves, up to ten minutes.
+    // still moves within the table gate's own patience, up to ten minutes.
     let pipes = table.as_ref().map(|t| t.waiting).unwrap_or(0);
     if pipes != tour.pipes {
         tour.pipes = pipes;
         tour.pipes_t = tour.step_t;
     }
-    let compiling = matches!(step, Step::Field) && tour.step_t - tour.pipes_t < 60.0 && tour.step_t < 600.0;
+    let compiling = matches!(step, Step::Field) && pipes > 0 && f64::from(tour.step_t - tour.pipes_t) < crate::scene_ready::MAX_WAIT_S + 10.0 && tour.step_t < 600.0;
     let limit = if matches!(step, Step::Shoot | Step::RaceDone) { 240.0 } else { 60.0 };
     if (tour.step_t > limit && !compiling) || (tour.since > 20_000 && !compiling) {
         error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
