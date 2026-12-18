@@ -23,6 +23,7 @@
 
 pub mod home;
 pub mod play;
+pub mod race;
 pub mod settings;
 pub mod table;
 
@@ -159,10 +160,18 @@ impl Plugin for ShellPlugin {
             .insert_resource(crate::hud::ShellResult)
             .add_message::<Go>()
             .add_systems(OnEnter(Screen::Boot), |mut next: ResMut<NextState<Screen>>| next.set(Screen::Home))
+            // The match screen's pause menu answers PauseRequest (focus lost, overlay, Start/Esc)
+            // and holds the session while it is open (modal_state), with pad/keyboard focus on
+            // its buttons: the controls layer only sends the request.
+            .add_systems(Startup, |fp: Option<ResMut<crate::controls::deck::FocusPause>>| {
+                if let Some(mut fp) = fp {
+                    fp.adopted = true;
+                }
+            })
             .add_systems(Update, (navigate, modal_state).chain().before(UiSet))
             .add_systems(Update, hud_follow.after(SessionSet))
             .add_systems(Update, crate::ui::chip_visuals.after(UiSet))
-            .add_plugins((home::HomePlugin, play::PlayPlugin, settings::SettingsPlugin, table::TablePlugin, crate::tower::TowerPlugin));
+            .add_plugins((home::HomePlugin, play::PlayPlugin, settings::SettingsPlugin, table::TablePlugin, crate::tower::TowerPlugin, race::RaceScreenPlugin));
     }
 }
 
@@ -179,7 +188,8 @@ fn navigate(
     let mut wants: Vec<Go> = go.read().cloned().collect();
     // The match screen handles its own back (the pause menu); an open overlay closes first.
     let backs = back.read().count() + ui.read().filter(|e| e.action == "nav.back").count();
-    if backs > 0 && *state.get() != Screen::Match && overlays.is_empty() {
+    // The race has its own way out (its Leave, B on its results card).
+    if backs > 0 && *state.get() != Screen::Match && *state.get() != race::RACE && overlays.is_empty() {
         wants.push(Go::Back);
     }
     if wants.is_empty() {
@@ -219,10 +229,17 @@ fn modal_state(
     mut rig: ResMut<crate::view::CamRig>,
     overlays: Query<(), With<crate::ui::OverlayRoot>>,
     set: Option<ResMut<crate::controls::ActiveActionSet>>,
+    table: Option<Res<crate::scene_ready::SceneReady>>,
 ) {
     let in_match = *state.get() == Screen::Match;
     // Menus everywhere but the match (the focus layer adds Menu over a match's overlays).
-    let want = if in_match { crate::controls::ActionSetKind::Match } else { crate::controls::ActionSetKind::Menu };
+    let want = if in_match {
+        crate::controls::ActionSetKind::Match
+    } else if *state.get() == race::RACE {
+        crate::controls::ActionSetKind::Race
+    } else {
+        crate::controls::ActionSetKind::Menu
+    };
     if let Some(mut set) = set {
         if set.requested != want {
             set.requested = want;
@@ -232,7 +249,9 @@ fn modal_state(
         rig.orbit = !in_match;
     }
     f.modal = !in_match || !overlays.is_empty();
-    let want_paused = !in_match || !overlays.is_empty() && s.m.phase != Phase::GameOver;
+    // Also held until the table can be seen (scene_ready.rs: pipelines still compiling).
+    let unseen = !crate::scene_ready::SceneReady::is_ready(table.as_deref());
+    let want_paused = !in_match || (!overlays.is_empty() || unseen) && s.m.phase != Phase::GameOver;
     if s.paused != want_paused {
         s.paused = want_paused;
     }

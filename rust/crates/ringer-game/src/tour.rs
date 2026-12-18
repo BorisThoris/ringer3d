@@ -35,6 +35,8 @@ enum Step {
     /// The person shoots (the autopilot's shot), then frames pass.
     Shoot,
     Snap(&'static str),
+    /// Leave Marble Mountain (its Leave button).
+    LeaveRace,
     Exit,
 }
 
@@ -55,6 +57,10 @@ fn script() -> Vec<Step> {
         Key(KeyCode::Escape),
         Wait(15),
         Snap("pause"),
+        // Pad/keyboard focus in the pause menu (FocusPause adopted by the shell).
+        Key(KeyCode::ArrowDown),
+        Wait(8),
+        Snap("pause-focus"),
         Click("pause.quit"),
         On(Screen::Home),
         Wait(5),
@@ -89,7 +95,21 @@ fn script() -> Vec<Step> {
         Field,
         Wait(30),
         Snap("tower-floor"),
+        Key(KeyCode::Escape),
         Wait(10),
+        Click("pause.quit"),
+        On(Screen::Home),
+        Wait(5),
+        // Marble Mountain from Home, and back.
+        Click("home:race"),
+        On(crate::screens::race::RACE),
+        Secs(6.0),
+        Snap("race"),
+        LeaveRace,
+        On(Screen::Home),
+        Wait(15),
+        Snap("home-after-race"),
+        Wait(20),
         Exit,
     ]);
     s
@@ -123,7 +143,7 @@ fn run_tour(
     time: Res<Time<Real>>,
     state: Res<State<Screen>>,
     s: Res<Session>,
-    scene: Option<Res<SceneAssets>>,
+    (scene, table): (Option<Res<SceneAssets>>, Option<Res<crate::scene_ready::SceneReady>>),
     widgets: Query<(&Widget, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
     mut cursor: MessageWriter<CursorMoved>,
     mut mouse: MessageWriter<MouseButtonInput>,
@@ -155,7 +175,8 @@ fn run_tour(
             tour.waited += time.delta_secs();
             tour.waited >= t
         }
-        Step::Field => scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && tour.since > 10,
+        // The field built and drawn (the loading cover gone).
+        Step::Field => scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && crate::scene_ready::SceneReady::is_ready(table.as_deref()) && tour.since > 10,
         Step::On(sc) => *state.get() == sc,
         Step::Click(spec) => {
             let (action, idx) = match spec.split_once('#') {
@@ -207,6 +228,10 @@ fn run_tour(
                 info!("ringer: tour screenshot {path}");
                 commands.spawn(Screenshot::image(target.clone())).observe(save_to_disk(path));
             }
+            true
+        }
+        Step::LeaveRace => {
+            commands.write_message(crate::race_mode::LeaveRace);
             true
         }
         Step::Exit => {

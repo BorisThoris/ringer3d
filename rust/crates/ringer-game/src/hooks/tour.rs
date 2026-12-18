@@ -141,7 +141,7 @@ fn run(
     state: Res<State<Screen>>,
     s: Res<Session>,
     rc: Res<ReplayCheck>,
-    scene: Option<Res<SceneAssets>>,
+    (scene, table): (Option<Res<SceneAssets>>, Option<Res<crate::scene_ready::SceneReady>>),
     platform: Res<PlatformRes>,
     focus: Res<crate::ui::UiFocus>,
     widgets: Query<(&Widget, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
@@ -153,7 +153,9 @@ fn run(
     let Some(step) = tour.steps.get(tour.at).cloned() else { return };
     tour.since += 1;
     tour.step_t += time.delta_secs();
-    if tour.step_t > 90.0 || tour.since > 30_000 {
+    // Waiting for the person's turn can take the bot several shots (slow on a software GPU).
+    let limit = if matches!(step, Step::MyTurn) { 240.0 } else { 90.0 };
+    if tour.step_t > limit || tour.since > 30_000 {
         error!("ringer: hooks tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
         exit.write(AppExit::error());
         tour.at = usize::MAX;
@@ -169,7 +171,8 @@ fn run(
             tour.waited += time.delta_secs();
             tour.waited >= t
         }
-        Step::Field => scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && tour.since > 10,
+        // The field built and drawn (the loading cover gone).
+        Step::Field => scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && crate::scene_ready::SceneReady::is_ready(table.as_deref()) && tour.since > 10,
         Step::On(sc) => *state.get() == sc,
         Step::Click(spec) => {
             let (action, idx) = match spec.split_once('#') {
