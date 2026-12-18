@@ -201,7 +201,11 @@ pub fn run(cfg: Config) {
                 if cfg.tour && cfg.hooks_tour {
                     app.add_plugins(hooks::tour::HooksTourPlugin);
                 } else if cfg.tour {
-                    app.add_plugins(tour::TourPlugin);
+                    if let Some(style) = controls::padtour::wanted() {
+                        app.add_plugins(controls::padtour::PadTourPlugin { style });
+                    } else {
+                        app.add_plugins(tour::TourPlugin);
+                    }
                 }
             } else if cfg.autoplay || offscreen {
                 app.add_plugins(autoplay::AutoplayPlugin);

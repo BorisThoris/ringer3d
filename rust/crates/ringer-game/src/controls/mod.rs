@@ -19,6 +19,7 @@ pub mod deck;
 pub mod focus;
 pub mod glyphs;
 pub mod padplay;
+pub mod padtour;
 pub mod play;
 pub mod rumble;
 pub mod sim;

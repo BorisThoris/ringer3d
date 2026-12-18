@@ -35,8 +35,14 @@ enum Step {
     /// The person shoots (the autopilot's shot), then frames pass.
     Shoot,
     Snap(&'static str),
-    /// Leave Marble Mountain (its Leave button).
-    LeaveRace,
+    /// Hand the shell's race to ringer-core's bot (during the countdown: the run is the bot's).
+    RaceBot,
+    /// Until the race clock passes this many seconds.
+    RaceAt(f64),
+    /// Until the race is finished.
+    RaceDone,
+    /// Click the race's Leave button (the results card's, else the HUD's).
+    ClickRaceLeave,
     Exit,
 }
 
@@ -103,9 +109,15 @@ fn script() -> Vec<Step> {
         // Marble Mountain from Home, and back.
         Click("home:race"),
         On(crate::screens::race::RACE),
+        RaceBot,
         Secs(6.0),
         Snap("race"),
-        LeaveRace,
+        RaceAt(20.0),
+        Snap("race-mid"),
+        RaceDone,
+        Secs(3.0),
+        Snap("race-results"),
+        ClickRaceLeave,
         On(Screen::Home),
         Wait(15),
         Snap("home-after-race"),
@@ -150,6 +162,7 @@ fn run_tour(
     mut keys: MessageWriter<KeyboardInput>,
     mut shots: MessageWriter<ShotIntent>,
     mut exit: MessageWriter<AppExit>,
+    (mut race, race_buttons): (Option<ResMut<crate::race_mode::RaceRun>>, Query<(&crate::race_mode::controls::RaceButton, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>),
 ) {
     let Some(step) = tour.steps.get(tour.at).cloned() else { return };
     tour.since += 1;
@@ -157,7 +170,7 @@ fn run_tour(
     // A step that never completes (a minute of real time, or 20k frames) is a failure worth
     // seeing, not a hang.
     // (Waiting for the person's turn can take the bot several capturing shots: longer.)
-    let limit = if matches!(step, Step::Shoot) { 240.0 } else { 60.0 };
+    let limit = if matches!(step, Step::Shoot | Step::RaceDone) { 240.0 } else { 60.0 };
     if tour.step_t > limit || tour.since > 20_000 {
         error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
         exit.write(AppExit::error());
@@ -230,9 +243,35 @@ fn run_tour(
             }
             true
         }
-        Step::LeaveRace => {
-            commands.write_message(crate::race_mode::LeaveRace);
-            true
+        Step::RaceBot => match race.as_mut() {
+            Some(r) => {
+                r.setup.driver = crate::race_mode::autoplay::first_driver();
+                info!("ringer: tour hands the race to the bot (phase {:?})", r.phase);
+                true
+            }
+            None => false,
+        },
+        Step::RaceAt(t) => race.as_ref().is_some_and(|r| r.phase == crate::race_mode::RacePhase::Racing && r.race_time() >= t),
+        Step::RaceDone => match race.as_ref() {
+            Some(r) if r.phase == crate::race_mode::RacePhase::Finished => {
+                info!("ringer: tour race finished in {:.2} s", r.race_time());
+                true
+            }
+            _ => false,
+        },
+        Step::ClickRaceLeave => {
+            let leave = race_buttons.iter().filter(|(b, _, _, v)| **b == crate::race_mode::controls::RaceButton::Leave && v.get()).max_by(|a, b| a.2.translation.y.total_cmp(&b.2.translation.y).reverse());
+            match leave {
+                Some((_, node, gt, _)) => {
+                    let p = gt.translation * node.inverse_scale_factor();
+                    cursor.write(CursorMoved { window, position: p, delta: None });
+                    mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Pressed, window });
+                    mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Released, window });
+                    info!("ringer: tour clicks race Leave at {p:?}");
+                    true
+                }
+                None => false,
+            }
         }
         Step::Exit => {
             info!("ringer: tour done");
