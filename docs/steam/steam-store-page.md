@@ -6,13 +6,13 @@ nothing is submitted for review. Every claim describes the **Rust + Bevy game** 
 (`rust/`, checked at `512f95c`). The Electron/WebGL text that this page used to carry is gone.
 `steam-about.txt` is the same About text as a bare file, so it can be pasted straight in.
 
-**Two things to settle before submitting:**
-- **The game does not use App 5915990 yet.** `rust/crates/ringer-game/src/platform/mod.rs`
-  connects with `DEV_APP_ID` (480, Spacewar). Until that constant becomes 5915990, the game reports
-  achievements, stats, boards, cloud files and presence to App 480. Development also needs
-  `steam_appid.txt` (5915990) next to the exe.
-- **The name.** The store and the capsules say "Ringer 3D". The window title is also "Ringer 3D",
-  but the in-game Home logo draws only "Ringer". Pick one name and use it everywhere.
+**Before submitting:**
+- **App ID.** The game connects as App 5915990 (`ringer_steam::APP_ID`; `RINGER_STEAM_APP_ID=480`
+  runs it as Spacewar for testing). The achievements, stats and leaderboards in
+  `steamworks-setup.md` still have to be created on the partner site, or the game's calls to them
+  fail quietly. A build started outside Steam relaunches through Steam unless `steam_appid.txt`
+  sits next to the exe (development only; the depot must not ship it).
+- **The name.** The owner chose "Ringer 3D" for the store and kept the in-game logo as "Ringer".
 
 Steam's text rules, followed below: no links in the description, no time-based words ("new", "now
 available"), no review scores or awards in images, and screenshots that show only the game.
@@ -50,7 +50,7 @@ was not running.
 | Every online shot is re-simulated and hash-checked on both sides | code + tests | `ringer-net/src/session.rs` |
 | 22 achievements, 6 leaderboards, Steam Cloud (4 files), rich presence, Timeline markers | code, **not on Steam** | `ringer-steam/src/catalog.rs`, `steam.rs` |
 | Controller: match, menus, Tower, collection, race; Xbox / PlayStation / Deck prompt glyphs | code + captured (virtual pad, not a physical one) | `controls/`, pad tour and pad autoplay captures |
-| Steam Input action sets | code, **not on Steam** | `docs/steam/game_actions.vdf` |
+| Steam Input action sets | code, **not on Steam** | `docs/steam/game_actions_5915990.vdf` |
 | No money spent inside the game | code | no purchase API is called; the Supporter Pack DLC id is 0 (`premium.rs`) |
 
 **Left out because they are not true of the Rust game:**
@@ -224,8 +224,7 @@ Paste-ready (for the controller details field or the end of the About text):
 Play with a mouse, a keyboard or a controller. Xbox and PlayStation controllers work in matches, menus, the Tower, the collection and Marble Mountain, with matching button prompts. On Steam Deck the prompts show the Deck's own buttons.
 ```
 
-The Steam Input action manifest is `docs/steam/game_actions.vdf`. Rename it to
-`game_actions_5915990.vdf` and publish an official configuration in Steam's configurator (see
+The Steam Input action manifest is `docs/steam/game_actions_5915990.vdf`. Publish an official configuration in Steam's configurator (see
 `docs/steam-deck.md`). Steam Deck compatibility review: request it only after a Deck run. Do not
 claim Deck Verified on the page.
 
@@ -300,13 +299,11 @@ records the Rust game to video. The description clips are missing for the same r
 
 - Everything marked "not on Steam" above: achievements, stats, leaderboards, Cloud, rich presence,
   Timeline, Steam Input, invites and lobbies have never run against App 5915990 or any real Steam
-  client from the Rust build. The game still connects as App 480.
+  client from the Rust build.
 - Online play: never played between two real Steam accounts over the internet. P2P uses Steam's
   networking messages (`ISteamNetworkingMessages`, which Steam relays). It is tested only in-process
   over a stand-in hub.
 - Controller: virtual pad only (Bevy raw gamepad events). No physical pad, no Steam Input config, no Deck.
 - System requirements: everything except the RTX 3090 numbers is an estimate.
 - AI disclosure: who wrote the Tower and coach text.
-- The Home menu's "Play online: A friend, a room code" subtitle shows on Steam too, where there are
-  no room codes (the lobby says "Friends join from your invite").
 - Steam's category list (whether "Steam Timeline" is offered as a category) was not looked up.

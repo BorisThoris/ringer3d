@@ -39,8 +39,17 @@ mod steam;
 #[cfg(all(feature = "steam", not(target_arch = "wasm32")))]
 pub use steam::SteamPlatform;
 
-/// Valve's Spacewar test app, used until Ringer has its own App ID.
+/// Ringer 3D's own App ID (Steamworks, created 2026-12-18).
+pub const APP_ID: u32 = 5915990;
+
+/// Valve's Spacewar test app: lobbies, P2P, cloud and presence work there without owning Ringer 3D.
 pub const DEV_APP_ID: u32 = 480;
+
+/// The App ID the game starts with: [`APP_ID`], or `RINGER_STEAM_APP_ID` when set (480 runs the
+/// game as Spacewar, for testing on an account that does not own Ringer 3D).
+pub fn app_id() -> u32 {
+    std::env::var("RINGER_STEAM_APP_ID").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(APP_ID)
+}
 
 /// P2P channels `poll` reads (0..CHANNELS). What each carries is ringer-net's business.
 pub const CHANNELS: u32 = 4;

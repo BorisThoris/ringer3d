@@ -22,7 +22,7 @@ impl Plugin for ShellBridgePlugin {
             .add_screen("online", |mut s: ResMut<OnlineScreen>, mut p: ResMut<PresenceState>| lobby_ui::open(&mut s, &mut p))
             .add_systems(OnExit(COLLECTION), |mut s: ResMut<CollectionScreen>| s.open = false)
             .add_systems(OnExit(ONLINE), |mut s: ResMut<OnlineScreen>| s.open = false)
-            .add_home_entry(HomeEntry::new("online", "Play online", "A friend, a room code", "nova", 20))
+            .add_home_entry(HomeEntry::new("online", "Play online", "One on one with a friend", "nova", 20))
             .add_home_entry(HomeEntry::new("collection", "Marbles", "Bags, the Book, the shop, daily rewards", "opal", 40))
             .add_systems(Update, follow);
     }

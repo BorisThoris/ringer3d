@@ -2,7 +2,7 @@
 
 Generated from `rust/crates/ringer-steam/src/catalog.rs` by `ringer_steam::partner`; edit the catalog, then run
 `RINGER_STEAM_WRITE_DOCS=1 cargo test -p ringer-steam partner`. API names must match exactly. Nothing here is
-created yet: there is no App ID (development runs on App 480, whose own names differ).
+created on the partner site yet for App 5915990 (testing on App 480 uses Spacewar's own names).
 
 ## Achievements (22)
 
@@ -82,7 +82,7 @@ Upload `rich_presence.vdf` (Localization > Rich Presence). Tokens: `#Menu`, `#Co
 
 ## Steam Input
 
-`game_actions.vdf` declares the action sets; rename it to `game_actions_<AppID>.vdf`. Default bindings per
+`game_actions_5915990.vdf` declares the action sets. Default bindings per
 controller type are made in Steam's configurator and published as the official config (owner step).
 
 - `ring` (Ring): `aim`, `camera`, `power`, `fine_aim`, `shoot`, `cancel_shot`, `spin_left`, `spin_right`, `place_left`, `place_right`, `pause`

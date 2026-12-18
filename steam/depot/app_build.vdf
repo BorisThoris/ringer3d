@@ -1,12 +1,12 @@
 "AppBuild"
 {
-	"AppID" "REPLACE_WITH_APP_ID"
+	"AppID" "5915990"
 	"Desc" "Ringer 3D"
-	"ContentRoot" "../dist/win-unpacked"
-	"BuildOutput" "../dist/steam-build-output"
+	"ContentRoot" "../../rust/target-windows-depot"
+	"BuildOutput" "../../rust/target-steam-build-output"
 	"Depots"
 	{
-		"REPLACE_WITH_WINDOWS_DEPOT_ID"
+		"5915991"
 		{
 			"FileMapping"
 			{

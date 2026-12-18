@@ -2,7 +2,8 @@
 
 Everything Steamworks asks for, ready to paste, for the native (Rust + Bevy) build. Supersedes the
 Electron-era draft in `steam-store-page.md` (kept for its research notes). Nothing is submitted.
-The App ID is **5915990** (created 2026-12-18), but the game still connects as App 480 (`DEV_APP_ID`).
+The App ID is **5915990** (created 2026-12-18): `ringer_steam::APP_ID`, `steam/steam_appid.txt` and
+`steam/depot/app_build.vdf` use it. `RINGER_STEAM_APP_ID=480` runs the game as Spacewar for testing.
 
 ## Owner-only steps, in order
 1. Pay the Steam Direct fee in Steamworks and create the app. Note the App ID.

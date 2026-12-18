@@ -1,4 +1,5 @@
-//! Read-only check of the live Steam binding: init on App 480, print who is logged in, read a
+//! Read-only check of the live Steam binding: init on `ringer_steam::app_id()` (App 5915990, or
+//! `RINGER_STEAM_APP_ID`), print who is logged in, read a
 //! stat and an achievement, list the leaderboard round-trip, exit. Changes nothing on the account.
 //!
 //!     cargo run -p ringer-steam --features steam --example probe
@@ -8,7 +9,7 @@
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
-use ringer_steam::{BoardScope, DEV_APP_ID, Platform, PlatformEvent, SteamPlatform};
+use ringer_steam::{BoardScope, Platform, PlatformEvent, SteamPlatform};
 
 /// `probe [out.txt]`: also writes the report to a file (for runs with no console, e.g. an isolated
 /// window station).
@@ -28,7 +29,7 @@ macro_rules! say {
 }
 
 fn run(r: &mut String) -> i32 {
-    let steam = match SteamPlatform::init(DEV_APP_ID) {
+    let steam = match SteamPlatform::init(ringer_steam::app_id()) {
         Ok(s) => s,
         Err(e) => {
             say!(r, "init failed: {e:?}");

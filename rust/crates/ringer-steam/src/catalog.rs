@@ -199,7 +199,7 @@ pub const HOOKS_KEY: &str = "ringer3d.hooks.v1";
 
 /// Lobby data keys (the TS `steamMatchmaker.ts` set, plus `mode`).
 pub mod lobby_keys {
-    /// Always [`super::GAME`]: App 480 lists every developer's lobbies.
+    /// Always [`super::GAME`]: on App 480 (testing) Steam lists every developer's lobbies.
     pub const GAME: &str = "game";
     /// Protocol version (owned by ringer-net); lobbies of other versions are not listed.
     pub const VERSION: &str = "version";

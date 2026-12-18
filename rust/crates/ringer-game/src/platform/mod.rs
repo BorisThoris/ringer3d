@@ -26,7 +26,7 @@ use ringer_core::{MatchEvent, Phase};
 use ringer_steam::awards::{self, Award, AwardTracker, MatchEnd};
 use ringer_steam::moments::{self, Moment};
 use ringer_steam::presence::{self, Presence};
-use ringer_steam::{DEV_APP_ID, NullPlatform, Platform, PlatformEvent, PlatformKind, catalog, cloud};
+use ringer_steam::{NullPlatform, Platform, PlatformEvent, PlatformKind, catalog, cloud};
 
 use crate::session::{Session, SessionSet};
 pub use store::{MemStore, SaveStore, Saved, Saves};
@@ -214,7 +214,7 @@ pub struct PlatformPlugin;
 impl Plugin for PlatformPlugin {
     fn build(&self, app: &mut App) {
         if !app.world().contains_resource::<PlatformRes>() {
-            let p = match ringer_steam::connect(DEV_APP_ID) {
+            let p = match ringer_steam::connect(ringer_steam::app_id()) {
                 Ok(p) => p,
                 Err((_, ringer_steam::ConnectError::RelaunchingThroughSteam)) => {
                     // Steam is starting the game itself: this copy must quit at once.

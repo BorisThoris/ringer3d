@@ -6,7 +6,7 @@
 //! | `achievement-icons.txt` | the icon file per achievement (achieved + locked) and its art source |
 //! | `achievements.json` | the achievement list the icon script reads |
 //! | `rich_presence.vdf` | Localization > Rich Presence upload (English) |
-//! | `game_actions.vdf` | Steam Input in-game actions (rename to `game_actions_<AppID>.vdf`) |
+//! | `game_actions_5915990.vdf` | Steam Input in-game actions for App 5915990 |
 //! | `itemdefs-earned.json` | Inventory Service item definitions (earned marbles only) |
 //!
 //! `cargo test -p ringer-steam` fails while a file on disk differs from what this module makes;
@@ -26,7 +26,7 @@ pub fn files() -> Vec<(&'static str, String)> {
         ("achievement-icons.txt", icons_txt()),
         ("achievements.json", achievements_json()),
         ("rich_presence.vdf", rich_presence_vdf()),
-        ("game_actions.vdf", game_actions_vdf()),
+        ("game_actions_5915990.vdf", game_actions_vdf()),
         ("itemdefs-earned.json", itemdefs_json()),
     ]
 }
@@ -41,7 +41,7 @@ pub fn setup_md() -> String {
     let _ = writeln!(w, "# Steamworks partner-site setup (generated)\n");
     let _ = writeln!(w, "Generated from `rust/crates/ringer-steam/src/catalog.rs` by `ringer_steam::partner`; edit the catalog, then run");
     let _ = writeln!(w, "`RINGER_STEAM_WRITE_DOCS=1 cargo test -p ringer-steam partner`. API names must match exactly. Nothing here is");
-    let _ = writeln!(w, "created yet: there is no App ID (development runs on App 480, whose own names differ).\n");
+    let _ = writeln!(w, "created on the partner site yet for App 5915990 (testing on App 480 uses Spacewar's own names).\n");
 
     let _ = writeln!(w, "## Achievements ({})\n", ACHIEVEMENTS.len());
     let _ = writeln!(w, "Stats & Achievements > Achievements. Icons: 256x256 JPG/PNG, achieved and locked (see `achievement-icons.txt`).");
@@ -91,7 +91,7 @@ pub fn setup_md() -> String {
     let _ = writeln!(w, "Upload `rich_presence.vdf` (Localization > Rich Presence). Tokens: {}.", PRESENCE_TOKENS.iter().map(|(t, _)| format!("`{t}`")).collect::<Vec<_>>().join(", "));
 
     let _ = writeln!(w, "\n## Steam Input\n");
-    let _ = writeln!(w, "`game_actions.vdf` declares the action sets; rename it to `game_actions_<AppID>.vdf`. Default bindings per");
+    let _ = writeln!(w, "`game_actions_5915990.vdf` declares the action sets. Default bindings per");
     let _ = writeln!(w, "controller type are made in Steam's configurator and published as the official config (owner step).\n");
     for set in &ACTION_SETS {
         let acts: Vec<String> = set.actions.iter().map(|a| format!("`{}`", a.name)).collect();
