@@ -1,8 +1,9 @@
 # Steamworks partner-site setup (generated)
 
 Generated from `rust/crates/ringer-steam/src/catalog.rs` by `ringer_steam::partner`; edit the catalog, then run
-`RINGER_STEAM_WRITE_DOCS=1 cargo test -p ringer-steam partner`. API names must match exactly. Nothing here is
-created on the partner site yet for App 5915990 (testing on App 480 uses Spacewar's own names).
+`RINGER_STEAM_WRITE_DOCS=1 cargo test -p ringer-steam partner`. API names must match exactly. Everything below
+was created on the partner site for App 5915990 on 2026-12-19; a catalog change needs the same change there,
+then a Steamworks publish (testing on App 480 uses Spacewar's own names).
 
 ## Achievements (22)
 

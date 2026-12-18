@@ -9,8 +9,9 @@ nothing is submitted for review. Every claim describes the **Rust + Bevy game** 
 **Before submitting:**
 - **App ID.** The game connects as App 5915990 (`ringer_steam::APP_ID`; `RINGER_STEAM_APP_ID=480`
   runs it as Spacewar for testing). The achievements, stats and leaderboards in
-  `steamworks-setup.md` still have to be created on the partner site, or the game's calls to them
-  fail quietly. A build started outside Steam relaunches through Steam unless `steam_appid.txt`
+  `steamworks-setup.md` were created on the partner site on 2026-12-19 (with Steam Cloud, 10 MB and
+  10 files, and launch option `ringer-game.exe`); they take effect once the Steamworks settings
+  are published. A build started outside Steam relaunches through Steam unless `steam_appid.txt`
   sits next to the exe (development only; the depot must not ship it).
 - **The name.** The owner chose "Ringer 3D" for the store and kept the in-game logo as "Ringer".
 
