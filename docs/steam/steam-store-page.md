@@ -1,364 +1,312 @@
-# Steam store page: Ringer 3D (no App ID yet)
+# Steam store page: Ringer 3D (App 5915990)
 
-What goes into Steamworks → Edit Store Page. Draft for the owner's review (2026-11-28); nothing here is
-submitted, and no Steamworks app exists yet (development uses App 480, `steam/steam_appid.txt`).
+What goes into Steamworks → Edit Store Page for **App 5915990** (created 2026-12-18 on the owner's
+Steamworks partner account). This is a draft for the owner. The page is filled in as drafts only and
+nothing is submitted for review. Every claim describes the **Rust + Bevy game** on `rust-rewrite-round2`
+(`rust/`, checked at `512f95c`). The Electron/WebGL text that this page used to carry is gone.
+`steam-about.txt` is the same About text as a bare file, so it can be pasted straight in.
 
-**Source of the facts:** `origin/main` at `0a4bbdb` (README, `steam/README.md`, `src/`, `packages/marble-forge`),
-the itch.io page text and the Play listing draft. This checkout (`E:\Repos\ringer3d`) is on `ringer-parallel`,
-the older alternative build without `steam/`; these files belong on `main`.
+**Two things to settle before submitting:**
+- **The game does not use App 5915990 yet.** `rust/crates/ringer-game/src/platform/mod.rs`
+  connects with `DEV_APP_ID` (480, Spacewar). Until that constant becomes 5915990, the game reports
+  achievements, stats, boards, cloud files and presence to App 480. Development also needs
+  `steam_appid.txt` (5915990) next to the exe.
+- **The name.** The store and the capsules say "Ringer 3D". The window title is also "Ringer 3D",
+  but the in-game Home logo draws only "Ringer". Pick one name and use it everywhere.
 
-How the images are made:
-1. Screenshots: the existing 1920x1080 captures from the itch.io pass (2026-10-31,
-   `D:\agent-work\ringer3d\2026-10-31-itch\shots`, made by a headless capture like
-   `scripts/capture-store-shots.mjs`). No new captures were taken for this draft. See "Screenshot gaps".
-2. Art: `py D:\agent-work\steam-kit\steam-art-kit.py project-media\steam-art\steam-art.json OUT` draws every
-   capsule, library image and icon from the game icon and two screenshots. Output of this draft:
-   `D:\agent-work\ringer3d\2026-11-28-steam\art`, copied into `project-media/steam-art/`.
+Steam's text rules, followed below: no links in the description, no time-based words ("new", "now
+available"), no review scores or awards in images, and screenshots that show only the game.
 
-Steam's upload dialog asks, per capsule, for "a legible logo (it should fill at least 1/3 of the image)" and "no
-additional text aside from the game's logo"; the library hero has no text or logo at all. The art script follows
-that: big lockup (icon + "Ringer 3D"), the game blurred behind it, an abstract rings hero.
+## Fact check (what each claim rests on)
 
-Steam's text rules: no links in the description, no time-based text ("Now available", "New"), no review scores
-or awards in images, screenshots must show the product itself. The itch page's emoji, "OUT NOW" and mentions of
-browsers, phones and other stores are left out on purpose.
+"Code" means it is in the Rust source at `512f95c`. "Captured" means it was seen in the 2026-12-18
+Windows Vulkan captures (RTX 3090, isolated window station). "Not on Steam" means it was never run
+against a real Steam client or App 5915990: every capture ran on the null platform, because Steam
+was not running.
 
-## Product name
-Ringer 3D
+| Claim | Status | Where |
+| --- | --- | --- |
+| 13 marbles in a cross; knock them out and keep them; shoot again; most marbles wins | code + captured | `ringer-core/src/rules.rs`, coach tips |
+| Start a turn anywhere on the ring line | code + captured | coach tip "slide along the ring line", Z/C keys |
+| Backspin/topspin on the shooter | code | `physics.rs` `launch` (spin scales the rolling spin) |
+| Same shot rolls the same way; instant replay re-runs a shot bit for bit | code + tests | `ringer-core/tests/golden.rs`, `hooks/replay.rs` |
+| 7 fields with their own ground physics | code + captured (all 7) | `ringer-core/src/arenas.rs` `ARENAS: [Arena; 7]` |
+| Generated maps, Easy/Medium/Hard, rotational symmetry | code + captured (setup screen) | `maps.rs` |
+| Mugs and pots shatter, sandcastles crumble, books, erasers, cones, logs slide | code | `ringer-core/src/props.rs` |
+| Black ice on the lake; bumpers, speed pads and cups only on mini-golf | code | `maps.rs` skins |
+| Toy block towers, domino runs, can pyramids around the ring get knocked over (cosmetic) | code + captured | `breakables/` |
+| Tower: 8 floors (7 challengers + Obsidian, the Black Taw), each on the rival's home field | code + captured (select, ladder, versus, floor) | `story.rs` `build_tower` |
+| 4 starting fighters, 5 to unlock; one ending per fighter | code + captured (select screen) | `story.rs` `FIGHTERS` (`starter`, `ending`) |
+| Aim guide shortens, then goes; ice floors best of three, Black Taw best of five | code + captured (ladder) | `story.rs` `STAGE_GUIDE`, `series_on` |
+| 8 bot levels, Rookie to Legend; bots see what you see | code + captured (setup screen text) | `ringer-core/src/bot.rs` |
+| Marble Mountain: banked turns, a tunnel, jumps, boost pads, 2 shortcuts, 24 stars, Gold/Silver/Bronze, race your best run's ghost | code + captured (race tour) | `ringer-core/src/race/`, `race_mode/` |
+| Marble Bags for coins only, odds on the bag (55 / 28 / 12 / 4.5 / 0.5 %) | code + captured | `forge/generate.rs` `RARITY`, bag screen |
+| Shiny 1 in 50; phenomena: aurora, inferno, void, storm, geode, starfall | code | `forge/collectible.rs` `SHINY_ODDS`, `generate.rs` `Effect` |
+| Premium Collection: 8 marbles for coins, never money; 4 earned (Golden Taw, Prism, Aurora, Comet); 3 free picks | code + captured (shop) | `ringer-core/src/premium.rs` |
+| Marble Book sets, melt for coins, trade up 5 for 1 | code + captured | `collection/` |
+| Daily reward streak, welcome-back gift, weekend double coins, daily wheel, 3 daily quests | code + captured | `collection/ui.rs`, `progression.rs` |
+| Levels, titles, aura, profile card | code + captured | `hooks/profile.rs` |
+| Online: **1 on 1** with Steam friends (invite or "Join game"), add a bot, a bot takes a dropped seat, rematch vote | code, **not on Steam** | `online/` (`max_players: 2`), `ringer-steam/src/lobby.rs` |
+| Every online shot is re-simulated and hash-checked on both sides | code + tests | `ringer-net/src/session.rs` |
+| 22 achievements, 6 leaderboards, Steam Cloud (4 files), rich presence, Timeline markers | code, **not on Steam** | `ringer-steam/src/catalog.rs`, `steam.rs` |
+| Controller: match, menus, Tower, collection, race; Xbox / PlayStation / Deck prompt glyphs | code + captured (virtual pad, not a physical one) | `controls/`, pad tour and pad autoplay captures |
+| Steam Input action sets | code, **not on Steam** | `docs/steam/game_actions.vdf` |
+| No money spent inside the game | code | no purchase API is called; the Supporter Pack DLC id is 0 (`premium.rs`) |
 
-## Short description (plain text, a few hundred characters at most)
-The classic playground marble game, rebuilt in 3D. Flick your shooter into the cross, knock marbles out of the ring and keep them. Seven fields with their own physics, a Tower of eight rivals, fair bots and online play for up to four.
+**Left out because they are not true of the Rust game:**
+- Pass and play. There is no local multiplayer: seat 0 is the only human seat, and the other seat
+  is a bot or the online peer.
+- Online rooms for 2 to 4, a room browser and 4-letter codes on Steam. Rooms hold two players.
+  Room codes belong to the web build's relay, which the native build cannot reach because it has no
+  WebSocket client.
+- Steam Inventory items. Granting them is compiled only with the `inventory-grants` feature.
+- Playtime gifts. The rule exists in `progression.rs`, but no screen shows them.
+- Spinning a marble up close. Bag reveals and the collection draw flat marble icons; only the
+  match, the Home screen and the race draw marbles in 3D glass.
+- Remote Play Together (it needs local multiplayer) and the Supporter Pack (no DLC exists).
 
-(Leader pattern, 2026-11-28: Golf With Your Friends opens with what you do and with whom; Cozy Marbles "Engineer the
-marble run of your dreams."; Boardcraft: Crokinole "brings the classic tabletop game to a digital format". One
-plain sentence of what it is, then the proof (fields, Tower, bots, online). What beats the field: the closest
-title, "Ringer" (3308190), is a single-player deckbuilder on marbles; the tabletop flick games on Steam
-(Crokinole, Carrom) have under 10 reviews and no story mode. Ringer 3D is the actual playground rules with
-physics, a story ladder and multiplayer.)
-
-If the owner chooses free-to-play, swap the last sentence for: "Free to play: every marble plays the same, so
-nothing you buy wins a match." If online play doesn't ship at launch, end it with "...a Tower of eight rivals,
-fair bots and pass and play for up to four." instead.
-
-## About this game (Steam's description editor; `[h2]` and `[list]` are its BBCode)
-
-Blocks marked OPTIONAL depend on an owner decision (see `steam-launch-plan.md`). Delete the whole block if the
-feature does not ship at launch; nothing else refers to them.
+## Short description (267 characters, limit 300)
 
 ```
-[h2]Knuckle down. Flick. Keep what you win.[/h2]
-Ringer 3D is the classic playground marble game, rebuilt in 3D with real physics. Thirteen marbles sit in a cross in the middle of the ring. Flick your shooter from the ring line, knock them out, and every marble you knock out is yours.
-
-[h2]How Ringer works[/h2]
-[list]
-[*]Each turn starts on the ring line, anywhere around it.
-[*]Knock a marble out and keep your shooter inside the ring: shoot again from where it stopped.
-[*]A miss, or your shooter leaving the ring, ends your turn. You keep what you won.
-[*]When the ring is empty, most marbles wins.
-[*]Spin matters: backspin stops your shooter dead after contact, topspin follows through.
-[/list]
-
-[h2]Seven fields, seven kinds of ground[/h2]
-The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course. Each has its own bumps, camber, grip and edge, so a shot that works on the desk runs away on the ice.
-
-[h2]A new map whenever you want one[/h2]
-[list]
-[*]Maps are generated from what you would really find there: books, pencils and coins on the desk; cracks, puddles and cones in the street; molehills and twigs on the lawn; driftwood and shells on the beach; black ice on the lake.
-[*]Bumpers, speed pads and cups live only on the mini-golf course.
-[*]Easy, medium or hard, shuffle for a new one. Every map is laid out with rotational symmetry, so every seat is equally fair.
-[/list]
-
-[h2]The Tower[/h2]
-Pick a fighter and climb eight floors of rivals, each with their own marble, personality and taunts, up to Obsidian, the Black Taw. Start with four fighters; beat the others to unlock them and their endings.
-
-[h2]Fair bots[/h2]
-Quick Match against eight skill levels, from Rookie to Legend. Bots see only what you see and shoot with the same aim, power and spin you do. Difficulty is how steady their hand is and how well they plan, never a hidden advantage.
-
-[h2]Play together[/h2]
-[list]
-[*]Pass and play: 2 to 4 players on one PC.
-[/list]
-
-OPTIONAL (online play at launch):
-[list]
-[*]Online: 2 to 4 players. Open rooms show in the room browser, or join a friend with a 4-letter code. A bot takes over if someone drops.
-[/list]
-
-OPTIONAL (Steam lobbies and invites at launch):
-[list]
-[*]Invite Steam friends straight into a private room, or join their game from your friends list.
-[/list]
-
-[h2]Real glass marbles[/h2]
-[list]
-[*]Cat's-eye blades, swirl ribbons, onionskins, aventurine galaxies and clearies with bubbles, with dispersion and coloured caustics. Spin any marble up close in 3D.
-[*]Every match pays coins, and so does a daily reward. Open a Marble Bag for a one-of-a-kind marble with its own wear, pattern number and rarity.
-[*]The odds are on the bag: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%. One in 50 is Shiny, and rare ones carry a phenomenon inside: an aurora, a fire, a black hole, a thunderstorm, a geode or falling stars.
-[*]Every marble plays the same. Collecting is for the look, never for an edge.
-[*]Melt marbles you don't want back into coins, and fill the Marble Book for rewards.
-[/list]
-
-OPTIONAL (Steam Inventory at launch):
-[list]
-[*]Your marbles can be Steam items: trade them with friends, keep their exact look, wear and pattern, and trade up five of a kind for one of the next rarity.
-[/list]
-
-OPTIONAL (free-to-play with coin packs):
-[list]
-[*]Free to play. Coins come from playing; coin packs are there if you want more bags sooner.
-[/list]
-
-[h2]Steam features[/h2]
-[list]
-[*]Achievements, Steam Cloud saves for your settings, progress and collection, and rich presence.
-[/list]
-
-OPTIONAL (leaderboards at launch):
-[list]
-[*]Leaderboards for most wins, most captures and best collection, for everyone or just your friends.
-[/list]
-
-[h2]Controls[/h2]
-Drag with the mouse to aim, pull the power slider down and let go to flick, and set spin on the spin pad. On the keyboard: arrows to aim (Shift for fine), A and D to slide along the ring, hold Space to charge, Q and E for spin, T for the camera.
+The playground marble game, rebuilt in 3D with real physics. Flick your shooter into the cross, knock marbles out of the ring and keep them. Seven fields, a Tower of eight rivals, a downhill marble race, eight bot levels and one-on-one online play with Steam friends.
 ```
 
-## System requirements (estimates: nothing has been measured on low-end hardware)
+If online play is not proven with two real Steam accounts before launch, end it with "...a downhill
+marble race and eight bot levels from Rookie to Legend." instead, and delete the online block below.
 
-**Minimum**
+## About This Game (Steam BBCode)
+
+The `[img]` lines are the section plates and badge strip from `project-media/steam-art-v2/extras/`.
+Upload them under Store Page → Description → "Upload image" first, or delete those lines to paste
+plain text. There are no description clips yet: the old ones were TypeScript-game footage and are
+removed. The same text is in `steam-about.txt`.
+
+```
+[img]{STEAM_APP_IMAGE}/extras/badges.png[/img]
+[h2]The playground marble game, rebuilt in 3D with real physics.[/h2]
+[b]Pay once. No ads, no subscription, nothing to buy inside, and every marble plays the same.[/b]
+
+[img]{STEAM_APP_IMAGE}/extras/h01_flick.png[/img]
+[b]Thirteen marbles sit in a cross. Knock them out of the ring and they are yours.[/b]
+[list]
+[*][b]Knuckle down anywhere:[/b] start each turn from any point on the ring line.
+[*][b]Shoot again:[/b] knock one out and keep your shooter inside, and you go again from where it stopped.
+[*][b]Spin:[/b] backspin holds your shooter back after a hit, topspin rolls it on through.
+[*][b]Real physics:[/b] every roll, bounce and break is simulated, and the same shot always rolls the same way. Watch any shot again with the instant replay.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h02_fields.png[/img]
+[b]A shot that works on the desk runs away on the ice.[/b]
+[list]
+[*][b]Seven grounds:[/b] the Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course, each with its own grip, bumps, slope and edge.
+[*][b]A new map whenever you want one:[/b] books, pencils and coins on the desk, cracks and cones in the street, molehills and twigs on the lawn, driftwood and shells on the beach, black ice on the lake, bumpers and cups on the mini-golf course. Easy, Medium or Hard.
+[*][b]Fair to every seat:[/b] maps are laid out with rotational symmetry, so nobody gets the easy side.
+[*][b]Things break:[/b] mugs shatter, sandcastles crumble, books slide when you hit them, and toy towers and domino runs around the ring go flying.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h03_tower.png[/img]
+[b]Eight rivals, each on their home ground, and the Black Taw waiting at the top.[/b]
+[list]
+[*][b]Pick a fighter:[/b] four to start, each with a marble and an ending of their own. Beat the rest to unlock them.
+[*][b]It gets harder as you climb:[/b] tougher maps, steadier hands, best-of series on the ice, and the aim guide shortens and then disappears.
+[*][b]Fair bots:[/b] eight skill levels from Rookie to Legend for Quick Match. They see only what you see and flick with a shaky thumb like anyone else.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h04_mountain.png[/img]
+[b]Leave the ring and roll down Marble Mountain.[/b]
+[list]
+[*][b]A downhill track:[/b] banked turns, a glowing tunnel, jumps, boost pads and two shortcuts for the brave.
+[*][b]Beat the clock:[/b] Gold, Silver and Bronze times, 24 stars to collect, and the ghost of your best run to race.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h05_collect.png[/img]
+[b]Glass marbles, and no two from a bag alike.[/b]
+[list]
+[*][b]Marble Bags:[/b] bought with coins you win by playing. The odds are printed on the bag: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%.
+[*][b]Rare finds:[/b] one in 50 is Shiny, and some carry a phenomenon inside the glass: an aurora, an inferno, a void, a storm, a geode or falling stars.
+[*][b]The Premium Collection:[/b] eight marbles you buy with coins, never with money. Four more can only be earned.
+[*][b]The Marble Book:[/b] complete sets for coins, trade up five of a kind, and melt the marbles you don't want back into coins.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h06_together.png[/img]
+[b]One on one with a Steam friend.[/b]
+[list]
+[*][b]Invite a friend[/b] to your table, or join theirs from your friends list. Add a bot to the room, and a bot takes the seat of anyone who drops.
+[*][b]Fair online:[/b] both games roll every shot the same way and check each other, so nobody can fake a result.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h07_daily.png[/img]
+[b]Something every day.[/b]
+[list]
+[*][b]Daily reward:[/b] a seven-day streak, a welcome-back gift and double coins at the weekend.
+[*][b]Daily wheel and three daily quests,[/b] paid in coins.
+[*][b]Levels, titles and aura[/b] on your profile card, and Steam leaderboards for wins, captures, aura, collection, the Tower and Marble Mountain.
+[/list]
+
+[img]{STEAM_APP_IMAGE}/extras/h08_payonce.png[/img]
+[b]One price, the whole game.[/b]
+[list]
+[*][b]No ads, no subscription, nothing to buy with money inside.[/b]
+[*][b]Steam features:[/b] 22 achievements, leaderboards, Steam Cloud saves, rich presence, Timeline markers, invites, and controller support with Xbox, PlayStation and Steam Deck button prompts.
+[*][b]Mouse, keyboard or controller:[/b] pull back from your shooter and let go to flick, or aim with the stick and squeeze the trigger for power.
+[/list]
+```
+
+Delete a line or block when its proof is not done by submission (see "Unverified" below). The
+online block (`h06` and its list) and "invites" in the last list go together.
+
+## System requirements
+
+**Measured** (2026-12-18, Windows 11, RTX 3090 driver 621.47, Vulkan, 1920x1080, the exe from
+`scripts/build-windows.sh` with the steam feature on the null platform):
+- Install folder: 124 MB (exe 101 MB, DXC DLLs 16 MB, `steam_api64.dll`, sky maps and sounds).
+- Game memory (largest working set, sampled every 2 s): 364 MB in the collection screens, 548 to
+  768 MB in matches, the Tower and the race.
+- GPU memory: about 1 to 2 GB above the desktop's own use (the whole-card reading, shared with other
+  programs, rose from about 2.9 GB to 4.7 GB).
+- Frame rate (offscreen and uncapped, so it shows headroom, not a play cap): Marble Mountain 218 and
+  269 fps average over two runs (p95 6.5 and 4.7 ms). The three-glass-marble close-up bench ran at
+  95 fps.
+- Backend: the game picks **Vulkan** on Windows (`WGPU_BACKEND=dx12` switches to DirectX 12). It
+  does not fall back to DX12 by itself, so a PC with no Vulkan driver will not start it. On DX12 the
+  first field takes about 4 s to prepare with the bundled DXC (minutes without it).
+
+No low-end PC has been measured. The minimum column is an estimate.
+
+**Minimum (estimate)**
 - OS: Windows 10 64-bit
-- Processor: dual-core 2 GHz
+- Processor: 4 threads, 2.5 GHz
 - Memory: 4 GB RAM
-- Graphics: a GPU with WebGL 2 support (integrated graphics from the last ~8 years); the game picks Medium
-  graphics on CPUs with fewer than 8 threads
-- Storage: 500 MB available space
-- Network: broadband for online play
-- Additional notes: mouse recommended
+- Graphics: a GPU with a Vulkan driver and 2 GB of video memory (Intel UHD 620 / GeForce GTX 750 Ti / Radeon RX 460 class)
+- Storage: 300 MB available space
+- Additional notes: set Graphics quality to "Battery saver" on integrated graphics. Online play needs a broadband connection and Steam.
 
-**Recommended**
-- OS: Windows 11 64-bit
-- Processor: 8 threads or more (the game picks High graphics on these)
+**Recommended (estimate, from the RTX 3090 headroom)**
+- OS: Windows 10 or 11, 64-bit
+- Processor: 6 threads or more
 - Memory: 8 GB RAM
-- Graphics: a dedicated GPU
-- Storage: 500 MB available space
+- Graphics: a GPU with a Vulkan driver and 4 GB (GeForce GTX 1060 / Radeon RX 580 class)
+- Storage: 300 MB available space
 
-(Measured: the packed Steam folder `steam/dist/win-unpacked` was 327 MB on 2026-11-28, built from an older
-`main`. The Electron 38 shell needs Windows 10 or later. The auto quality rule is `detectQuality()` in
-`src/game/settings.ts`. No frame-rate figures exist for any machine.)
+**Linux / SteamOS:** leave it unticked for now. `scripts/build-linux.sh` links a Linux build, but that
+build has never been started. A release depot must be built with `--sniper` (see
+`docs/steam-deck.md`). The Windows build under Proton was not tried either.
 
-## Basic info
-- Type: Game
-- Genre: **Casual**, **Indie**, **Sports** (add **Free to Play** only on that path). The tabletop flick games
-  on Steam file under Casual/Indie/Strategy/Simulation; Pool Nation and Golf With Your Friends add Sports.
-- Tags (most relevant first, from Steam's list): Physics, Tabletop, Casual, Multiplayer, Singleplayer, 3D,
-  Local Multiplayer, Online PvP (only if online ships), Family Friendly, Colorful, Collectathon, Cute. Physics and Tabletop lead
-  because they are what Boardcraft: Crokinole and Carrom Slam! open with; Billiards is left out (it isn't).
-- Steam categories: Single-player, Multi-player, PvP, Online PvP (only if online ships), Shared/Split Screen
-  PvP (pass and play),
-  Steam Achievements, Steam Cloud, Family Sharing; add Steam Leaderboards, In-App Purchases and Steam
-  Trading/Inventory only if those ship. Steam Trading Cards: none planned.
-- Languages: English, interface only (the game has no voice acting, so no subtitles or audio to tick). The store page can be translated
-  later from `steam-store-i18n/source-en.txt` without translating the game; list those languages for the store
-  page only.
-- Developer / Publisher: the owner's name or studio as shown in Steamworks.
-- Website: https://boristhoris.itch.io/ringer-3d or the game's own site (allowed in basic info, not in the
-  description).
-- Controller support: **none**. The game has no gamepad input (no Gamepad API code in `src/`). Do not tick
-  Steam Deck or controller support; the Deck code only lowers the default graphics.
-- Price: the owner's call; see `steam-launch-plan.md` (recommended: $4.99 paid, or free with coin packs).
+## Basic info, genres, tags, categories
 
-## Content questionnaires (owner answers these)
-- **Mature content survey:** no violence, blood, nudity, sexual content or real-money gambling. Two things to
-  answer carefully: Marble Bags (random cosmetic items with published odds, bought with in-game coins) and, on
-  the free-to-play path, coin packs that buy those coins. If Steam Inventory ships, those items are tradable.
-  If Steam Inventory ships, Marble Bags are also sold for money in the Steam item store
-  (`steam/README.md`: "set the Marble Bag's price") and the marbles are marketable. Steam's survey and some
-  countries treat paid random items as loot boxes (see the launch plan, decision 3).
-- **AI content disclosure (draft for Steamworks' AI survey):**
-  > Ringer 3D's code was written by the developer with heavy assistance from AI coding tools. The fields,
-  > scenery, map pieces and glass marbles you see are generated procedurally by that code at runtime (no image
-  > generator was used); lighting comes from CC0 HDRIs by Poly Haven. Sound effects are Kenney's CC0 Impact
-  > Sounds plus sounds synthesised in code; the background music is a synthesised pad, and the game has no
-  > voices. The store art is drawn by script from the game's icon and real screenshots. No AI-generated
-  > images, music or voices are in the game.
-  
-  Owner checks before sending: whether procedurally generated visuals written by an AI-assisted program count
-  as "AI-generated content" for Steam's form (Steam asks about pre-generated content and live-generated
-  content; the honest default is to disclose the AI-assisted code and say what it generates); who wrote the
-  fighter names, bios, taunts and endings in `src/game/story.ts` (if drafted by AI, say so); and that the
-  ACE-Step music from the Roblox version is not in the Steam build (it isn't on `main` at `0a4bbdb`).
+- **Name:** Ringer 3D (see the name note at the top)
+- **Genres:** Casual, Indie, Sports
+- **Tags, most relevant first:** Physics, Tabletop, Casual, Singleplayer, 3D, Family Friendly,
+  Colorful, Collectathon, Online PvP, Racing, Controller, Cute, Stylized, Relaxing.
+  Leave out Local Multiplayer, Split Screen and Remote Play Together (there is no local
+  multiplayer), and Online PvP if online play does not ship.
+- **Steam categories:** Single-player, Multi-player, PvP, Online PvP, Steam Achievements,
+  Steam Cloud, Steam Leaderboards, Family Sharing, and controller support (see below). Add Steam
+  Timeline if Steamworks lists it as a category; the markers are in the code. Leave Shared/Split Screen,
+  Remote Play Together, In-App Purchases, Steam Trading Cards and Steam Workshop unticked.
+- **Languages:** English, interface only. The game has no voice acting and no other language.
+- **Website:** leave empty (no link to another store).
+- **Price:** paid, **$4.99**, coins earned in play only and no coin packs. Optional 20% launch
+  discount ($3.99); see `steam-launch-plan.md`.
+
+## Controller support
+
+**Owner's call.** Every screen takes a pad in code, and the pad tour drove Home, the race,
+results and pause, and Home again with a virtual pad and no clicks. Pad autoplay played whole
+matches with Xbox, PlayStation and Deck glyph sets. No physical pad, Steam Input configuration or
+Deck has been used yet. Tick "Full controller support" once a real Xbox or PlayStation pad has
+played a match, the Tower, the race and the collection with no mouse. Until then tick "Partial
+controller support".
+
+Paste-ready (for the controller details field or the end of the About text):
+
+```
+Play with a mouse, a keyboard or a controller. Xbox and PlayStation controllers work in matches, menus, the Tower, the collection and Marble Mountain, with matching button prompts. On Steam Deck the prompts show the Deck's own buttons.
+```
+
+The Steam Input action manifest is `docs/steam/game_actions.vdf`. Rename it to
+`game_actions_5915990.vdf` and publish an official configuration in Steam's configurator (see
+`docs/steam-deck.md`). Steam Deck compatibility review: request it only after a Deck run. Do not
+claim Deck Verified on the page.
+
+## Content survey and AI disclosure (the owner answers the survey)
+
+- **Mature content:** none: no violence, blood, sexual content or gambling with money. Marble
+  Bags are random cosmetic marbles, bought only with coins earned by playing, with the odds shown on
+  the bag. They cannot be bought, sold or traded for money. Every marble plays the same.
+- **AI content disclosure (draft):**
+  > Ringer 3D's code was written by the developer with heavy assistance from AI coding tools. Nothing
+  > players see or hear was made by an AI image, music or voice generator. The fields, scenery, map
+  > pieces, marbles, characters and menus are drawn procedurally by the game's own code as it runs.
+  > Lighting comes from CC0 HDRIs by Poly Haven. Sound effects are Kenney's CC0 Impact Sounds, and the
+  > rolling sound and the music pad are synthesised in code. The store art and screenshots are real
+  > game renders composed by script. No AI-generated images, music or voices are in the game or on
+  > this page.
+
+  Owner checks before sending: whether visuals drawn at runtime by AI-assisted code count as
+  "live-generated content" on Steam's form (the honest default is to disclose the AI-assisted code,
+  as above). Also confirm who wrote the Tower fighters' names, bios, taunts and endings and the
+  coach and mascot lines (`ringer-core/src/story.rs`, `coach.rs`), and add a line if AI drafted them.
 
 ## Images
-| Steam slot | Size | File (`project-media/steam-art/`) |
+
+Art: `project-media/steam-art-v2/`, rebuilt from the Rust captures by
+`python3 scripts/store-art/build.py all` (see `store-art.md`). Upload-ready copies, with the
+screenshots, are in `D:\agent-work\ringer3d\2026-12-18-store\upload\`.
+
+| Steam slot | Size | File |
 |---|---|---|
 | Header capsule | 920x430 | `header_capsule.png` |
 | Small capsule | 462x174 | `small_capsule.png` |
 | Main capsule | 1232x706 | `main_capsule.png` |
 | Vertical capsule | 748x896 | `vertical_capsule.png` |
-| Page background | 1438x810 | `page_background.png` |
+| Page background (no text) | 1438x810 | `page_background.png` |
 | Shortcut icon | 256x256 | `shortcut_icon.png` |
-| App (community) icon | 184x184 JPG | `community_icon.jpg` |
+| Community icon | 184x184 JPG | `community_icon.jpg` |
 | Library capsule | 600x900 | `library_capsule.png` |
 | Library header | 920x430 | `library_header.png` |
-| Library hero | 3840x1240, no text | `library_hero.png` |
+| Library hero (no text) | 3840x1240 | `library_hero.png` |
 | Library logo | 1280x720 transparent | `library_logo.png` |
-| Screenshots | 1920x1080 (8) | in the art output's `screenshots/` (not copied into the repo) |
+| Description plates and badge strip | 1100x150, 1090x120 | `extras/` |
 
-Achievement icons (15, `ACHIEVEMENTS` in `src/services/catalog.ts`) and Steam Inventory tier/bag icons are not
-made yet.
+## Screenshots (store order)
 
-## Screenshots (store order, with captions for the owner's review)
+1920x1080 PNGs of the Rust game, Windows Vulkan on the RTX 3090, with no debug overlay, captured
+2026-12-18 by the game's own tours. Steam shows no captions; these say what each shot proves. The
+files are in `D:\agent-work\ringer3d\2026-12-18-store\upload\screenshots\` and as JPG copies in
+`project-media/steam-2026-12-18/screenshots/` (the store art reads these).
 
-**Superseded by "Store media (2026-11-28)" below**: new captures from the current build with the game's real fonts. This earlier set and its gap list are kept for reference.
-Steam shows no captions on the page; these say what each shot proves. All 1920x1080, from the 2026-10-31 itch
-pass.
+| # | File | Caption | Source capture |
+|---|---|---|---|
+| 1 | `01-desk-break.png` | The Desk: the opening shot hits the cross among books, pencils and coins. | `tour4/arena-1-desk.png` |
+| 2 | `02-mountain-river-leap.png` | Marble Mountain: the River Leap, the last stretch before the finish gate. | `race/river-leap-native.png` |
+| 3 | `03-tower-versus.png` | The Tower: Ember against Pip, the Clay Kid, on floor 1 of 8, with his taunt. | `tour5/tower-versus.png` |
+| 4 | `04-culdesac-scatter.png` | The Cul-de-sac: the break scatters the cross across cracked concrete; a domino run stands behind the ring. | `tour3/arena-2-culdesac.png` |
+| 5 | `05-bag-legendary.png` | A Legendary marble out of a Marble Bag bought with coins; the odds are printed on the bag behind it. | `screens/reveal-legendary-native.png` |
+| 6 | `06-mountain-tunnel.png` | Marble Mountain: through the Glow Tunnel, split against the best run. | `race/tunnel-native.png` |
+| 7 | `07-beach-break.png` | The Beach: a ring drawn in the sand, and the marbles spreading after the break. | `tour4/arena-4-sand.png` |
+| 8 | `08-controller-aim.png` | With an Xbox controller: aim line, power at 73% and the matching button prompts. | `padplay-xbox/pad-aim-xbox.png` |
 
-1. `14-mini-golf-course-aim.png`: the mini-golf course, aiming at the cross between flags and cups.
-2. `12-beach-aim.png`: the beach, ring drawn in wet sand, sandcastles and driftwood.
-3. `10-desk-roll-500.png`: the desk, a shot breaking the cross among pencils and paper.
-4. `13-frozen-lake-roll-1100.png`: the frozen lake, marbles scattering on dark ice.
-5. `11-back-lawn-charge.png`: the back lawn, aim line and power slider charged.
-6. `01-menu.png`: the main menu (Tower, Quick match, Online, Pass and play) over the desk. It also shows the
-   Online and Leaderboards buttons and the coin "+" (buy) button, so it depends on decisions 2, 4 and 6; reshoot
-   or drop it if those don't ship.
-7. `12-beach-top.png`: overhead view of a generated beach map.
-8. `14-mini-golf-course-roll-1100.png`: mini-golf mid-shot, marbles running between the holes.
+Not used: the online lobby. The capture shows the relay variant with a room code, which Steam
+players never see, and no two-account Steam lobby has been captured. The marble close-up bench is a
+renderer test scene, not a screen in the game.
 
-Left out: `02-shop.png` (shows US$ coin-pack prices; usable only on the free-to-play path), the captioned itch
-thumbnails (`out-t*.png`, marketing text on the image), the portrait phone shots.
+## Trailer
 
-### Screenshot gaps (for a screenshot pass on the current `main` build)
-Eight shots meet Steam's minimum (5, at least 1280x720), but they show only five of the seven fields and
-almost nothing beyond the match itself. A pass should take, at 1920x1080 in the Steam shell:
-- The Cul-de-sac and the Gravel Pit in play (no shots exist).
-- The Tower ladder and a versus screen (fighter, marble, intro line).
-- Opening a Marble Bag, the marble close-up spinning, and the collection / Marble Book.
-- An online room with 3-4 seats, and the room browser.
-- A capture moment (marble leaving the ring, shoot-again) and the results screen.
-- A Shiny or phenomenon marble on the field.
-- Steam-specific screens only if they ship: friends panel, leaderboards, Steam items.
-
-## Trailer (optional)
-None exists for the PC game. Steam takes MP4 (H.264), 1920x1080 recommended; a 30-60 s capture of the shots
-above in motion would do.
-
-
-## Store media (2026-11-28, `project-media/steam-2026-11-28/`)
-
-Captured from the running product by scripts/capture-steam-media.mjs with LOCAL_FONTS (frame-stepped virtual clock, the game's real fonts), current main. Steam screenshots are the product only (no text added); the
-section headers carry text, which Steam allows in the description. Everything is a draft for the owner's review.
-
-### Screenshots (gallery order)
-
-| # | File | What it shows |
-|---|---|---|
-| 1 | `screenshots/01-lake-after.jpg` | The Frozen Lake: one shot scatters the cross across the ice |
-| 2 | `screenshots/02-beach-after.jpg` | The Beach: aim line, power and spin |
-| 3 | `screenshots/03-desk-after.jpg` | The Desk: lining up between mugs, pencils and books |
-| 4 | `screenshots/04-golf-after.jpg` | The Mini-Golf Course: bumpers, cups and a broken cross |
-| 5 | `screenshots/05-menu.jpg` | The main menu: Tower, Quick match, Online, Pass and play |
-| 6 | `screenshots/06-gravel-ring.jpg` | The Gravel Pit: backspin set on the spin pad |
-| 7 | `screenshots/07-street-after.jpg` | The Cul-de-sac after the break |
-| 8 | `screenshots/08-lawn-after.jpg` | The Back Lawn, molehills and twigs |
-
-### Description clips (Steam: animations 12 s or shorter; MP4 is converted to WebM on upload)
-
-- `clips/clip-beach.mp4`
-- `clips/clip-desk.mp4`
-- `clips/clip-golf.mp4`
-- `clips/clip-gravel.mp4`
-- `clips/clip-lake.mp4`
-- `clips/clip-lawn.mp4`
-- `clips/clip-street.mp4`
-- `clips/montage-silent.mp4`: a silent gameplay cut for the top of the gallery. Add sound before using it as the Steam trailer.
-
-### Section headers (1232x220, shown at 616 px)
-
-- `description/header-01.jpg`: Knuckle down. Flick.
-- `description/header-02.jpg`: How Ringer works
-- `description/header-03.jpg`: Seven fields
-- `description/header-04.jpg`: A new map every time
-- `description/header-05.jpg`: The Tower
-- `description/header-06.jpg`: Fair bots
-- `description/header-07.jpg`: Play together
-- `description/header-08.jpg`: Real glass marbles
-
-### About section, paste-ready with media
-
-Upload the headers and clips in Steamworks (Store Page > Description > "Upload image" or drag in), then use:
-
-```
-[img]{STEAM_APP_IMAGE}/extras/header-01.jpg[/img]
-[img]{STEAM_APP_IMAGE}/extras/clip-desk.webm[/img]
-Ringer 3D is the classic playground marble game, rebuilt in 3D with real physics. Thirteen marbles sit in a cross in the middle of the ring. Flick your shooter from the ring line, knock them out, and every marble you knock out is yours.
-
-[img]{STEAM_APP_IMAGE}/extras/header-02.jpg[/img]
-[list]
-[*]Each turn starts on the ring line, anywhere around it.
-[*]Knock a marble out and keep your shooter inside the ring: shoot again from where it stopped.
-[*]A miss, or your shooter leaving the ring, ends your turn. You keep what you won.
-[*]When the ring is empty, most marbles wins.
-[*]Spin matters: backspin stops your shooter dead after contact, topspin follows through.
-[/list]
-
-[img]{STEAM_APP_IMAGE}/extras/header-03.jpg[/img]
-[img]{STEAM_APP_IMAGE}/extras/clip-lake.webm[/img]
-The Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course. Each has its own bumps, camber, grip and edge, so a shot that works on the desk runs away on the ice.
-
-[img]{STEAM_APP_IMAGE}/extras/header-04.jpg[/img]
-[img]{STEAM_APP_IMAGE}/extras/clip-golf.webm[/img]
-[list]
-[*]Maps are generated from what you would really find there: books, pencils and coins on the desk; cracks, puddles and cones in the street; molehills and twigs on the lawn; driftwood and shells on the beach; black ice on the lake.
-[*]Bumpers, speed pads and cups live only on the mini-golf course.
-[*]Easy, medium or hard, shuffle for a new one. Every map is laid out with rotational symmetry, so every seat is equally fair.
-[/list]
-
-[img]{STEAM_APP_IMAGE}/extras/header-05.jpg[/img]
-Pick a fighter and climb eight floors of rivals, each with their own marble, personality and taunts, up to Obsidian, the Black Taw. Start with four fighters; beat the others to unlock them and their endings.
-
-[img]{STEAM_APP_IMAGE}/extras/header-06.jpg[/img]
-[img]{STEAM_APP_IMAGE}/extras/clip-beach.webm[/img]
-Quick Match against eight skill levels, from Rookie to Legend. Bots see only what you see and shoot with the same aim, power and spin you do. Difficulty is how steady their hand is and how well they plan, never a hidden advantage.
-
-[img]{STEAM_APP_IMAGE}/extras/header-07.jpg[/img]
-[list]
-[*]Pass and play: 2 to 4 players on one PC.
-[*]Online: 2 to 4 players. Open rooms show in the room browser, or join a friend with a 4-letter code. A bot takes over if someone drops.   (OPTIONAL: only if online play at launch)
-[*]Invite Steam friends straight into a private room, or join their game from your friends list.   (OPTIONAL: only if Steam lobbies at launch)
-[/list]
-
-[img]{STEAM_APP_IMAGE}/extras/header-08.jpg[/img]
-[list]
-[*]Cat's-eye blades, swirl ribbons, onionskins, aventurine galaxies and clearies with bubbles, with dispersion and coloured caustics. Spin any marble up close in 3D.
-[*]Every match pays coins, and so does a daily reward. Open a Marble Bag for a one-of-a-kind marble with its own wear, pattern number and rarity.
-[*]The odds are on the bag: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%. One in 50 is Shiny.
-[*]Every marble plays the same. Collecting is for the look, never for an edge.
-[/list]
-
-```
-
-Price on the page: $4.99, 20% launch discount ($3.99); see the launch plan.
+There is none yet. Steam wants an MP4 (H.264, 1920x1080) with game sound. Nothing in the repo
+records the Rust game to video. The description clips are missing for the same reason.
 
 ## Unverified
-- That the 2026-10-31 screenshots match the current `main` build (UI and fields changed since: a new phone
-  layout, Marble Forge, more marbles).
-- System requirements: all low-end numbers are estimates; no frame rate has been measured; storage is from an
-  older packed build.
-- "Ringer 3D" name collision: none checked by the owner on 2026-11-28, but a marbles game named **"Ringer"**
-  (App 3308190, March 2025, deckbuilding roguelike, $9.99) exists; search confusion is likely.
-- Who wrote the Tower fighters' bios, taunts and endings (AI-drafted or not) for the AI disclosure.
-- Whether online play on Steam will use Steam lobbies (the `steam/` shell) or the peer-to-peer Nostr/WebRTC
-  mode of the web build; the store text above works for both except the OPTIONAL invite block.
-- That Steam Cloud, achievements, rich presence and inventory work on a real Ringer 3D app (tested only on App
-  480 and against a fake Steam in `tests/steam.test.ts`).
-- Steam microtransactions: the server path (`server/steamStore.mjs`) is written and unit-tested, never run
-  against Steam's sandbox.
-- Launch-plan rules taken from Valve's docs as remembered or carried over from VoiceDrift's plan, not
-  re-checked today: the $100 fee recouped after $1,000 gross, the 30-day wait after paying the fee, 20% as the
-  smallest discount that emails wishlisters, the 30-day discount cooldown, review times of 3-5 business days.
-- Steam Next Fest (February 2027) and Winter Sale dates were not looked up.
-- Golf With Your Friends' list price (appdetails and the store page disagree).
-- The loot-box line (Belgium treats paid random items as gambling) is general knowledge, not legal advice.
-- "No story mode" for Boardcraft: Crokinole and Carrom Slam! is read from their short descriptions and tags,
-  not from playing them.
-- The README says "six skill levels" in one place; the Quick Match screen (`BOT_SKILLS` in `src/ui/screens.tsx`)
-  has eight. The page says eight.
+
+- Everything marked "not on Steam" above: achievements, stats, leaderboards, Cloud, rich presence,
+  Timeline, Steam Input, invites and lobbies have never run against App 5915990 or any real Steam
+  client from the Rust build. The game still connects as App 480.
+- Online play: never played between two real Steam accounts over the internet. P2P uses Steam's
+  networking messages (`ISteamNetworkingMessages`, which Steam relays). It is tested only in-process
+  over a stand-in hub.
+- Controller: virtual pad only (Bevy raw gamepad events). No physical pad, no Steam Input config, no Deck.
+- System requirements: everything except the RTX 3090 numbers is an estimate.
+- AI disclosure: who wrote the Tower and coach text.
+- The Home menu's "Play online: A friend, a room code" subtitle shows on Steam too, where there are
+  no room codes (the lobby says "Friends join from your invite").
+- Steam's category list (whether "Steam Timeline" is offered as a category) was not looked up.

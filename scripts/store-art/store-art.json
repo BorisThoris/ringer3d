@@ -1,81 +1,508 @@
 {
-  "_about": "Inputs and copy for scripts/store-art/build.py. Paths are relative to the repo root. Swap the 'shots' and 'clips' entries for Rust-game captures and rerun `python3 scripts/store-art/build.py all`. See docs/steam/store-art.md.",
+  "_about": "Inputs and copy for scripts/store-art/build.py. Paths are relative to the repo root. Stills are Rust-game captures (2026-12-18); the clips wait for Rust video captures (the TypeScript footage was removed). Rerun `python3 scripts/store-art/build.py all`. See docs/steam/store-art.md.",
   "out": "project-media/steam-art-v2",
   "fonts": {
     "_note": "Searched in order: $STORE_ART_FONTS, these dirs, ~/.local/share/fonts. Google Fonts files (OFL; Permanent Marker is Apache 2.0). Not committed: public/ vendors no fonts.",
-    "dirs": ["/mnt/d/agent-work/ringer3d/2026-12-17-store-art/fonts"],
+    "dirs": [
+      "/mnt/d/agent-work/ringer3d/2026-12-17-store-art/fonts"
+    ],
     "display": "BricolageGrotesque.ttf",
     "ui": "Manrope.ttf",
     "marker": "PermanentMarker-Regular.ttf"
   },
   "palette": {
     "_source": "src/ui/styles.css :root",
-    "ink": "#120d24", "chalk": "#fff8ec", "ember": "#ff5a2a", "tide": "#1a7cff", "volt": "#00d8ff",
-    "nova": "#8b5cff", "jade": "#14c06c", "sun": "#ffd23f", "cherry": "#ff3d7f", "mint": "#3ddc97"
+    "ink": "#120d24",
+    "chalk": "#fff8ec",
+    "ember": "#ff5a2a",
+    "tide": "#1a7cff",
+    "volt": "#00d8ff",
+    "nova": "#8b5cff",
+    "jade": "#14c06c",
+    "sun": "#ffd23f",
+    "cherry": "#ff3d7f",
+    "mint": "#3ddc97"
   },
   "wordmark": {
     "_source": "src/ui/screens.tsx LOGO + .logo in styles.css (Bricolage 800, wdth 80, letter-spacing -0.05em)",
-    "letters": [["R", "ember"], ["i", "sun"], ["n", "jade"], ["g", "tide"], ["e", "nova"], ["r", "volt"]],
-    "suffix": ["3D", "chalk"],
+    "letters": [
+      [
+        "R",
+        "ember"
+      ],
+      [
+        "i",
+        "sun"
+      ],
+      [
+        "n",
+        "jade"
+      ],
+      [
+        "g",
+        "tide"
+      ],
+      [
+        "e",
+        "nova"
+      ],
+      [
+        "r",
+        "volt"
+      ]
+    ],
+    "suffix": [
+      "3D",
+      "chalk"
+    ],
     "width_axis": 80,
     "tracking": -0.005,
     "marble_dot": true
   },
   "hud_presets": {
-    "_note": "Rects (x0,y0,x1,y1 at 1920x1080) holding HUD in the TS game's match view; inpainted before use. The Rust game can use 'none'.",
-    "match": [[0, 0, 490, 104], [770, 86, 1150, 144], [1810, 0, 1920, 110], [1770, 290, 1910, 830], [1515, 970, 1785, 1080], [10, 840, 190, 1075]],
+    "_note": "Rects (x0,y0,x1,y1 at 1920x1080) holding HUD in the Rust game's captures; inpainted before use. 'none' for HUD-free renders.",
+    "rust-match": [
+      [
+        0,
+        0,
+        275,
+        140
+      ],
+      [
+        800,
+        10,
+        1120,
+        100
+      ],
+      [
+        1645,
+        0,
+        1920,
+        140
+      ],
+      [
+        10,
+        995,
+        160,
+        1070
+      ]
+    ],
+    "rust-race": [
+      [
+        850,
+        0,
+        1070,
+        145
+      ],
+      [
+        1735,
+        5,
+        1910,
+        195
+      ],
+      [
+        10,
+        140,
+        65,
+        475
+      ],
+      [
+        10,
+        1000,
+        385,
+        1065
+      ],
+      [
+        1735,
+        1000,
+        1910,
+        1065
+      ],
+      [
+        690,
+        230,
+        1230,
+        380
+      ]
+    ],
     "none": []
   },
   "shots": {
-    "desk": {"file": "project-media/steam-2026-11-28/screenshots/03-desk-after.jpg", "hud": "match"},
-    "golf": {"file": "project-media/steam-2026-11-28/screenshots/04-golf-after.jpg", "hud": "match"},
-    "beach": {"file": "project-media/steam-2026-11-28/screenshots/02-beach-after.jpg", "hud": "match"},
-    "lawn": {"file": "project-media/steam-2026-11-28/screenshots/08-lawn-after.jpg", "hud": "match"},
-    "gravel": {"file": "project-media/steam-2026-11-28/screenshots/06-gravel-ring.jpg", "hud": "match"},
-    "lake": {"file": "project-media/steam-2026-11-28/screenshots/01-lake-after.jpg", "hud": "match"},
-    "golf-aim": {"file": "project-media/steam-art/shots/14-mini-golf-course-aim.jpg", "hud": "match"},
-    "desk-roll": {"file": "project-media/steam-art/shots/10-desk-roll-500.jpg", "hud": "match"}
+    "_note": "Rust game captures, Windows Vulkan on the RTX 3090, 2026-12-18 (D:/agent-work/ringer3d/2026-12-18-store/shots). closeup-4k is the 3840x2160 marble render bench (--scene closeup), no HUD.",
+    "desk": {
+      "file": "project-media/steam-2026-12-18/art-src/desk.jpg",
+      "hud": "rust-match"
+    },
+    "culdesac": {
+      "file": "project-media/steam-2026-12-18/art-src/culdesac.jpg",
+      "hud": "rust-match"
+    },
+    "beach": {
+      "file": "project-media/steam-2026-12-18/art-src/beach.jpg",
+      "hud": "rust-match"
+    },
+    "gravel": {
+      "file": "project-media/steam-2026-12-18/art-src/gravel.jpg",
+      "hud": "rust-match"
+    },
+    "tunnel": {
+      "file": "project-media/steam-2026-12-18/art-src/tunnel.jpg",
+      "hud": "rust-race"
+    },
+    "closeup": {
+      "file": "project-media/steam-2026-12-18/art-src/closeup-4k.jpg",
+      "hud": "none"
+    }
   },
   "icon": "project-media/steam-art/icon-512.png",
   "capsules": {
     "_note": "crop = source rect (1920x1080 coords) before cover-fit; focus = where to keep when cover-cropping (0..1); blur in output px; ly = logo centre (fraction of height); logo = logo width as a fraction of the canvas; lines 2 = 'Ringer' over '3D'.",
-    "header_capsule":   {"size": [920, 430],  "shot": "desk",  "crop": [110, 120, 1770, 960], "focus": [0.5, 0.35], "blur": 5,  "dim": 0.82, "ly": 0.5,  "logo": 0.84, "lines": 1},
-    "small_capsule":    {"size": [462, 174],  "shot": "desk",  "crop": [300, 130, 1600, 700], "focus": [0.5, 0.4],  "blur": 3,  "dim": 0.62, "ly": 0.52, "logo": 0.93, "lines": 1},
-    "main_capsule":     {"size": [1232, 706], "shot": "desk",  "crop": [100, 110, 1770, 1070], "focus": [0.5, 0.3], "blur": 7,  "dim": 0.82, "ly": 0.47, "logo": 0.8,  "lines": 1},
-    "vertical_capsule": {"size": [748, 896],  "shot": "golf",  "crop": [430, 110, 1760, 1080], "focus": [0.5, 0.5], "blur": 7,  "dim": 0.8,  "ly": 0.36, "logo": 0.84, "lines": 2},
-    "library_capsule":  {"size": [600, 900],  "shot": "lawn",  "crop": [500, 140, 1760, 1080], "focus": [0.45, 0.5], "blur": 6, "dim": 0.8,  "ly": 0.3,  "logo": 0.86, "lines": 2},
-    "library_header":   {"size": [920, 430],  "shot": "beach", "crop": [200, 120, 1760, 1000], "focus": [0.5, 0.35], "blur": 5, "dim": 0.8,  "ly": 0.5,  "logo": 0.84, "lines": 1},
-    "library_hero":     {"size": [3840, 1240], "shot": "desk", "crop": [120, 150, 1765, 681], "focus": [0.5, 0.5], "blur": 0, "dim": 0.96, "text": false},
-    "page_background":  {"size": [1438, 810], "shot": "gravel", "crop": [0, 110, 1770, 1080], "focus": [0.5, 0.5], "blur": 3, "dim": 0.5, "text": false},
-    "library_logo":     {"size": [1280, 720], "logo": 0.86, "lines": 1, "transparent": true},
-    "shortcut_icon":    {"size": [256, 256], "icon": true},
-    "community_icon":   {"size": [184, 184], "icon": true, "jpg": true}
+    "header_capsule": {
+      "size": [
+        920,
+        430
+      ],
+      "shot": "desk",
+      "crop": [
+        200,
+        150,
+        1720,
+        990
+      ],
+      "focus": [
+        0.5,
+        0.45
+      ],
+      "blur": 5,
+      "dim": 0.82,
+      "ly": 0.5,
+      "logo": 0.84,
+      "lines": 1
+    },
+    "small_capsule": {
+      "size": [
+        462,
+        174
+      ],
+      "shot": "desk",
+      "crop": [
+        300,
+        200,
+        1600,
+        760
+      ],
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "blur": 3,
+      "dim": 0.62,
+      "ly": 0.52,
+      "logo": 0.93,
+      "lines": 1
+    },
+    "main_capsule": {
+      "size": [
+        1232,
+        706
+      ],
+      "shot": "desk",
+      "crop": [
+        180,
+        140,
+        1740,
+        1040
+      ],
+      "focus": [
+        0.5,
+        0.45
+      ],
+      "blur": 7,
+      "dim": 0.82,
+      "ly": 0.47,
+      "logo": 0.8,
+      "lines": 1
+    },
+    "vertical_capsule": {
+      "size": [
+        748,
+        896
+      ],
+      "shot": "culdesac",
+      "crop": [
+        420,
+        150,
+        1500,
+        1080
+      ],
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "blur": 7,
+      "dim": 0.8,
+      "ly": 0.36,
+      "logo": 0.84,
+      "lines": 2
+    },
+    "library_capsule": {
+      "size": [
+        600,
+        900
+      ],
+      "shot": "closeup",
+      "crop": [
+        1150,
+        90,
+        2690,
+        2160
+      ],
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "blur": 6,
+      "dim": 0.8,
+      "ly": 0.3,
+      "logo": 0.86,
+      "lines": 2
+    },
+    "library_header": {
+      "size": [
+        920,
+        430
+      ],
+      "shot": "beach",
+      "crop": [
+        200,
+        150,
+        1720,
+        990
+      ],
+      "focus": [
+        0.5,
+        0.45
+      ],
+      "blur": 5,
+      "dim": 0.8,
+      "ly": 0.5,
+      "logo": 0.84,
+      "lines": 1
+    },
+    "library_hero": {
+      "size": [
+        3840,
+        1240
+      ],
+      "shot": "closeup",
+      "crop": [
+        0,
+        460,
+        3840,
+        1700
+      ],
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "blur": 0,
+      "dim": 0.96,
+      "text": false
+    },
+    "page_background": {
+      "size": [
+        1438,
+        810
+      ],
+      "shot": "gravel",
+      "crop": [
+        180,
+        140,
+        1740,
+        1000
+      ],
+      "focus": [
+        0.5,
+        0.5
+      ],
+      "blur": 3,
+      "dim": 0.5,
+      "text": false
+    },
+    "library_logo": {
+      "size": [
+        1280,
+        720
+      ],
+      "logo": 0.86,
+      "lines": 1,
+      "transparent": true
+    },
+    "shortcut_icon": {
+      "size": [
+        256,
+        256
+      ],
+      "icon": true
+    },
+    "community_icon": {
+      "size": [
+        184,
+        184
+      ],
+      "icon": true,
+      "jpg": true
+    }
   },
   "sections": [
-    {"num": "01", "id": "flick",    "title": "Flick, aim, knock them out", "sub": "Knuckle down on the ring line. Every marble you knock out is yours.", "colour": "ember"},
-    {"num": "02", "id": "fields",   "title": "Seven fields, seven ways to play", "sub": "Desk, street, lawn, beach, ice, gravel and mini-golf: each rolls its own way.", "colour": "jade"},
-    {"num": "03", "id": "tower",    "title": "Climb the Tower", "sub": "Eight rivals with their own marbles and taunts, up to the Black Taw.", "colour": "nova"},
-    {"num": "04", "id": "mountain", "title": "Race down Marble Mountain", "sub": "Line up with everyone and roll for the finish.", "colour": "volt"},
-    {"num": "05", "id": "collect",  "title": "Collect marbles", "sub": "Bags, rarities, phenomena, the Premium Collection and the Marble Book.", "colour": "cherry"},
-    {"num": "06", "id": "together", "title": "Play together", "sub": "Pass and play on one PC, online rooms, and your Steam friends.", "colour": "tide"},
-    {"num": "07", "id": "daily",    "title": "Something every day", "sub": "Daily quests, gifts and a reward for coming back.", "colour": "mint"},
-    {"num": "08", "id": "payonce",  "title": "Pay once", "sub": "One price. No ads, no subscription. Every marble plays the same.", "colour": "sun"}
+    {
+      "num": "01",
+      "id": "flick",
+      "title": "Flick, aim, knock them out",
+      "sub": "Knuckle down on the ring line. Every marble you knock out is yours.",
+      "colour": "ember"
+    },
+    {
+      "num": "02",
+      "id": "fields",
+      "title": "Seven fields, seven ways to play",
+      "sub": "Desk, street, lawn, beach, ice, gravel and mini-golf: each rolls its own way.",
+      "colour": "jade"
+    },
+    {
+      "num": "03",
+      "id": "tower",
+      "title": "Climb the Tower",
+      "sub": "Eight rivals with their own marbles and taunts, up to the Black Taw.",
+      "colour": "nova"
+    },
+    {
+      "num": "04",
+      "id": "mountain",
+      "title": "Race down Marble Mountain",
+      "sub": "Banked turns, a tunnel, jumps and shortcuts. Race your best run.",
+      "colour": "volt"
+    },
+    {
+      "num": "05",
+      "id": "collect",
+      "title": "Collect marbles",
+      "sub": "Bags, rarities, phenomena, the Premium Collection and the Marble Book.",
+      "colour": "cherry"
+    },
+    {
+      "num": "06",
+      "id": "together",
+      "title": "Play together",
+      "sub": "One on one with a Steam friend, and a bot for any empty seat.",
+      "colour": "tide"
+    },
+    {
+      "num": "07",
+      "id": "daily",
+      "title": "Something every day",
+      "sub": "A daily reward, a daily wheel and three quests a day.",
+      "colour": "mint"
+    },
+    {
+      "num": "08",
+      "id": "payonce",
+      "title": "Pay once",
+      "sub": "One price. No ads, no subscription. Every marble plays the same.",
+      "colour": "sun"
+    }
   ],
   "badges": [
-    {"value": "auto:arenas",       "label": "FIELDS",          "colour": "jade"},
-    {"value": "auto:tower_floors", "label": "TOWER RIVALS",    "colour": "nova"},
-    {"value": "auto:named_marbles","label": "NAMED MARBLES",   "colour": "cherry"},
-    {"value": "auto:achievements", "label": "ACHIEVEMENTS",    "colour": "sun"},
-    {"value": "auto:players",      "label": "PLAYERS",         "colour": "tide"}
+    {
+      "value": "auto:arenas",
+      "label": "FIELDS",
+      "colour": "jade"
+    },
+    {
+      "value": "auto:tower_floors",
+      "label": "TOWER RIVALS",
+      "colour": "nova"
+    },
+    {
+      "value": "auto:named_marbles",
+      "label": "NAMED MARBLES",
+      "colour": "cherry"
+    },
+    {
+      "value": "auto:achievements",
+      "label": "ACHIEVEMENTS",
+      "colour": "sun"
+    },
+    {
+      "value": "auto:bot_levels",
+      "label": "BOT LEVELS",
+      "colour": "tide"
+    }
   ],
   "clips": [
-    {"id": "flick",  "file": "project-media/steam-2026-11-28/clips/clip-desk.mp4",   "start": 0, "dur": 8.2, "caption": "Knuckle down. Flick.", "colour": "ember", "section": "01"},
-    {"id": "ice",    "file": "project-media/steam-2026-11-28/clips/clip-lake.mp4",   "start": 0, "dur": 8.2, "caption": "Ice runs away with you", "colour": "volt", "section": "02"},
-    {"id": "golf",   "file": "project-media/steam-2026-11-28/clips/clip-golf.mp4",   "start": 0, "dur": 8.2, "caption": "Mini-golf rules the ring", "colour": "jade", "section": "02"},
-    {"id": "ring",   "file": "project-media/steam-2026-11-28/clips/montage-silent.mp4", "start": 0, "dur": 12, "caption": "Knock them out of the ring", "colour": "sun", "section": "01"},
-    {"id": "tower",    "file": null, "caption": "Eight floors up", "colour": "nova", "section": "03", "_todo": "Rust capture of a Tower floor"},
-    {"id": "mountain", "file": null, "caption": "Roll for the finish", "colour": "volt", "section": "04", "_todo": "Rust capture of Marble Mountain"},
-    {"id": "bags",     "file": null, "caption": "Open a Marble Bag", "colour": "cherry", "section": "05", "_todo": "Rust capture of a bag opening"},
-    {"id": "daily",    "file": null, "caption": "Something every day", "colour": "mint", "section": "07", "_todo": "Rust capture of the Today screen"}
+    {
+      "id": "flick",
+      "file": null,
+      "caption": "Knuckle down. Flick.",
+      "colour": "ember",
+      "section": "01",
+      "_todo": "Rust capture of a break"
+    },
+    {
+      "id": "ice",
+      "file": null,
+      "caption": "Ice runs away with you",
+      "colour": "volt",
+      "section": "02",
+      "_todo": "Rust capture on the Frozen Lake"
+    },
+    {
+      "id": "golf",
+      "file": null,
+      "caption": "Mini-golf rules the ring",
+      "colour": "jade",
+      "section": "02",
+      "_todo": "Rust capture on the Mini-Golf Course"
+    },
+    {
+      "id": "ring",
+      "file": null,
+      "caption": "Knock them out of the ring",
+      "colour": "sun",
+      "section": "01",
+      "_todo": "Rust gameplay montage"
+    },
+    {
+      "id": "tower",
+      "file": null,
+      "caption": "Eight floors up",
+      "colour": "nova",
+      "section": "03",
+      "_todo": "Rust capture of a Tower floor"
+    },
+    {
+      "id": "mountain",
+      "file": null,
+      "caption": "Roll for the finish",
+      "colour": "volt",
+      "section": "04",
+      "_todo": "Rust capture of Marble Mountain"
+    },
+    {
+      "id": "bags",
+      "file": null,
+      "caption": "Open a Marble Bag",
+      "colour": "cherry",
+      "section": "05",
+      "_todo": "Rust capture of a bag opening"
+    },
+    {
+      "id": "daily",
+      "file": null,
+      "caption": "Something every day",
+      "colour": "mint",
+      "section": "07",
+      "_todo": "Rust capture of the Daily screen"
+    }
   ]
 }

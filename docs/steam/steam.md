@@ -1,8 +1,8 @@
 # Ringer 3D on Steam: the submission package
 
 Everything Steamworks asks for, ready to paste, for the native (Rust + Bevy) build. Supersedes the
-Electron-era draft in `steam-store-page.md` (kept for its research notes). Nothing is submitted:
-there is no App ID yet (the owner pays the Steam Direct fee); development runs on App 480.
+Electron-era draft in `steam-store-page.md` (kept for its research notes). Nothing is submitted.
+The App ID is **5915990** (created 2026-12-18), but the game still connects as App 480 (`DEV_APP_ID`).
 
 ## Owner-only steps, in order
 1. Pay the Steam Direct fee in Steamworks and create the app. Note the App ID.
@@ -19,20 +19,10 @@ recommendation), and whether to keep the Android/iOS builds (the Rust build cove
 web; phones would need Bevy's mobile targets, extra work).
 
 ## Basic info
-- **Name:** Ringer 3D
-- **Website:** leave empty. (VoiceDrift's page was sent back for a link to another store; the
-  itch.io link that the old draft had must not be used.)
-- **Short description:** The playground marble game, rebuilt in 3D with real physics. Flick your
-  shooter into the cross, knock marbles out of the ring and keep them. Seven fields, a Tower of
-  eight rivals, a downhill race, and online play with Steam friends.
-- **Genre:** Casual, Indie, Sports.
-- **Tags:** Physics, Tabletop, Casual, Multiplayer, Singleplayer, 3D, Local Multiplayer, Online PvP,
-  Family Friendly, Colorful, Collectathon, Cute.
-- **Categories:** Single-player, Multi-player, PvP, Online PvP, Shared/Split Screen PvP, Steam
-  Achievements, Steam Cloud, Steam Leaderboards, Full controller support (only once checked on a
-  Deck or pad), Family Sharing, Remote Play Together.
-- **Languages:** English (interface).
-- **About this game:** `docs/steam/steam-about.txt`, paste as is.
+The store fields (short description, About text, requirements, genres, tags, categories, controller
+text, languages, price) are fact-checked against the Rust game in `steam-store-page.md`, which
+supersedes the lists that used to be here. In short: online play is one on one with Steam friends,
+there is no pass and play, and Steam Inventory is not a store feature.
 
 ## Every claim on the page, and what proves it before submission
 | Claim | Proof needed in the Rust build |
@@ -43,7 +33,7 @@ web; phones would need Bevy's mobile targets, extra work).
 | Eight bot levels that see what you see | `bot.rs` (done) |
 | Marble Mountain: jumps, tunnel, boost pads, 2 shortcuts, medals, leaderboard | race port + ascending leaderboard |
 | Bags with odds printed, Shiny, phenomena, Premium Collection, earned four, Marble Book, melt | forge + economy port, shop screens |
-| Pass and play; online with Steam friends, invites, bot takes a dropped seat | Steam lobbies + P2P, tested with two accounts |
+| Online 1 on 1 with Steam friends, invites, bot takes a dropped seat (no pass and play) | Steam lobbies + P2P, tested with two accounts |
 | Daily quests, playtime gifts, daily reward | `progression.rs` (done) + screens |
 | Achievements, leaderboards, Cloud, rich presence, controller support | each checked on App 480 (`steam/README.md` table) |
 | No money spent inside | no microtransactions and no paid Inventory items in the Steam build |

@@ -1,73 +1,68 @@
-[h2]The playground marble game, rebuilt in 3D with real physics.[/h2]
-[b]Pay once. No ads, no subscription, and every marble plays the same.[/b]
-
-[img]{STEAM_APP_IMAGE}/extras/clip_01_ring.webm[/img]
 [img]{STEAM_APP_IMAGE}/extras/badges.png[/img]
+[h2]The playground marble game, rebuilt in 3D with real physics.[/h2]
+[b]Pay once. No ads, no subscription, nothing to buy inside, and every marble plays the same.[/b]
 
 [img]{STEAM_APP_IMAGE}/extras/h01_flick.png[/img]
 [b]Thirteen marbles sit in a cross. Knock them out of the ring and they are yours.[/b]
 [list]
 [*][b]Knuckle down anywhere:[/b] start each turn from any point on the ring line.
 [*][b]Shoot again:[/b] knock one out and keep your shooter inside, and you go again from where it stopped.
-[*][b]Spin that matters:[/b] backspin stops your shooter dead on contact, topspin follows through.
-[*][b]Real physics:[/b] every roll, bounce and break is simulated, and the same shot always rolls the same way.
+[*][b]Spin:[/b] backspin holds your shooter back after a hit, topspin rolls it on through.
+[*][b]Real physics:[/b] every roll, bounce and break is simulated, and the same shot always rolls the same way. Watch any shot again with the instant replay.
 [/list]
-[img]{STEAM_APP_IMAGE}/extras/clip_01_flick.webm[/img]
 
 [img]{STEAM_APP_IMAGE}/extras/h02_fields.png[/img]
 [b]A shot that works on the desk runs away on the ice.[/b]
 [list]
 [*][b]Seven grounds:[/b] the Desk, the Cul-de-sac, the Back Lawn, the Beach, the Frozen Lake, the Gravel Pit and the Mini-Golf Course, each with its own grip, bumps, slope and edge.
-[*][b]A new map whenever you want one:[/b] books and coins on the desk, cracks and cones in the street, molehills on the lawn, driftwood on the beach, black ice on the lake.
+[*][b]A new map whenever you want one:[/b] books, pencils and coins on the desk, cracks and cones in the street, molehills and twigs on the lawn, driftwood and shells on the beach, black ice on the lake, bumpers and cups on the mini-golf course. Easy, Medium or Hard.
 [*][b]Fair to every seat:[/b] maps are laid out with rotational symmetry, so nobody gets the easy side.
-[*][b]Things break:[/b] mugs shatter, sandcastles crumble, books slide when you hit them.
+[*][b]Things break:[/b] mugs shatter, sandcastles crumble, books slide when you hit them, and toy towers and domino runs around the ring go flying.
 [/list]
-[img]{STEAM_APP_IMAGE}/extras/clip_02_ice.webm[/img]
 
 [img]{STEAM_APP_IMAGE}/extras/h03_tower.png[/img]
 [b]Eight rivals, each on their home ground, and the Black Taw waiting at the top.[/b]
 [list]
-[*][b]Pick a fighter:[/b] four to start, each with a marble and an ending of their own; beat the rest to unlock them.
-[*][b]It gets harder as you climb:[/b] tougher maps, steadier hands, and the aim guide shortens and then disappears.
-[*][b]Fair bots:[/b] eight skill levels from Rookie to Legend. They see what you see and shoot the way you do.
+[*][b]Pick a fighter:[/b] four to start, each with a marble and an ending of their own. Beat the rest to unlock them.
+[*][b]It gets harder as you climb:[/b] tougher maps, steadier hands, best-of series on the ice, and the aim guide shortens and then disappears.
+[*][b]Fair bots:[/b] eight skill levels from Rookie to Legend for Quick Match. They see only what you see and flick with a shaky thumb like anyone else.
 [/list]
 
 [img]{STEAM_APP_IMAGE}/extras/h04_mountain.png[/img]
 [b]Leave the ring and roll down Marble Mountain.[/b]
 [list]
-[*][b]A downhill track:[/b] banked turns, jumps, a tunnel, boost pads and two shortcuts for the brave.
-[*][b]Beat the clock:[/b] Gold, Silver and Bronze times, and your best run on the leaderboard.
+[*][b]A downhill track:[/b] banked turns, a glowing tunnel, jumps, boost pads and two shortcuts for the brave.
+[*][b]Beat the clock:[/b] Gold, Silver and Bronze times, 24 stars to collect, and the ghost of your best run to race.
 [/list]
 
 [img]{STEAM_APP_IMAGE}/extras/h05_collect.png[/img]
-[b]Real glass marbles, and no two alike.[/b]
+[b]Glass marbles, and no two from a bag alike.[/b]
 [list]
-[*][b]Cat's-eyes, swirls, onionskins, galaxies and clearies:[/b] spin any marble up close.
-[*][b]Marble Bags:[/b] bought with coins you win by playing. The odds are printed on the bag.
-[*][b]Rare finds:[/b] Shiny marbles, and phenomena inside the glass: an aurora, a fire, a storm, falling stars, a black hole.
-[*][b]The Premium Collection:[/b] eight marbles that are alive inside, bought with coins. Four more can only be earned.
-[*][b]The Marble Book:[/b] complete sets for rewards; melt the marbles you don't want back into coins.
+[*][b]Marble Bags:[/b] bought with coins you win by playing. The odds are printed on the bag: Common 55%, Rare 28%, Epic 12%, Legendary 4.5%, Mythic 0.5%.
+[*][b]Rare finds:[/b] one in 50 is Shiny, and some carry a phenomenon inside the glass: an aurora, an inferno, a void, a storm, a geode or falling stars.
+[*][b]The Premium Collection:[/b] eight marbles you buy with coins, never with money. Four more can only be earned.
+[*][b]The Marble Book:[/b] complete sets for coins, trade up five of a kind, and melt the marbles you don't want back into coins.
 [/list]
 
 [img]{STEAM_APP_IMAGE}/extras/h06_together.png[/img]
-[b]Two to four players, on one PC or online.[/b]
+[b]One on one with a Steam friend.[/b]
 [list]
-[*][b]Pass and play:[/b] share a mouse and take turns.
-[*][b]Online with Steam friends:[/b] invite them to your table or join theirs from your friends list. A bot takes the seat of anyone who drops.
-[*][b]Fair online:[/b] every player's game rolls every shot the same way, so nobody can fake a result.
+[*][b]Invite a friend[/b] to your table, or join theirs from your friends list. Add a bot to the room, and a bot takes the seat of anyone who drops.
+[*][b]Fair online:[/b] both games roll every shot the same way and check each other, so nobody can fake a result.
 [/list]
 
 [img]{STEAM_APP_IMAGE}/extras/h07_daily.png[/img]
-[b]Something new every day.[/b]
+[b]Something every day.[/b]
 [list]
-[*][b]Daily quests:[/b] three a day, paid in coins.
-[*][b]Playtime gifts:[/b] the longer you play, the bigger they get, up to a free Marble Bag.
-[*][b]Daily reward:[/b] come back tomorrow for more.
+[*][b]Daily reward:[/b] a seven-day streak, a welcome-back gift and double coins at the weekend.
+[*][b]Daily wheel and three daily quests,[/b] paid in coins.
+[*][b]Levels, titles and aura[/b] on your profile card, and Steam leaderboards for wins, captures, aura, collection, the Tower and Marble Mountain.
 [/list]
 
 [img]{STEAM_APP_IMAGE}/extras/h08_payonce.png[/img]
 [b]One price, the whole game.[/b]
 [list]
 [*][b]No ads, no subscription, nothing to buy with money inside.[/b]
-[*][b]Steam features:[/b] achievements, leaderboards, Steam Cloud saves, rich presence, friends and invites, and controller support.
+[*][b]Steam features:[/b] 22 achievements, leaderboards, Steam Cloud saves, rich presence, Timeline markers, invites, and controller support with Xbox, PlayStation and Steam Deck button prompts.
+[*][b]Mouse, keyboard or controller:[/b] pull back from your shooter and let go to flick, or aim with the stick and squeeze the trigger for power.
 [/list]

@@ -372,29 +372,28 @@ def _block(src, start):
 
 def counts():
     """Each count: (value, source, note). Missing sources fall back to None so the config value is used."""
+    # Read from the Rust game (rust/crates), the one that ships on Steam.
     out = {}
-    a = _read('src/game/arenas.ts'); b = a and _block(a, 'export const ARENAS')
-    out['arenas'] = (len(re.findall(r"^\s+id: '", b, re.M)) if b else None, 'src/game/arenas.ts ARENAS', 'ids in the record')
-    s = _read('src/game/story.ts')
-    m = s and re.search(r'ladder = order\.slice\(0, (\d+)\)', s)
-    pushed = s and len(re.findall(r"stages\.push\(\{ opponent:", s))
-    fb = s and _block(s, 'export const FIGHTERS')
-    nf = len(re.findall(r"^    id: '", fb, re.M)) if fb else None
-    out['tower_floors'] = ((int(m.group(1)) + (pushed or 0)) if m else None, 'src/game/story.ts buildTower',
-                           f'{m.group(1) if m else "?"} challengers + {pushed} Black Taw; {nf} fighters in FIGHTERS')
-    mm = _read('src/game/marbles.ts'); pm = _read('src/core/premium.ts')
-    mb = mm and _block(mm, 'export const MARBLES')
-    ids = re.findall(r"^\s+(\w+): \{ id: '", mb, re.M) if mb else []
-    sig = [i for i in ids if i != 'mib']
-    lists = {k: len(re.findall(r"look: look\('", _block(pm, f'export const {k}') or '')) for k in ('PREMIUM', 'EARNED', 'FREE_NAMED')} if pm else {}
-    out['named_marbles'] = ((len(sig) + sum(lists.values())) if (sig and lists) else None, 'src/game/marbles.ts MARBLES + src/core/premium.ts',
-                            f"{len(sig)} fighter marbles (the generic 'mib' left out) + PREMIUM {lists.get('PREMIUM')} + EARNED {lists.get('EARNED')} + FREE_NAMED {lists.get('FREE_NAMED')}")
-    c = _read('src/services/catalog.ts'); cb = c and _block(c, 'export const ACHIEVEMENTS')
-    out['achievements'] = (len(re.findall(r"^\s+[A-Z0-9_]+: \{ title:", cb, re.M)) if cb else None, 'src/services/catalog.ts ACHIEVEMENTS', 'Steam achievement ids')
-    r = _read('src/net/room.ts'); m = r and re.search(r'MAX_PLAYERS = (\d+)', r)
-    out['players'] = (f'1-{m.group(1)}' if m else None, 'src/net/room.ts MAX_PLAYERS', 'online rooms; pass and play is 2-4 on one PC')
-    p = _read('src/ai/profiles.ts')
-    out['bot_levels'] = (len(re.findall(r"^\s+\w+: \{ id: '\w+', label:", p, re.M)) if p else None, 'src/ai/profiles.ts', 'Quick Match bot skill levels')
+    C = 'rust/crates/'
+    a = _read(C + 'ringer-core/src/arenas.rs'); m = a and re.search(r'pub const ARENAS: \[Arena; (\d+)\]', a)
+    out['arenas'] = (int(m.group(1)) if m else None, 'ringer-core/src/arenas.rs ARENAS', 'fields')
+    s = _read(C + 'ringer-core/src/story.rs')
+    m = s and re.search(r'\.take\((\d+)\)', s)
+    pushed = s and len(re.findall(r'stages\.push\(TowerStage \{ opponent:', s))
+    out['tower_floors'] = ((int(m.group(1)) + (pushed or 0)) if m else None, 'ringer-core/src/story.rs build_tower',
+                           f'{m.group(1) if m else "?"} challengers + {pushed} Black Taw')
+    mm = _read(C + 'ringer-core/src/forge/marbles.rs'); pm = _read(C + 'ringer-core/src/premium.rs')
+    ids = re.findall(r'named\("([\w-]+)"', mm or '')
+    sig = [i for i in ids if not i.startswith('mib')]
+    lists = {k: len(re.findall(r'\b' + k + r'\(\s*Tier::', pm)) for k in ('premium', 'earned', 'free')} if pm else {}
+    out['named_marbles'] = ((len(sig) + sum(lists.values())) if (sig and lists) else None, 'ringer-core forge/marbles.rs + premium.rs',
+                            f"{len(sig)} fighter marbles (the generic 'mib' ones left out) + premium {lists.get('premium')} + earned {lists.get('earned')} + free {lists.get('free')}")
+    c = _read(C + 'ringer-steam/src/catalog.rs'); m = c and re.search(r'pub const ACHIEVEMENTS: \[Achievement; (\d+)\]', c)
+    out['achievements'] = (int(m.group(1)) if m else None, 'ringer-steam/src/catalog.rs ACHIEVEMENTS', 'Steam achievement ids')
+    o = _read(C + 'ringer-game/src/online/mod.rs'); m = o and re.search(r'max_players: (\d+),', o)
+    out['players'] = (f'1-{m.group(1)}' if m else None, 'ringer-game/src/online/mod.rs OnlineSettings', 'online rooms (no pass and play in the Rust game)')
+    p = _read(C + 'ringer-core/src/bot.rs')
+    out['bot_levels'] = (len(re.findall(r'^\s+prof\("', p, re.M)) if p else None, 'ringer-core/src/bot.rs', 'Quick Match bot skill levels')
     return out
 
 

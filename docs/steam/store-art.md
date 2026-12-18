@@ -25,18 +25,21 @@ committed. The build looks for them in this order:
 - the plates and the badge strip have their sizes
 - every clip is H.264 yuv420p at 1280x720, 12 s or shorter, with no audio
 
-## Swapping inputs (the Rust game)
+## Inputs (the Rust game, 2026-12-18)
 
-- **Stills:** add the new captures under `shots`. Set `"hud": "none"` if they are captured without HUD, or add a
-  rect preset under `hud_presets`; those rects are inpainted from their surroundings. Then point each capsule's
-  `shot` at the new capture. `crop` is a source rect in 1920x1080 coordinates, `focus` is where the cover-crop
-  keeps, and `blur` and `dim` set the background treatment.
-- **Clips:** set `file`, `start` and `dur` (12 s at most) on each entry in `clips`. Entries with `"file": null`
-  are skipped; they are waiting for Rust captures of the Tower, Marble Mountain, a bag opening and the Today
-  screen. Keep each caption true to the footage it sits on.
-- **Badges:** values given as `auto:<key>` are parsed from the TS sources. The review sheet prints each count
-  with its source. Once `src/` is gone, replace them with literals.
-- **Copy:** section titles, subtitles and colours are under `sections`. Colours are named after `src/ui/styles.css`.
+- **Stills:** `project-media/steam-2026-12-18/art-src/` holds JPG copies of Windows Vulkan captures from
+  the RTX 3090, made by the game's own tours (`--tour`, `--mode race --autoplay`, `--scene closeup`).
+  The `rust-match` and `rust-race` presets under `hud_presets` mark the HUD rects (1920x1080), which
+  are inpainted. Each capsule's crop also stays clear of them. The library hero and the library
+  capsule use the 3840x2160 marble close-up, which has no HUD. `crop` is a source rect in the
+  source's own pixels, `focus` is where the cover-crop keeps, and `blur` and `dim` set the
+  background treatment.
+- **Clips:** none. The old clips were TypeScript-game footage and were removed. Each entry in `clips`
+  has `"file": null` and is skipped until Rust video captures exist. To add one, set `file`, `start`
+  and `dur` (12 s at most), and keep each caption true to the footage it sits on.
+- **Badges:** values given as `auto:<key>` are parsed from the Rust sources (`rust/crates`). The
+  review sheet prints each count with its source.
+- **Copy:** section titles, subtitles and colours are under `sections`.
 
 ## Outputs
 
@@ -55,7 +58,7 @@ committed. The build looks for them in this order:
 | `community_icon.jpg` | Community icon | 184x184 |
 | `extras/h0N_*.png` | About-section plates 01..08 | 1100x150 |
 | `extras/badges.png` | Proof strip at the top of the About section | 1090x120 |
-| `extras/clip_<section>_<id>.mp4` | Framed motion loops; Steam converts them to WebM | 1280x720, 12 s or shorter |
+| `extras/clip_<section>_<id>.mp4` | Framed motion loops (none yet) | 1280x720, 12 s or shorter |
 | `review-sheet.png` | Everything on one page, with sizes and badge sources | for review, not upload |
 
 Plate 08 ("Pay once") fits only the paid path. On the free-to-play path with coin packs, drop it from the page.
