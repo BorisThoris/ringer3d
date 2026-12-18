@@ -3,6 +3,7 @@
 //!  [--mute]`
 //! On the web the same options come from the page URL: `?autoplay=1&seed=7&scene=closeup`.
 
+#[cfg(not(target_arch = "wasm32"))]
 use bevy::app::AppExit;
 use ringer_game::{Config, SceneKind, run};
 
