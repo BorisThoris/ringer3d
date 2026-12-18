@@ -147,6 +147,7 @@ pub fn run(cfg: crate::Config) {
         .insert_resource(crate::Stats::default())
         .add_plugins(RaceModePlugin { autoplay })
         .add_systems(Update, (tick_clock, crate::marble::sync_marbles).chain().after(RaceSet::View))
+        .add_systems(Startup, crate::log_adapter)
         .add_systems(Startup, move |mut w: MessageWriter<EnterRace>| {
             let driver = if autoplay { autoplay::first_driver() } else { Driver::Live };
             w.write(EnterRace(RaceSetup { marble: marble.clone(), driver, ..default() }));

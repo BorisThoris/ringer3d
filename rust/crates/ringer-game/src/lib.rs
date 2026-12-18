@@ -245,10 +245,38 @@ pub fn now_ms() -> f64 {
     }
 }
 
-fn log_adapter(adapter: Option<Res<RenderAdapterInfo>>, mut stats: ResMut<Stats>) {
+pub(crate) fn log_adapter(adapter: Option<Res<RenderAdapterInfo>>, mut stats: ResMut<Stats>, cfg: Res<Config>, mut exit: MessageWriter<AppExit>) {
     stats.start = Some(now_ms());
     if let Some(a) = adapter {
         info!("ringer: adapter {:?} backend {:?} driver {:?} {:?}", a.name, a.backend, a.driver, a.driver_info);
+        if cfg.out.is_some() {
+            check_render_adapter(&a, &mut exit);
+        }
+    }
+}
+
+/// Offscreen render runs (`--out`: tours, shots, autoplay) fail closed on the wrong adapter: a
+/// software rasteriser (lavapipe/llvmpipe, softpipe, swrast, SwiftShader, WARP, any CPU device)
+/// is refused unless `RINGER_ALLOW_SOFTWARE=1`, and the adapter's name must contain
+/// `RINGER_REQUIRE_ADAPTER` (default "RTX 3090", the render machine; set it empty to take any
+/// hardware GPU). The app exits with an error instead of rendering on the CPU.
+pub fn check_render_adapter(a: &RenderAdapterInfo, exit: &mut MessageWriter<AppExit>) {
+    let env = |k: &str| std::env::var(k).ok();
+    let name = format!("{} {} {}", a.name, a.driver, a.driver_info).to_lowercase();
+    let soft = format!("{:?}", a.device_type) == "Cpu"
+        || ["llvmpipe", "lavapipe", "softpipe", "swrast", "swiftshader", "warp", "basic render"].iter().any(|s| name.contains(s));
+    let want = env("RINGER_REQUIRE_ADAPTER").unwrap_or_else(|| "RTX 3090".into());
+    let allow_soft = env("RINGER_ALLOW_SOFTWARE").is_some_and(|v| v == "1");
+    let why = if soft && !allow_soft {
+        Some("a software renderer (set RINGER_ALLOW_SOFTWARE=1 to allow it)".to_string())
+    } else if !soft && !want.is_empty() && !a.name.to_lowercase().contains(&want.to_lowercase()) {
+        Some(format!("not the required GPU {want:?} (RINGER_REQUIRE_ADAPTER)"))
+    } else {
+        None
+    };
+    if let Some(why) = why {
+        error!("ringer: refusing to render offscreen on {:?}: {why}", a.name);
+        exit.write(AppExit::error());
     }
 }
 
