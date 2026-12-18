@@ -182,7 +182,9 @@ fn run_tour(
         tour.pipes_t = tour.step_t;
     }
     let gate_shut = table.as_ref().is_some_and(|t| !t.ready);
-    let compiling = matches!(step, Step::Field) && gate_shut && tour.step_t < 600.0;
+    // (The frame the gate opens the step completes below: not stuck.)
+    let field_up = scene.as_ref().is_some_and(|a| a.arena == s.setup.arena) && crate::scene_ready::SceneReady::is_ready(table.as_deref());
+    let compiling = matches!(step, Step::Field) && (gate_shut || field_up) && tour.step_t < 600.0;
     if matches!(step, Step::Field) && tour.since % 600 == 0 && gate_shut {
         info!("ringer: tour waiting for the table, {:.0} s, {} pipelines compiling (count last changed at {:.0} s)", tour.step_t, pipes, tour.pipes_t);
     }
