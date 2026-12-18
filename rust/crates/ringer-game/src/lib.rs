@@ -149,6 +149,8 @@ pub(crate) fn dxc_next_to_exe(s: &mut WgpuSettings) {
     }
     let dll = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("dxcompiler.dll"))).filter(|p| p.is_file());
     if let Some(dll) = dll {
+        // Before LogPlugin exists, so stderr: the tours grep for this line.
+        eprintln!("ringer: dx12 shader compiler: DXC {}", dll.display());
         s.dx12_shader_compiler = bevy::render::settings::Dx12Compiler::DynamicDxc { dxc_path: dll.to_string_lossy().into_owned() };
     }
 }
