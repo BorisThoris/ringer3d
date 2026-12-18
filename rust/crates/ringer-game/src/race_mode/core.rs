@@ -593,12 +593,14 @@ fn finish(run: &mut RaceRun, saves: &mut RaceSaves, finished: &mut MessageWriter
         Ok(r) => (r.time, r.medal.map(|m| m.name), r.coins, r.reduced, r.stars, r.star_total),
         Err(e) => {
             error!("ringer: race log did not verify: {}", e.message());
+            crate::outcome::note_failure("race log did not verify");
             let t = run.st.finish_time();
             (t, None, 0, false, run.st.star_count, run.st.stars.len() as u32)
         }
     };
     if (time - run.st.finish_time()).abs() > 1e-9 {
         error!("ringer: race replay MISMATCH: live {} verified {}", run.st.finish_time(), time);
+        crate::outcome::note_failure("race replay MISMATCH");
     }
     saves.0.note_finish();
     let prev_best = run.best.as_ref().map(|b| b.time);

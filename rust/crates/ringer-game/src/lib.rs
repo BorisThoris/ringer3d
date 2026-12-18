@@ -26,6 +26,7 @@ pub mod hud;
 pub mod input;
 pub mod marble;
 pub mod online;
+pub mod outcome;
 pub mod persist;
 pub mod platform;
 pub mod race_mode;
@@ -137,7 +138,7 @@ fn wgpu_settings() -> WgpuSettings {
     s
 }
 
-pub fn run(cfg: Config) {
+pub fn run(cfg: Config) -> AppExit {
     let mut app = App::new();
     let offscreen = cfg.out.is_some();
     let asset = AssetPlugin { file_path: cfg.asset_root.clone(), ..default() };
@@ -217,7 +218,7 @@ pub fn run(cfg: Config) {
             app.add_systems(Update, bench);
         }
     }
-    app.insert_resource(cfg).run();
+    outcome::finish(app.insert_resource(cfg).run())
 }
 
 #[derive(Resource, Default)]
@@ -280,6 +281,7 @@ pub fn check_render_adapter(a: &RenderAdapterInfo, exit: &mut MessageWriter<AppE
     };
     if let Some(why) = why {
         error!("ringer: refusing to render offscreen on {:?}: {why}", a.name);
+        outcome::note_failure("render adapter refused");
         exit.write(AppExit::error());
     }
 }

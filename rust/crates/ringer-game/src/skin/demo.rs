@@ -28,7 +28,7 @@ use bevy::{
 use super::{Look, NubKind, ShellKind, Skin, SkinCommand, SkinEvent, SkinFocus, SkinKit, SkinPlugin, SkinPointer, SkinState, SkinTheme, SkinValue, close_shell};
 use crate::{Config, Stats};
 
-pub fn run(cfg: Config) {
+pub fn run(cfg: Config) -> AppExit {
     let mut app = App::new();
     let offscreen = cfg.out.is_some();
     let asset = AssetPlugin { file_path: cfg.asset_root.clone(), ..default() };
@@ -66,8 +66,8 @@ pub fn run(cfg: Config) {
         .add_systems(Startup, (camera, build).chain())
         .add_systems(Update, react.after(super::SkinSet))
         .add_systems(Last, drive)
-        .insert_resource(cfg)
-        .run();
+        .insert_resource(cfg);
+    crate::outcome::finish(app.run())
 }
 
 /// The demo's handles and progress.

@@ -138,6 +138,9 @@ fn plan(
                 if ok { "MATCH" } else { "MISMATCH" }
             );
             info!("ringer: race check {line}");
+            if !ok {
+                crate::outcome::note_failure("race check MISMATCH against ringer-core run_bot");
+            }
             a.checks.push(line);
         }
     }

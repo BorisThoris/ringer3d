@@ -3,6 +3,7 @@
 //!  [--mute]`
 //! On the web the same options come from the page URL: `?autoplay=1&seed=7&scene=closeup`.
 
+use bevy::app::AppExit;
 use ringer_game::{Config, SceneKind, run};
 
 fn apply(cfg: &mut Config, key: &str, val: &str) {
@@ -31,7 +32,7 @@ fn apply(cfg: &mut Config, key: &str, val: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn main() {
+fn main() -> AppExit {
     let mut cfg = Config::default();
     if let Ok(dir) = std::env::var("RINGER_ASSETS") {
         cfg.asset_root = dir;
@@ -95,12 +96,12 @@ fn main() {
         }
     }
     if skin {
-        ringer_game::skin::demo::run(cfg)
+        ringer_game::skin::demo::run(cfg);
     } else if screens {
-        ringer_game::collection::tour::run(cfg)
+        ringer_game::collection::tour::run(cfg);
     } else if race {
-        ringer_game::race_mode::run(cfg)
+        ringer_game::race_mode::run(cfg);
     } else {
-        run(cfg)
+        run(cfg);
     }
 }

@@ -87,7 +87,7 @@ fn wgpu_settings() -> WgpuSettings {
 }
 
 /// `--mode race`: race mode on its own (the menu that opens it is another screen's job).
-pub fn run(cfg: crate::Config) {
+pub fn run(cfg: crate::Config) -> AppExit {
     let mut app = App::new();
     let offscreen = cfg.out.is_some();
     let asset = AssetPlugin { file_path: cfg.asset_root.clone(), ..default() };
@@ -152,7 +152,7 @@ pub fn run(cfg: crate::Config) {
             let driver = if autoplay { autoplay::first_driver() } else { Driver::Live };
             w.write(EnterRace(RaceSetup { marble: marble.clone(), driver, ..default() }));
         });
-    app.insert_resource(cfg).run();
+    crate::outcome::finish(app.insert_resource(cfg).run())
 }
 
 /// Render switches for measuring (`fx=noshadow,nobloom,nomsaa,noink,noland`): the env var

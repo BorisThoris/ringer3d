@@ -34,7 +34,7 @@ use crate::{Config, Stats};
 /// Saturday 19 December 2026, 15:00 UTC (a weekend: the event line shows).
 pub const TOUR_CLOCK_MS: i64 = 1_797_692_400_000;
 
-pub fn run(cfg: Config) {
+pub fn run(cfg: Config) -> AppExit {
     let mut app = App::new();
     let offscreen = cfg.out.is_some();
     let asset = AssetPlugin { file_path: cfg.asset_root.clone(), ..default() };
@@ -78,8 +78,8 @@ pub fn run(cfg: Config) {
         .add_systems(Startup, camera)
         .add_systems(Update, ghost)
         .add_systems(Last, drive)
-        .insert_resource(cfg)
-        .run();
+        .insert_resource(cfg);
+    crate::outcome::finish(app.run())
 }
 
 fn camera(mut commands: Commands, cfg: Res<Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<Stats>) {

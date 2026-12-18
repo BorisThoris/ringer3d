@@ -247,6 +247,9 @@ fn plan(
                 let ok = direct.hash() == s.m.hash();
                 info!("ringer: final hash {}", s.m.hash());
                 info!("ringer: core replay hash {} ({})", direct.hash(), if ok { "MATCH" } else { "MISMATCH" });
+                if !ok {
+                    crate::outcome::note_failure("autoplay core replay hash MISMATCH");
+                }
                 info!("ringer: scores {:?} winners {:?} shots {}", s.m.scores, s.m.winners, s.shots.len());
                 let log: Vec<String> = s.shots.iter().map(|(seat, q)| format!("[{seat},{},{},{},{}]", q.place_angle, q.aim_angle, q.power, q.spin)).collect();
                 info!("ringer: shot log [{}]", log.join(","));
