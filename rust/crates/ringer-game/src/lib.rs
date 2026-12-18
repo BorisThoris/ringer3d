@@ -29,6 +29,7 @@ pub mod online;
 pub mod persist;
 pub mod platform;
 pub mod race_mode;
+pub mod scene_ready;
 pub mod screens;
 pub mod session;
 pub mod skin;
@@ -193,6 +194,8 @@ pub fn run(cfg: Config) {
             app.add_plugins(controls::ControlsPlugin);
             // The skin draws every surface (menus, HUD, collection, lobby), shell or not.
             app.add_plugins(skin::SkinPlugin);
+            // No turn before the table can be seen (the shell folds this into its own pause).
+            app.add_plugins(scene_ready::SceneReadyPlugin { hold_session: !cfg.shell() });
             if cfg.shell() {
                 app.add_plugins((ui::UiKitPlugin, screens::ShellPlugin));
                 if cfg.tour && cfg.hooks_tour {

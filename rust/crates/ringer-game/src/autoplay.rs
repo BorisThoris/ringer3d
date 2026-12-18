@@ -187,6 +187,7 @@ fn plan(
     cams: Query<(&Camera, &GlobalTransform), With<MainCam>>,
     play: Query<(&ComputedNode, &UiGlobalTransform), With<PlayAgainButton>>,
     mut exit: MessageWriter<AppExit>,
+    table: Option<Res<crate::scene_ready::SceneReady>>,
 ) {
     let t = now(&time);
     if let Some(d) = a.done_at {
@@ -279,6 +280,11 @@ fn plan(
         Phase::Aim => {
             a.rolling_since = None;
             if s.m.current != HUMAN {
+                return;
+            }
+            // The table isn't drawn yet (scene_ready.rs): the person waits.
+            if !crate::scene_ready::SceneReady::is_ready(table.as_deref()) {
+                a.aim_since = None;
                 return;
             }
             let since = *a.aim_since.get_or_insert(t);

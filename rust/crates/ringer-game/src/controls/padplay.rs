@@ -81,8 +81,15 @@ fn drive(
     cfg: Res<crate::Config>,
     stats: Res<crate::Stats>,
     mut exit: MessageWriter<AppExit>,
+    table: Option<Res<crate::scene_ready::SceneReady>>,
 ) {
     let Some(mut pad) = pad else { return };
+    // Nobody aims at a table they can't see yet (scene_ready.rs).
+    if !crate::scene_ready::SceneReady::is_ready(table.as_deref()) {
+        p.turn = None;
+        pad.neutral();
+        return;
+    }
     let t = time.elapsed_secs_f64();
     if let Some((at, generation)) = p.confirmed {
         if s.generation != generation {
@@ -138,6 +145,7 @@ fn drive(
                 }
                 3 if el > if p.shots == 0 { 1.0 } else { 0.6 } => {
                     if p.shots == 0 {
+                        info!("ringer: first aim, {} pipelines compiling", table.as_ref().map(|t| t.waiting).unwrap_or(0));
                         let name = format!("pad-aim-{}", p.style);
                         shoot_png(&mut commands, &cfg, &stats, name);
                     }

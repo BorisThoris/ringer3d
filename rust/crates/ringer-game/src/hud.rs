@@ -215,8 +215,8 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
     // ---- power meter --------------------------------------------------------------------
     let meter_wrap = commands
         .spawn((
-            // Above the controls' prompt bar (bottom 14, ~56 px tall).
-            Node { position_type: PositionType::Absolute, bottom: Val::Px(84.0), width: Val::Percent(100.0), justify_content: JustifyContent::Center, ..default() },
+            // Above the controls' prompt bar (bottom 14, ~70 px tall in its skin frame), with a gap.
+            Node { position_type: PositionType::Absolute, bottom: Val::Px(98.0), width: Val::Percent(100.0), justify_content: JustifyContent::Center, ..default() },
             Visibility::Hidden,
             Meter,
         ))

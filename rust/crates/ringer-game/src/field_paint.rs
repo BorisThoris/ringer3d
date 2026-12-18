@@ -10,6 +10,8 @@ use crate::arena_look::{FieldBuild, FieldQuality, finish_ground, ground_size, pa
 
 /// Milliseconds of painting per frame.
 const BUDGET_MS: f64 = 3.0;
+/// Milliseconds a frame while the field on screen waits for its tile (it shows a placeholder).
+const RUSH_BUDGET_MS: f64 = 8.0;
 
 #[derive(Resource, Default)]
 pub struct GroundPainter {
@@ -21,15 +23,13 @@ pub struct GroundPainter {
 }
 
 impl GroundPainter {
-    /// A finished tile for the field to use (None: not painted yet).
+    /// A finished tile for the field to use (None: not painted yet, and the painting goes on).
     pub fn take(&mut self, id: ArenaId, size: u32) -> Option<Image> {
+        let img = self.ready.remove(&(id, size))?;
         if !self.done.contains(&(id, size)) {
             self.done.push((id, size));
         }
-        if self.job.as_ref().is_some_and(|j| j.0 == id && j.1 == size) {
-            self.job = None;
-        }
-        self.ready.remove(&(id, size))
+        Some(img)
     }
     pub fn is_ready(&self, id: ArenaId, size: u32) -> bool {
         self.ready.contains_key(&(id, size))
@@ -40,7 +40,7 @@ pub struct FieldPaintPlugin;
 
 impl Plugin for FieldPaintPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<GroundPainter>().add_systems(Update, paint_ahead.after(crate::arena_look::FieldSet));
+        app.init_resource::<GroundPainter>().add_systems(Update, (paint_ahead, crate::arena_look::swap_in_ground).chain().after(crate::arena_look::FieldSet));
     }
 }
 
@@ -59,8 +59,10 @@ fn paint_ahead(mut p: ResMut<GroundPainter>, s: Option<Res<crate::session::Sessi
         p.job = Some((next, size, vec![0u8; (size * size * 4) as usize], 0));
     }
     let t0 = crate::now_ms();
+    // A field on screen shows a placeholder until its tile is done: paint that one faster.
+    let budget = if fb.awaiting().is_some() { RUSH_BUDGET_MS } else { BUDGET_MS };
     let Some((id, sz, mut level, mut row)) = p.job.take() else { return };
-    while row < sz && crate::now_ms() - t0 < BUDGET_MS {
+    while row < sz && crate::now_ms() - t0 < budget {
         let end = (row + 16).min(sz);
         paint_rows(id, sz, row..end, &mut level);
         row = end;
@@ -77,6 +79,29 @@ fn paint_ahead(mut p: ResMut<GroundPainter>, s: Option<Res<crate::session::Sessi
 mod tests {
     use super::*;
     use crate::arena_look::ground_texture;
+
+    /// Asking for a tile before it is painted (the field shows a placeholder then) doesn't stop
+    /// the painting: the tile still arrives, whole and the same as painted at once.
+    #[test]
+    fn an_early_take_does_not_cancel_the_painting() {
+        use bevy::ecs::system::RunSystemOnce;
+        use ringer_core::save::Quality;
+        let mut w = World::new();
+        w.init_resource::<GroundPainter>();
+        w.insert_resource(FieldQuality(Quality::Low));
+        w.init_resource::<FieldBuild>();
+        let size = ground_size(Quality::Low);
+        w.run_system_once(paint_ahead).unwrap();
+        assert!(w.resource_mut::<GroundPainter>().take(ArenaId::Desk, size).is_none(), "one slice can't finish a tile");
+        let mut n = 0;
+        while !w.resource::<GroundPainter>().is_ready(ArenaId::Desk, size) {
+            w.run_system_once(paint_ahead).unwrap();
+            n += 1;
+            assert!(n < 100_000, "the Desk tile never finished");
+        }
+        let img = w.resource_mut::<GroundPainter>().take(ArenaId::Desk, size).unwrap();
+        assert_eq!(img.data, ground_texture(ArenaId::Desk, size).data);
+    }
 
     #[test]
     fn painting_in_slices_gives_the_same_tile() {

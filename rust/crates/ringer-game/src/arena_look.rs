@@ -60,6 +60,8 @@ pub struct FieldBuild {
     pending: Option<(ArenaId, Handle<Image>)>,
     skies: HashMap<ArenaId, (Handle<Image>, Vec3, Vec3)>,
     grounds: HashMap<(ArenaId, u32), Handle<Image>>,
+    /// The field shows a low-res placeholder ground: (arena, full size, its ground material).
+    awaiting: Option<(ArenaId, u32, Handle<StandardMaterial>)>,
     ver: u32,
 }
 
@@ -68,7 +70,14 @@ impl FieldBuild {
     pub fn has_ground(&self, id: ArenaId, size: u32) -> bool {
         self.grounds.contains_key(&(id, size))
     }
+    /// The full ground tile the showing field waits for (it shows a placeholder meanwhile).
+    pub fn awaiting(&self) -> Option<(ArenaId, u32)> {
+        self.awaiting.as_ref().map(|a| (a.0, a.1))
+    }
 }
+
+/// The placeholder ground a field shows until its full tile is painted (a few ms to paint).
+pub const PLACEHOLDER_SIZE: u32 = 128;
 
 /// The render quality the field is built at (from the settings; Low drops shadows and MSAA
 /// and paints smaller ground tiles).
@@ -631,18 +640,28 @@ fn ensure_field(
     let (sky, up, down) = fb.skies[&want].clone();
     let low = q.0 == Quality::Low;
     let size = ground_size(q.0);
+    // The full tile if it is painted (field_paint.rs paints ahead, the picked field first);
+    // else a low-res placeholder now and the full tile swapped in when painted (`swap_in_ground`),
+    // so showing a field never stalls a frame on painting a 1024² tile.
+    let mut placeholder = false;
     let ground = match fb.grounds.get(&(want, size)) {
         Some(g) => g.clone(),
-        None => {
-            // Painted ahead (field_paint.rs) when there was time; else paint it now.
-            let img = match painter.as_deref_mut().and_then(|p| p.take(want, size)) {
-                Some(img) => img,
-                None => ground_texture(want, size),
-            };
-            let g = images.add(img);
-            fb.grounds.insert((want, size), g.clone());
-            g
-        }
+        None => match painter.as_deref_mut().and_then(|p| p.take(want, size)) {
+            Some(img) => {
+                let g = images.add(img);
+                fb.grounds.insert((want, size), g.clone());
+                g
+            }
+            None if painter.is_some() => {
+                placeholder = true;
+                images.add(ground_texture(want, PLACEHOLDER_SIZE.min(size)))
+            }
+            None => {
+                let g = images.add(ground_texture(want, size));
+                fb.grounds.insert((want, size), g.clone());
+                g
+            }
+        },
     };
     let painted = crate::now_ms() - t0;
     for e in &old {
@@ -663,11 +682,9 @@ fn ensure_field(
     let boundary = world::BOUNDARY_RADIUS as f32;
     let fog_c = srgb(hex(a.fog.0));
 
-    commands.spawn((
-        Mesh3d(meshes.add(ground_mesh(60.0, 128, 48, tile))),
-        MeshMaterial3d(std_mats.add(StandardMaterial { base_color_texture: Some(ground.clone()), perceptual_roughness: rough, reflectance: 0.15, ..default() })),
-        FieldEntity,
-    ));
+    let ground_mat = std_mats.add(StandardMaterial { base_color_texture: Some(ground.clone()), perceptual_roughness: rough, reflectance: 0.15, ..default() });
+    fb.awaiting = placeholder.then(|| (want, size, ground_mat.clone()));
+    commands.spawn((Mesh3d(meshes.add(ground_mesh(60.0, 128, 48, tile))), MeshMaterial3d(ground_mat), FieldEntity));
     // The ring line.
     match a.ring.1 {
         RingStyle::String => {
@@ -748,7 +765,42 @@ fn ensure_field(
         stats.built_frame = stats.frame;
         stats.last = t;
     }
-    info!("ringer: field {} built ({} quality, ground painted in {:.0} ms, total {:.0} ms)", a.name, format!("{:?}", q.0).to_lowercase(), painted, t - t0);
+    info!(
+        "ringer: field {} built ({} quality, ground {} in {:.0} ms, total {:.0} ms)",
+        a.name,
+        format!("{:?}", q.0).to_lowercase(),
+        if placeholder { "placeholder" } else { "tile" },
+        painted,
+        t - t0
+    );
+}
+
+/// The full ground tile, once painted, replaces the placeholder the field is showing (the
+/// ground material and the marbles' ground reflection for marbles built from now on).
+pub fn swap_in_ground(
+    mut fb: ResMut<FieldBuild>,
+    mut painter: ResMut<crate::field_paint::GroundPainter>,
+    mut images: ResMut<Assets<Image>>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+    scene: Option<ResMut<SceneAssets>>,
+) {
+    let Some((id, size, mat)) = fb.awaiting.clone() else { return };
+    if !painter.is_ready(id, size) {
+        return;
+    }
+    let Some(img) = painter.take(id, size) else { return };
+    let h = images.add(img);
+    fb.grounds.insert((id, size), h.clone());
+    fb.awaiting = None;
+    if let Some(mut m) = mats.get_mut(&mat) {
+        m.base_color_texture = Some(h.clone());
+    }
+    if let Some(mut sc) = scene {
+        if sc.arena == id {
+            sc.ground = h;
+        }
+    }
+    info!("ringer: ground for {} swapped in (full tile)", id.id());
 }
 
 fn cascades() -> bevy::light::CascadeShadowConfig {
