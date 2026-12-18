@@ -12,7 +12,7 @@
 
 use bevy::{
     prelude::*,
-    ui::{ComputedNode, UiGlobalTransform},
+    ui::{ComputedNode, ComputedUiRenderTargetInfo, ComputedUiTargetCamera, OverflowAxis, UiGlobalTransform},
 };
 
 use super::actions::{Action, ActionSetKind, ActionState, ActiveActionSet, InputDevice, LastDevice};
@@ -47,6 +47,32 @@ pub struct FocusState {
     pub ring: bool,
     /// The focusables on screen this frame (screen rects, top scope only).
     pub live: Vec<FocusRect>,
+    /// Widget actions (`ui::Widget::action`) confirmed with pad or keys, most recent last: a
+    /// screen that comes back (Home after a race) focuses the card that left it.
+    pub memory: Vec<String>,
+    /// Focus given by default ([`first`]) rather than by the person: while it is still there, a
+    /// remembered widget that appears in a later frame (a rebuilt screen lays out over a few
+    /// frames) takes it over.
+    pub default_pick: Option<Entity>,
+}
+
+/// How many confirmed widget actions focus remembers.
+const MEMORY: usize = 8;
+
+impl FocusState {
+    /// Remember a confirmed widget action (most recent last, no repeats).
+    pub fn remember(&mut self, action: &str) {
+        self.memory.retain(|a| a != action);
+        self.memory.push(action.to_string());
+        if self.memory.len() > MEMORY {
+            self.memory.remove(0);
+        }
+    }
+
+    /// The most recently remembered widget among `live`.
+    pub fn recall(&self, live: &[FocusRect], action_of: impl Fn(Entity) -> Option<String>) -> Option<Entity> {
+        self.memory.iter().rev().find_map(|a| live.iter().find(|l| action_of(l.entity).as_deref() == Some(a.as_str())).map(|l| l.entity))
+    }
 }
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,9 +218,11 @@ pub fn focus_nav(
     mut nudge: MessageWriter<FocusNudge>,
     mut osk: MessageWriter<OnScreenKeyboard>,
     ui: Option<Res<crate::ui::UiFocus>>,
+    widgets: Query<&crate::ui::Widget>,
     mut seen_device_changes: Local<u32>,
 ) {
     let (live, top) = gather(&q);
+    let action_of = |e: Entity| widgets.get(e).ok().map(|w| w.action.clone());
     let modal = top > 0 && !live.is_empty();
     if set.menu_override != modal {
         set.menu_override = modal;
@@ -214,9 +242,17 @@ pub fn focus_nav(
         f.live = live;
         return;
     }
-    // A pad user always has something focused.
+    // A pad user always has something focused: the widget that left this screen if it is back
+    // (Home after a race), else the first. A default pick gives way to a remembered widget that
+    // lays out a frame or two later.
     if f.focused.is_none() && last.device == InputDevice::Gamepad {
-        f.focused = first(&live);
+        f.focused = f.recall(&live, action_of).or_else(|| first(&live));
+        f.default_pick = f.focused;
+    } else if f.default_pick.is_some() && f.default_pick == f.focused {
+        if let Some(e) = f.recall(&live, action_of).filter(|e| Some(*e) != f.focused) {
+            f.focused = Some(e);
+            f.default_pick = Some(e);
+        }
     }
     let dt = time.delta_secs();
     for (a, d) in [(Action::Up, Vec2::NEG_Y), (Action::Down, Vec2::Y), (Action::Left, Vec2::NEG_X), (Action::Right, Vec2::X)] {
@@ -228,15 +264,20 @@ pub fn focus_nav(
                 continue;
             }
             f.focused = match f.focused {
-                None => first(&live),
+                None => f.recall(&live, action_of).or_else(|| first(&live)),
                 Some(cur) => nearest(&live, cur, d).or(Some(cur)),
             };
+            f.default_pick = None;
         }
     }
     if actions.just_pressed(Action::Confirm) {
+        f.default_pick = None;
         match f.focused {
             Some(e) => {
                 activated.write(FocusActivated(e));
+                if let Some(a) = action_of(e) {
+                    f.remember(&a);
+                }
                 if let (Ok(tf), Some(r)) = (fields.get(e), live.iter().find(|l| l.entity == e)) {
                     osk.write(OnScreenKeyboard { rect: r.rect, mode: tf.mode });
                 }
@@ -256,24 +297,95 @@ pub fn focus_nav(
     f.live = live;
 }
 
-/// The ring follows the focused rect with a little breathing.
-pub fn place_ring(f: Res<FocusState>, time: Res<Time<Real>>, mut ring: Query<(&mut Node, &mut Visibility), With<FocusRing>>) {
-    let Ok((mut node, mut vis)) = ring.single_mut() else { return };
+/// The ring's rect around a focus rect: inflated by `pad`, kept inside the view (`view` in
+/// logical px) so a card at the screen's edge never has its ring cut off.
+pub fn ring_rect(focus: Rect, pad: f32, view: Option<Vec2>) -> Rect {
+    let r = focus.inflate(pad);
+    match view {
+        Some(v) if v.x > 0.0 && v.y > 0.0 => Rect::from_corners(r.min.max(Vec2::ZERO), r.max.min(v)),
+        _ => r,
+    }
+}
+
+type RingQ<'w, 's> = Query<'w, 's, (Entity, &'static mut Node, &'static mut Visibility, Option<&'static UiTargetCamera>), With<FocusRing>>;
+
+/// The ring follows the focused rect with a little breathing, on the focused node's camera (the
+/// race draws its HUD with its own), clamped to that camera's view.
+pub fn place_ring(
+    mut commands: Commands,
+    f: Res<FocusState>,
+    time: Res<Time<Real>>,
+    mut ring: RingQ,
+    targets: Query<(Option<&ComputedUiTargetCamera>, Option<&ComputedUiRenderTargetInfo>)>,
+    cams: Query<(), With<Camera>>,
+) {
+    let Ok((ring_e, mut node, mut vis, ring_cam)) = ring.single_mut() else { return };
     let r = f.focused.filter(|_| f.ring).and_then(|e| f.live.iter().find(|l| l.entity == e));
     let Some(r) = r else {
         if *vis != Visibility::Hidden {
             *vis = Visibility::Hidden;
         }
+        // Its camera went (the race closed): back to the default camera.
+        if ring_cam.is_some_and(|c| !cams.contains(c.0)) {
+            commands.entity(ring_e).remove::<UiTargetCamera>();
+        }
         return;
     };
+    let (cam, info) = targets.get(r.entity).unwrap_or((None, None));
+    let want = cam.and_then(|c| c.get());
+    if want.is_some() && ring_cam.map(|c| c.0) != want {
+        commands.entity(ring_e).insert(UiTargetCamera(want.unwrap()));
+    }
     let pad = RING_PAD + (time.elapsed_secs() * 5.0).sin() * 1.5;
-    let rect = r.rect.inflate(pad);
+    let rect = ring_rect(r.rect, pad, info.map(|i| i.logical_size()));
     node.left = Val::Px(rect.min.x);
     node.top = Val::Px(rect.min.y);
     node.width = Val::Px(rect.width());
     node.height = Val::Px(rect.height());
     if *vis != Visibility::Inherited {
         *vis = Visibility::Inherited;
+    }
+}
+
+/// Margin kept between a focused widget and the edge of the list it scrolls in.
+const SCROLL_MARGIN: f32 = RING_PAD + 6.0;
+
+/// How far a scroll list (top..bottom, logical px) must move so `item` sits inside it with a
+/// margin: + scrolls down, - up, 0 when it already fits (a taller item shows its top).
+pub fn scroll_delta(list_top: f32, list_bottom: f32, item_top: f32, item_bottom: f32) -> f32 {
+    let (lo, hi) = (list_top + SCROLL_MARGIN, list_bottom - SCROLL_MARGIN);
+    if item_top < lo || item_bottom - item_top > hi - lo {
+        item_top - lo
+    } else if item_bottom > hi {
+        item_bottom - hi
+    } else {
+        0.0
+    }
+}
+
+/// A pad or keys moving focus into a widget that a vertical scroll list (`Overflow::scroll_y`)
+/// has clipped scroll the list until it shows, ring included.
+fn scroll_into_view(
+    f: Res<FocusState>,
+    parents: Query<&ChildOf>,
+    mut lists: Query<(&Node, &ComputedNode, &UiGlobalTransform, &mut ScrollPosition)>,
+) {
+    let Some(r) = f.focused.filter(|_| f.ring).and_then(|e| f.live.iter().find(|l| l.entity == e)) else { return };
+    let mut at = r.entity;
+    while let Ok(p) = parents.get(at) {
+        at = p.parent();
+        let Ok((node, cn, gt, mut pos)) = lists.get_mut(at) else { continue };
+        if node.overflow.y != OverflowAxis::Scroll {
+            continue;
+        }
+        let s = cn.inverse_scale_factor();
+        let mid = gt.translation.y * s;
+        let half = cn.size().y * s * 0.5;
+        let d = scroll_delta(mid - half, mid + half, r.rect.min.y, r.rect.max.y);
+        if d.abs() > 0.5 {
+            pos.y = (pos.y + d).max(0.0);
+        }
+        return;
     }
 }
 
@@ -305,7 +417,7 @@ impl Plugin for FocusPlugin {
             .add_message::<TabStep>()
             .add_message::<FocusNudge>()
             .add_systems(Startup, make_ring)
-            .add_systems(Update, (adopt_play_again, focus_nav, place_ring).chain().in_set(FocusSet))
+            .add_systems(Update, (adopt_play_again, focus_nav, place_ring, scroll_into_view).chain().in_set(FocusSet))
             .add_systems(Update, press_play_again.after(FocusSet).run_if(resource_exists::<Messages<crate::session::Restart>>));
     }
 }
@@ -313,6 +425,41 @@ impl Plugin for FocusPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ring_stays_on_screen() {
+        let view = Vec2::new(1280.0, 720.0);
+        // A card flush with the top edge: the ring is clipped to the view, not drawn above it.
+        let r = ring_rect(Rect::new(700.0, 2.0, 1170.0, 90.0), 7.0, Some(view));
+        assert!(r.min.y >= 0.0 && r.min.x == 693.0 && r.max.y == 97.0);
+        let r = ring_rect(Rect::new(700.0, 640.0, 1278.0, 719.0), 7.0, Some(view));
+        assert!(r.max.x <= view.x && r.max.y <= view.y);
+        // Unknown view: just inflated.
+        assert_eq!(ring_rect(Rect::new(0.0, 0.0, 10.0, 10.0), 2.0, None), Rect::new(-2.0, -2.0, 12.0, 12.0));
+    }
+
+    #[test]
+    fn scroll_brings_a_clipped_item_in() {
+        // List 0..700; an item below the bottom scrolls down, above the top scrolls up.
+        assert!(scroll_delta(0.0, 700.0, 650.0, 750.0) > 50.0);
+        assert!(scroll_delta(0.0, 700.0, -40.0, 60.0) < -40.0);
+        assert_eq!(scroll_delta(0.0, 700.0, 100.0, 200.0), 0.0);
+    }
+
+    #[test]
+    fn focus_recalls_the_most_recent_widget_on_screen() {
+        let mut f = FocusState::default();
+        f.remember("home:race");
+        f.remember("play:go");
+        f.remember("home:race");
+        assert_eq!(f.memory, vec!["play:go".to_string(), "home:race".to_string()]);
+        let e = |i: u32| Entity::from_raw_u32(i).unwrap();
+        let rect = |i: u32| FocusRect { entity: e(i), rect: Rect::new(0.0, i as f32 * 100.0, 10.0, i as f32 * 100.0 + 90.0), anchor: Vec2::ZERO, order: 0, claims_left_right: false };
+        let live = [rect(1), rect(2), rect(3)];
+        let names = |x: Entity| Some(["home:tower", "home:quick", "home:race"][x.index_u32() as usize - 1].to_string());
+        assert_eq!(f.recall(&live, names), Some(e(3)));
+        assert_eq!(f.recall(&live[..2], names), None);
+    }
 
     #[test]
     fn ring_art_is_a_96px_nine_slice() {

@@ -1,10 +1,18 @@
 //! `RINGER_PAD_TOUR=xbox|ps|deck` with `--tour --out DIR`: the shell walked with the virtual pad
-//! only (sim.rs), no clicks. From Home it moves the focus ring with d-pad presses, reading
-//! [`FocusState`] after each, until the Marble Mountain card ("home:race") has focus, presses
-//! Confirm, then drives the race with the pad: ringer-core's bot decides each frame and its
-//! steer/throttle/jump go out as stick, triggers and South (the pad's real road through the
-//! action layer's Race set). Screenshots at the card's focus, the start, mid-race and the
-//! results; then Back (East) leaves to Home, a last shot, exit. Nothing touches the desktop.
+//! only (sim.rs), no clicks. Nothing touches the desktop.
+//!
+//! 1. Home: the d-pad walks the focus ring (closed loop on [`FocusState`]) to Tower (the top
+//!    card), Settings (the bottom one) and Marble Mountain; at each the card and its ring must be
+//!    fully on screen (the list scrolls).
+//! 2. Confirm opens the race; ringer-core's bot decides each frame and its steer/throttle/jump go
+//!    out as stick, triggers and South (the pad's road through the action layer's Race set).
+//!    Shots at the start, mid-race (the HUD's pad glyphs) and on the results, whose focus ring
+//!    must be on Race again.
+//! 3. Back (East) leaves; Home must come back with Marble Mountain focused.
+//! 4. Confirm races again; mid-race Start opens the pause card (focus on Resume), d-pad right to
+//!    Leave race, Confirm: Home again, Marble Mountain focused.
+//!
+//! Any check that fails ends the run with an error exit (outcome.rs).
 
 use bevy::{
     input::gamepad::{GamepadAxis, GamepadButton, GamepadConnectionEvent},
@@ -13,13 +21,14 @@ use bevy::{
     ui::{ComputedNode, UiGlobalTransform},
 };
 
+use super::focus::FocusRing;
 use super::sim::{self, VirtualPad};
 use super::{ActiveActionSet, FocusState};
+use crate::race_mode::controls::RaceButton;
+use crate::race_mode::pause::RacePause;
 use crate::race_mode::{RacePhase, RaceRun};
 use crate::screens::Screen;
 use crate::ui::Widget;
-
-const TARGET: &str = "home:race";
 
 pub fn wanted() -> Option<&'static str> {
     match std::env::var("RINGER_PAD_TOUR").ok()?.as_str() {
@@ -30,23 +39,79 @@ pub fn wanted() -> Option<&'static str> {
     }
 }
 
-#[derive(Resource, Default)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step {
+    /// Home up, its table drawn.
+    HomeReady,
+    /// D-pad to the card with this action; check it and its ring are on screen; shoot.
+    Walk(&'static str, &'static str),
+    /// Tap a pad button.
+    Tap(GamepadButton),
+    /// The race screen is up; shoot after a moment.
+    RaceUp(&'static str),
+    /// Drive with the bot's decisions until the finish (mid-race shot once).
+    DriveToFinish,
+    /// Drive until the race clock passes this many seconds.
+    DriveUntil(f64),
+    /// Results up, focus on Race again; shoot.
+    Results,
+    /// Pause card up, focus on Resume; shoot.
+    Paused,
+    /// Focus on the pause card's Leave.
+    FocusLeave,
+    /// Home is back with Marble Mountain focused; shoot.
+    HomeFocused(&'static str),
+    Done,
+}
+
+fn script() -> Vec<Step> {
+    use GamepadButton as B;
+    use Step::*;
+    vec![
+        HomeReady,
+        Walk("home:tower", "pad-home-tower-focus"),
+        Walk("home:settings", "pad-home-settings-focus"),
+        Walk("home:race", "pad-home-race-focus"),
+        Tap(B::South),
+        RaceUp("pad-race-start"),
+        DriveToFinish,
+        Results,
+        Tap(B::East),
+        HomeFocused("pad-home-after-race"),
+        Tap(B::South),
+        RaceUp("pad-race2-start"),
+        DriveUntil(6.0),
+        Tap(B::Start),
+        Paused,
+        Tap(B::DPadRight),
+        FocusLeave,
+        Tap(B::South),
+        HomeFocused("pad-home-after-leave"),
+        Done,
+    ]
+}
+
+#[derive(Resource)]
 struct PadTour {
     style: &'static str,
-    step: u8,
-    /// Seconds into the current step.
+    steps: Vec<Step>,
+    at: usize,
+    /// Seconds / frames into the current step.
     t: f32,
-    /// D-pad presses made while finding the card.
-    presses: u32,
-    /// Frames left on the current d-pad press / release.
-    hold: u32,
-    jump_frames: u32,
-    /// Frames into the current step.
     frames: u32,
-    finished_at: Option<f32>,
+    /// A tap in progress: (button, frames in).
+    tap: Option<(GamepadButton, u32)>,
+    /// D-pad presses made while walking.
+    presses: u32,
+    jump_frames: u32,
+    /// Frames the goal of the current step has held.
+    settled: u32,
     mid_shot: bool,
-    results_shot: bool,
     path: Vec<String>,
+    /// Pipelines compiling and when that count last changed (a slow first compile, DX12).
+    waiting: usize,
+    waiting_since: f32,
+    done: bool,
 }
 
 pub struct PadTourPlugin {
@@ -55,10 +120,25 @@ pub struct PadTourPlugin {
 
 impl Plugin for PadTourPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(PadTour { style: self.style, ..default() })
-            .add_systems(Startup, connect)
-            .add_systems(PreUpdate, sim::flush.before(bevy::input::InputSystems))
-            .add_systems(Update, drive.before(crate::ui::UiSet));
+        app.insert_resource(PadTour {
+            style: self.style,
+            steps: script(),
+            at: 0,
+            t: 0.0,
+            frames: 0,
+            tap: None,
+            presses: 0,
+            jump_frames: 0,
+            settled: 0,
+            mid_shot: false,
+            path: Vec::new(),
+            waiting: 0,
+            waiting_since: 0.0,
+            done: false,
+        })
+        .add_systems(Startup, connect)
+        .add_systems(PreUpdate, sim::flush.before(bevy::input::InputSystems))
+        .add_systems(Update, drive.before(crate::ui::UiSet));
     }
 }
 
@@ -82,17 +162,21 @@ fn snap(commands: &mut Commands, cfg: &crate::Config, stats: &crate::Stats, name
     }
 }
 
-fn fail(p: &mut PadTour, exit: &mut MessageWriter<AppExit>, why: &str) {
-    error!("ringer: pad tour FAILED at step {}: {why} (path {:?})", p.step, p.path);
-    exit.write(AppExit::error());
-    p.step = 99;
-}
-
 fn next(p: &mut PadTour) {
-    p.step += 1;
+    p.at += 1;
     p.t = 0.0;
     p.frames = 0;
+    p.settled = 0;
+    p.presses = 0;
+    p.path.clear();
 }
+
+/// `inner` lies inside `outer` (with a pixel of slack for rounding).
+fn inside(inner: Rect, outer: Rect) -> bool {
+    inner.min.x >= outer.min.x - 1.0 && inner.min.y >= outer.min.y - 1.0 && inner.max.x <= outer.max.x + 1.0 && inner.max.y <= outer.max.y + 1.0
+}
+
+type WidgetQ<'w, 's> = Query<'w, 's, (Entity, &'static Widget, &'static ComputedNode, &'static UiGlobalTransform, &'static InheritedVisibility)>;
 
 #[allow(clippy::too_many_arguments)]
 fn drive(
@@ -106,50 +190,87 @@ fn drive(
     focus: Res<FocusState>,
     set: Res<ActiveActionSet>,
     table: Option<Res<crate::scene_ready::SceneReady>>,
-    run: Option<Res<RaceRun>>,
-    widgets: Query<(Entity, &Widget, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
+    (run, paused, buttons): (Option<Res<RaceRun>>, Option<Res<RacePause>>, Query<&RaceButton>),
+    widgets: WidgetQ,
+    ring: Query<(&Node, &Visibility), With<FocusRing>>,
     mut exit: MessageWriter<AppExit>,
 ) {
     let Some(mut pad) = pad else { return };
+    if p.done {
+        return;
+    }
     p.t += time.delta_secs();
     p.frames += 1;
-    match p.step {
-        // Home, the table drawn, pipelines warm.
-        0 => {
+    let Some(step) = p.steps.get(p.at).copied() else { return };
+    let mut fail = |p: &mut PadTour, why: &str| {
+        error!("ringer: pad tour FAILED at step {} {:?}: {why} (path {:?})", p.at, step, p.path);
+        exit.write(AppExit::error());
+        p.done = true;
+    };
+    // A slow first compile (DX12) may hold Home for a long while: fine while the pipeline count
+    // still moves; a minute without progress is a failure.
+    let waiting = table.as_ref().map(|t| t.waiting).unwrap_or(0);
+    if waiting != p.waiting {
+        p.waiting = waiting;
+        p.waiting_since = p.t;
+    }
+    let stalled = p.t - p.waiting_since > 60.0;
+    // A tap: down for 6 frames, up for 8.
+    if let Some((b, n)) = p.tap {
+        pad.press(b, n < 6);
+        p.tap = if n >= 14 { None } else { Some((b, n + 1)) };
+        return;
+    }
+    let view = Rect::new(0.0, 0.0, cfg.width as f32, cfg.height as f32);
+    let rect_of = |e: Entity| focus.live.iter().find(|l| l.entity == e).map(|l| l.rect);
+    let ring_rect = || {
+        ring.single().ok().filter(|(_, v)| **v != Visibility::Hidden).and_then(|(n, _)| match (n.left, n.top, n.width, n.height) {
+            (Val::Px(l), Val::Px(t), Val::Px(w), Val::Px(h)) => Some(Rect::new(l, t, l + w, t + h)),
+            _ => None,
+        })
+    };
+    let focused_action = focus.focused.and_then(|e| widgets.get(e).ok().map(|(_, w, ..)| w.action.clone()));
+    let focused_button = focus.focused.and_then(|e| buttons.get(e).ok().copied());
+    match step {
+        Step::HomeReady => {
             if *state.get() == Screen::Home && crate::scene_ready::SceneReady::is_ready(table.as_deref()) && p.t > 4.0 {
-                next(&mut *p);
-            } else if p.t > 90.0 {
-                fail(&mut *p, &mut exit, "Home never ready");
+                next(&mut p);
+            } else if p.t > 600.0 || (p.t > 90.0 && stalled) {
+                fail(&mut p, "Home never ready");
             }
         }
-        // Move focus to the Marble Mountain card with the d-pad, closed loop.
-        1 => {
-            if p.hold > 0 {
-                p.hold -= 1;
-                if p.hold == 6 {
-                    pad.neutral();
-                }
-                return;
-            }
-            let pos = |e: Entity| widgets.get(e).ok().map(|(_, _, n, g, _)| g.translation * n.inverse_scale_factor());
-            let target = widgets.iter().find(|(_, w, _, _, v)| v.get() && w.action == TARGET).map(|(e, ..)| e);
-            let Some(target) = target else { return fail(&mut *p, &mut exit, "no visible home:race card") };
-            let focused = focus.focused.and_then(|e| widgets.get(e).ok().map(|(e, w, ..)| (e, w.action.clone())));
-            if let Some((e, a)) = &focused {
+        Step::Walk(target_action, shot) => {
+            let target = widgets.iter().find(|(_, w, _, _, v)| v.get() && w.action == target_action).map(|(e, ..)| e);
+            let Some(target) = target else { return fail(&mut p, "target card not on screen") };
+            if let Some(a) = &focused_action {
                 if p.path.last() != Some(a) {
                     p.path.push(a.clone());
                 }
-                if *e == target {
-                    info!("ringer: pad tour focus on {TARGET} after {} d-pad presses: {:?} (ring {})", p.presses, p.path, focus.ring);
-                    snap(&mut commands, &cfg, &stats, "pad-home-race-focus");
-                    next(&mut *p);
+            }
+            if focus.focused == Some(target) {
+                // Let the list scroll and the ring settle, then check both are on screen.
+                p.settled += 1;
+                if p.settled < 20 {
                     return;
                 }
+                let (Some(card), Some(ring)) = (rect_of(target), ring_rect()) else { return fail(&mut p, "no focus ring on the card") };
+                info!("ringer: pad tour focus on {target_action} after {} d-pad presses {:?}: card {card:?} ring {ring:?}", p.presses, p.path);
+                if !inside(card, view) {
+                    return fail(&mut p, &format!("card {target_action} not fully on screen: {card:?}"));
+                }
+                if !inside(ring, view) || !inside(card, ring) {
+                    return fail(&mut p, &format!("ring {ring:?} cut off or not round the card {card:?}"));
+                }
+                snap(&mut commands, &cfg, &stats, shot);
+                next(&mut p);
+                return;
             }
+            p.settled = 0;
             if p.presses >= 30 {
-                return fail(&mut *p, &mut exit, "focus never reached home:race in 30 presses");
+                return fail(&mut p, "focus never reached the card in 30 presses");
             }
-            let dir = match (focused.as_ref().and_then(|(e, _)| pos(*e)), pos(target)) {
+            let pos = |e: Entity| widgets.get(e).ok().map(|(_, _, n, g, _)| g.translation * n.inverse_scale_factor());
+            let dir = match (focus.focused.and_then(pos), pos(target)) {
                 (Some(from), Some(to)) => {
                     let d = to - from;
                     if d.y.abs() >= d.x.abs() {
@@ -163,44 +284,42 @@ fn drive(
                 // No focus yet: any direction wakes the ring.
                 _ => GamepadButton::DPadDown,
             };
-            info!("ringer: pad tour presses {dir:?} (focus {:?})", focused.as_ref().map(|f| f.1.as_str()));
-            pad.press(dir, true);
             p.presses += 1;
-            p.hold = 14;
+            p.tap = Some((dir, 0));
         }
-        // Confirm on the card.
-        // (Frame counts, not seconds: the first frames can take 150 ms each while pipelines compile.)
-        2 => {
-            if p.frames > 20 && p.frames <= 26 {
-                pad.press(GamepadButton::South, true);
-            } else if p.frames > 26 {
-                info!("ringer: pad tour pressed Confirm (South) on {TARGET}");
-                pad.neutral();
-                next(&mut *p);
-            }
+        Step::Tap(b) => {
+            info!("ringer: pad tour taps {b:?} (screen {:?}, focus {:?} {:?})", state.get(), focused_action, focused_button);
+            p.tap = Some((b, 0));
+            next(&mut p);
         }
-        // The race is up; shoot the countdown once the course's pipelines have compiled.
-        3 => {
+        Step::RaceUp(shot) => {
             if *state.get() != crate::screens::race::RACE || run.is_none() {
                 if p.t > 10.0 {
-                    fail(&mut *p, &mut exit, "Confirm on the card did not open Marble Mountain");
+                    fail(&mut p, "Confirm on the card did not open Marble Mountain");
                 }
                 return;
             }
             if p.t > 2.5 {
-                snap(&mut commands, &cfg, &stats, "pad-race-start");
-                next(&mut *p);
+                snap(&mut commands, &cfg, &stats, shot);
+                next(&mut p);
             }
         }
-        // Drive with the pad: the bot's decision this frame, as stick, triggers and South.
-        4 => {
-            let Some(run) = run else { return fail(&mut *p, &mut exit, "race gone mid-run") };
-            if run.phase == RacePhase::Finished {
+        Step::DriveToFinish | Step::DriveUntil(_) => {
+            let Some(run) = run else { return fail(&mut p, "race gone mid-run") };
+            let until = if let Step::DriveUntil(t) = step { Some(t) } else { None };
+            if until.is_none() && run.phase == RacePhase::Finished {
                 pad.neutral();
-                p.finished_at = Some(p.t);
                 info!("ringer: pad tour finished the race in {:.2} s (action set {:?})", run.race_time(), set.current());
-                next(&mut *p);
+                next(&mut p);
                 return;
+            }
+            if let Some(t) = until {
+                if run.phase == RacePhase::Racing && run.race_time() >= t {
+                    pad.neutral();
+                    info!("ringer: pad tour at {:.1} s into race 2 (action set {:?})", run.race_time(), set.current());
+                    next(&mut p);
+                    return;
+                }
             }
             if run.phase == RacePhase::Racing {
                 let i = ringer_core::race::bot(&run.st, 0.0, false, false);
@@ -213,50 +332,91 @@ fn drive(
                 pad.press(GamepadButton::South, p.jump_frames > 0);
                 p.jump_frames = p.jump_frames.saturating_sub(1);
                 pad.press(GamepadButton::North, i.respawn);
-                if !p.mid_shot && run.race_time() > 20.0 {
+                if until.is_none() && !p.mid_shot && run.race_time() > 20.0 {
                     p.mid_shot = true;
                     info!("ringer: pad tour mid-race at {:.1} s, action set {:?}, section progress s={:.1}", run.race_time(), set.current(), run.st.s);
                     snap(&mut commands, &cfg, &stats, "pad-race-mid");
                 }
             }
             if p.t > 240.0 {
-                fail(&mut *p, &mut exit, "the pad-driven race did not finish in 240 s");
+                fail(&mut p, "the pad-driven race did not get there in 240 s");
             }
         }
-        // Results, then Back (East) to leave.
-        5 => {
-            if p.t > 3.0 && !p.results_shot {
-                snap(&mut commands, &cfg, &stats, "pad-race-results");
-                p.results_shot = true;
-                p.hold = 0;
-            } else if p.results_shot {
-                p.hold += 1;
-                if p.hold > 10 && p.hold <= 16 {
-                    pad.press(GamepadButton::East, true);
-                } else if p.hold > 16 {
-                    info!("ringer: pad tour pressed Back (East) on the results");
-                    pad.neutral();
-                    next(&mut *p);
+        Step::Results => {
+            if focused_button == Some(RaceButton::RaceAgain) && focus.ring && ring_rect().is_some() {
+                p.settled += 1;
+                if p.settled == 30 {
+                    info!("ringer: pad tour results card focus on Race again, ring {:?}", ring_rect());
+                    snap(&mut commands, &cfg, &stats, "pad-race-results");
+                    next(&mut p);
                 }
+            } else if p.t > 8.0 {
+                fail(&mut p, &format!("results card has no focus ring on Race again (focus {focused_button:?}, ring {})", focus.ring));
             }
         }
-        6 => {
+        Step::Paused => {
+            let open = paused.as_ref().is_some_and(|x| x.open);
+            if open && run.as_ref().is_some_and(|r| r.paused) && focused_button == Some(RaceButton::Resume) && ring_rect().is_some() {
+                p.settled += 1;
+                if p.settled == 30 {
+                    let t0 = run.as_ref().map(|r| r.race_time()).unwrap_or(0.0);
+                    info!("ringer: pad tour pause card up at {t0:.2} s, focus on Resume");
+                    snap(&mut commands, &cfg, &stats, "pad-race-paused");
+                    next(&mut p);
+                }
+            } else if p.t > 5.0 {
+                fail(&mut p, &format!("Start did not open the pause card with focus on Resume (open {open}, focus {focused_button:?})"));
+            }
+        }
+        Step::FocusLeave => {
+            if focused_button == Some(RaceButton::Leave) {
+                p.settled += 1;
+                if p.settled == 10 {
+                    next(&mut p);
+                }
+            } else if p.t > 3.0 {
+                fail(&mut p, &format!("d-pad right did not move focus to Leave race (focus {focused_button:?})"));
+            }
+        }
+        Step::HomeFocused(shot) => {
             if *state.get() == Screen::Home && run.is_none() {
-                if p.t > 1.5 {
-                    snap(&mut commands, &cfg, &stats, "pad-home-after-race");
-                    next(&mut *p);
+                if focused_action.as_deref() == Some("home:race") && ring_rect().is_some() {
+                    p.settled += 1;
+                    if p.settled == 30 {
+                        let ring = ring_rect().unwrap();
+                        if !inside(ring, view) {
+                            return fail(&mut p, &format!("ring cut off on Home: {ring:?}"));
+                        }
+                        info!("ringer: pad tour back Home with focus on home:race, ring {ring:?}");
+                        snap(&mut commands, &cfg, &stats, shot);
+                        next(&mut p);
+                    }
+                } else if p.t > 10.0 {
+                    fail(&mut p, &format!("Home came back with focus on {focused_action:?}, not home:race"));
                 }
             } else if p.t > 10.0 {
-                fail(&mut *p, &mut exit, "Back on the results did not return Home");
+                fail(&mut p, "did not return Home");
             }
         }
-        7 => {
+        Step::Done => {
             if p.t > 1.0 {
                 info!("ringer: pad tour done");
                 exit.write(AppExit::Success);
-                next(&mut *p);
+                p.done = true;
             }
         }
-        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inside_allows_a_pixel_of_rounding_only() {
+        let view = Rect::new(0.0, 0.0, 1280.0, 720.0);
+        assert!(inside(Rect::new(-0.5, 0.0, 100.0, 100.0), view));
+        assert!(!inside(Rect::new(-5.0, 0.0, 100.0, 100.0), view));
+        assert!(!inside(Rect::new(10.0, 650.0, 100.0, 730.0), view));
     }
 }

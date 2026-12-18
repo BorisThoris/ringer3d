@@ -19,6 +19,7 @@ use super::controls::{RaceButton, STICK_THROW, TouchUi};
 use super::core::{RacePhase, RaceRun, RaceSet};
 use super::view::{GhostView, RaceCam, RaceEntity, RaceScene};
 use crate::art::{self, Canvas, INK, Rgba, circle, rbox, ring, segment};
+use crate::controls::{Action, ButtonPrompt, Focusable};
 use crate::marble::Look;
 
 pub struct RaceHudPlugin;
@@ -163,6 +164,19 @@ fn text(font: &Handle<Font>, size: f32, weight: u16, color: Color, s: &str) -> i
 
 fn shadow() -> TextShadow {
     TextShadow { offset: Vec2::new(2.0, 3.0), color: ink() }
+}
+
+/// A button's glyph slot: the device's glyph for `action` (pad button, keycap; nothing on
+/// touch), built by `controls::glyphs` and rebuilt when the device changes. The button's own
+/// text stays beside it, so touch still reads the label.
+fn glyph(action: Action, size: f32) -> impl Bundle {
+    (Node { align_items: AlignItems::Center, ..default() }, ButtonPrompt { actions: vec![action], label: String::new(), size })
+}
+
+/// A focusable button on one of the race's cards (scope 1: modal, the controls go to the Menu
+/// set while it shows).
+fn card_focus(order: i32) -> Focusable {
+    Focusable { scope: 1, order, ..default() }
 }
 
 #[derive(Component)]
@@ -368,15 +382,18 @@ fn build_hud(
     let speed = commands.spawn((text(&f.title, 28.0, 800, cream(), ""), shadow(), SpeedText, abs(None, Some(26.0), Some(20.0), None))).id();
     commands.entity(root).add_child(speed);
 
-    // ---- respawn and leave, bottom left --------------------------------------------------
-    let bl = commands.spawn(Node { column_gap: Val::Px(10.0), ..abs(None, None, Some(18.0), Some(18.0)) }).id();
-    let respawn = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(22.0), Val::Px(10.0)), Surface::ButtonQuiet), ..default() }, look(blue.clone(), Surface::ButtonQuiet), RaceButton::Respawn)).id();
-    let rl = commands.spawn((text(&f.title, 20.0, 800, cream(), "Respawn (R)"), shadow())).id();
-    commands.entity(respawn).add_child(rl);
-    let leave = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(18.0), Val::Px(10.0)), Surface::ButtonDanger), ..default() }, look(orange.clone(), Surface::ButtonDanger), RaceButton::Leave)).id();
-    let ll = commands.spawn((text(&f.title, 20.0, 800, cream(), "Leave"), shadow())).id();
-    commands.entity(leave).add_child(ll);
-    commands.entity(bl).add_children(&[respawn, leave]);
+    // ---- respawn and pause, bottom left: the device's glyph, then the label ------------------
+    let bl = commands.spawn(Node { column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..abs(None, None, Some(18.0), Some(18.0)) }).id();
+    let hud_button = |p: UiRect, sf: Surface| Node { padding: pad(p, sf), column_gap: Val::Px(8.0), align_items: AlignItems::Center, ..default() };
+    let respawn = commands.spawn((hud_button(UiRect::axes(Val::Px(22.0), Val::Px(10.0)), Surface::ButtonQuiet), look(blue.clone(), Surface::ButtonQuiet), RaceButton::Respawn)).id();
+    let rg = commands.spawn(glyph(Action::Respawn, 26.0)).id();
+    let rl = commands.spawn((text(&f.title, 20.0, 800, cream(), "Respawn"), shadow())).id();
+    commands.entity(respawn).add_children(&[rg, rl]);
+    let pause_b = commands.spawn((hud_button(UiRect::axes(Val::Px(18.0), Val::Px(10.0)), Surface::ButtonDanger), look(orange.clone(), Surface::ButtonDanger), RaceButton::Pause)).id();
+    let pg = commands.spawn(glyph(Action::Pause, 26.0)).id();
+    let pl = commands.spawn((text(&f.title, 20.0, 800, cream(), "Pause"), shadow())).id();
+    commands.entity(pause_b).add_children(&[pg, pl]);
+    commands.entity(bl).add_children(&[respawn, pause_b]);
     commands.entity(root).add_child(bl);
 
     // ---- touch controls ------------------------------------------------------------------
@@ -427,17 +444,47 @@ fn build_hud(
     let si = commands.spawn((Node { width: Val::Px(36.0), height: Val::Px(36.0), margin: UiRect::left(Val::Px(18.0)), ..default() }, ImageNode::new(star))).id();
     let stars = commands.spawn((text(&f.title, 30.0, 800, on, ""), ResultField::Stars)).id();
     commands.entity(row).add_children(&[ci, coins, si, stars]);
+    // Pad: the focus ring starts on Race again; A presses the focused button, B leaves.
     let buttons = commands.spawn(Node { column_gap: Val::Px(16.0), margin: UiRect::top(Val::Px(16.0)), ..default() }).id();
-    let again = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(36.0), Val::Px(14.0)), Surface::ButtonGo), ..default() }, look(green.clone(), Surface::ButtonGo), RaceButton::RaceAgain)).id();
+    let card_button = |p: UiRect, sf: Surface| Node { padding: pad(p, sf), column_gap: Val::Px(10.0), align_items: AlignItems::Center, ..default() };
+    let again = commands.spawn((card_button(UiRect::axes(Val::Px(36.0), Val::Px(14.0)), Surface::ButtonGo), look(green.clone(), Surface::ButtonGo), RaceButton::RaceAgain, card_focus(0))).id();
+    let ag = commands.spawn(glyph(Action::Confirm, 32.0)).id();
     let al = commands.spawn((text(&f.title, 30.0, 800, cream(), "Race again"), shadow())).id();
-    commands.entity(again).add_child(al);
-    let lv = commands.spawn((Node { padding: pad(UiRect::axes(Val::Px(30.0), Val::Px(14.0)), Surface::Button), ..default() }, look(orange.clone(), Surface::Button), RaceButton::Leave)).id();
+    commands.entity(again).add_children(&[ag, al]);
+    let lv = commands.spawn((card_button(UiRect::axes(Val::Px(30.0), Val::Px(14.0)), Surface::Button), look(orange.clone(), Surface::Button), RaceButton::Leave, card_focus(1))).id();
+    let lg = commands.spawn(glyph(Action::Back, 32.0)).id();
     let lvl = commands.spawn((text(&f.title, 30.0, 800, cream(), "Leave"), shadow())).id();
-    commands.entity(lv).add_child(lvl);
+    commands.entity(lv).add_children(&[lg, lvl]);
     commands.entity(buttons).add_children(&[again, lv]);
     commands.entity(card).add_children(&[icon, title, time, best, row, buttons]);
     commands.entity(overlay).add_child(card);
     commands.entity(root).add_child(overlay);
+
+    // ---- pause card (pause.rs shows it): Resume (B or Start too) / Leave ----------------------
+    let pause_overlay = commands
+        .spawn((
+            Node { position_type: PositionType::Absolute, width: Val::Percent(100.0), height: Val::Percent(100.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+            BackgroundColor(ink().with_alpha(0.45)),
+            Visibility::Hidden,
+            super::pause::PauseCard,
+        ))
+        .id();
+    let pcard = commands
+        .spawn((Node { flex_direction: FlexDirection::Column, align_items: AlignItems::Center, row_gap: Val::Px(6.0), padding: pad(UiRect::new(Val::Px(60.0), Val::Px(60.0), Val::Px(26.0), Val::Px(34.0)), Surface::Panel), min_width: Val::Px(420.0), ..default() }, look(panel.clone(), Surface::Panel)))
+        .id();
+    let pt = commands.spawn(text(&f.title, 52.0, 800, on, "PAUSED")).id();
+    let pbuttons = commands.spawn(Node { column_gap: Val::Px(16.0), margin: UiRect::top(Val::Px(16.0)), ..default() }).id();
+    let resume = commands.spawn((card_button(UiRect::axes(Val::Px(36.0), Val::Px(14.0)), Surface::ButtonGo), look(green.clone(), Surface::ButtonGo), RaceButton::Resume, card_focus(0))).id();
+    let rsg = commands.spawn(glyph(Action::Back, 32.0)).id();
+    let rsl = commands.spawn((text(&f.title, 30.0, 800, cream(), "Resume"), shadow())).id();
+    commands.entity(resume).add_children(&[rsg, rsl]);
+    let pleave = commands.spawn((card_button(UiRect::axes(Val::Px(30.0), Val::Px(14.0)), Surface::ButtonDanger), look(orange.clone(), Surface::ButtonDanger), RaceButton::Leave, card_focus(1))).id();
+    let plt = commands.spawn((text(&f.title, 30.0, 800, cream(), "Leave race"), shadow())).id();
+    commands.entity(pleave).add_child(plt);
+    commands.entity(pbuttons).add_children(&[resume, pleave]);
+    commands.entity(pcard).add_children(&[pt, pbuttons]);
+    commands.entity(pause_overlay).add_child(pcard);
+    commands.entity(root).add_child(pause_overlay);
 
     commands.insert_resource(Toast::default());
 }

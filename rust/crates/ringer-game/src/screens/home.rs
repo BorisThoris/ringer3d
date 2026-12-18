@@ -84,7 +84,12 @@ fn build(mut ui: UiKit, entries: Res<HomeEntries>, tower: Res<crate::tower::Towe
     }
     cards.sort_by_key(|(e, _)| e.order);
     let list = ui.col(root, 12.0);
-    ui.commands.entity(list).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), width: Val::Px(470.0), ..default() });
+    // Seven cards are taller than a 720 px window: the list scrolls (focus scrolls it to the
+    // focused card) instead of running off the top and bottom edges.
+    ui.commands.entity(list).insert((
+        Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), width: Val::Px(470.0), max_height: Val::Percent(100.0), overflow: Overflow::scroll_y(), ..default() },
+        ScrollPosition::default(),
+    ));
     for (e, sub) in cards {
         let icon = icons.marble(e.icon, &mut images);
         ui.card(list, Some(icon), e.title, &sub, &format!("home:{}", e.id));

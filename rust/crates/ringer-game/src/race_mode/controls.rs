@@ -1,8 +1,9 @@
 //! Race controls, read once a frame into [`LiveControls`] (the tick takes one input a tick):
-//! - keyboard: A/D or arrows steer, W/Up push, S/Down brake, Space jump, R respawn, Enter race
-//!   again (results), Esc leave;
+//! - keyboard: A/D or arrows steer, W/Up push, S/Down brake, Space jump, R respawn, Esc pause
+//!   (pause.rs), Enter race again and Esc leave (results);
 //! - gamepad: left stick steers (forward/back push/brake), right/left trigger push/brake, A jump,
-//!   X or Y respawn, A/Start race again, B leave (needs Bevy's gilrs backend in the build);
+//!   X or Y respawn, Start pause, A/Start race again and B leave (results) (needs Bevy's gilrs
+//!   backend in the build);
 //! - touch (multi-touch): a stick on the left half (drag to steer, held = push, pull down =
 //!   brake), the jump button, the respawn button, the results buttons;
 //! - mouse: the on-screen buttons;
@@ -26,6 +27,7 @@ use bevy::{
 };
 
 use super::core::{LeaveRace, LiveControls, RaceAgain, RacePhase, RaceRun, RaceSet};
+use super::pause::{PauseRace, RacePause};
 use super::view::RaceCam;
 
 /// An on-screen button (hud.rs draws them; this hit-tests them).
@@ -33,6 +35,10 @@ use super::view::RaceCam;
 pub enum RaceButton {
     Jump,
     Respawn,
+    /// The HUD's Pause: opens the pause card (pause.rs).
+    Pause,
+    /// The pause card's Resume.
+    Resume,
     RaceAgain,
     Leave,
 }
@@ -61,9 +67,12 @@ pub struct RaceIntent {
     pub jump: bool,
     pub jump_pressed: bool,
     pub respawn_pressed: bool,
-    /// Results card: race again / leave.
+    /// Results card: race again / leave (leave also from the pause card).
     pub again: bool,
     pub leave: bool,
+    /// Open the pause card (during the countdown or the race) / close it.
+    pub pause: bool,
+    pub resume: bool,
 }
 
 impl RaceIntent {
@@ -78,6 +87,8 @@ impl RaceIntent {
         self.respawn_pressed |= o.respawn_pressed;
         self.again |= o.again;
         self.leave |= o.leave;
+        self.pause |= o.pause;
+        self.resume |= o.resume;
     }
 }
 
@@ -113,7 +124,8 @@ pub struct RaceControlsPlugin;
 
 impl Plugin for RaceControlsPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TouchUi>().init_resource::<RaceActions>().add_systems(Update, read_devices.in_set(RaceSet::Input));
+        // Pause requests go out from here (pause.rs answers them when its plugin is in the app).
+        app.init_resource::<TouchUi>().init_resource::<RaceActions>().init_resource::<RacePause>().add_message::<PauseRace>().add_systems(Update, read_devices.in_set(RaceSet::Input));
     }
 }
 
@@ -140,6 +152,7 @@ fn read_devices(
     mut live: ResMut<LiveControls>,
     mut again: MessageWriter<RaceAgain>,
     mut leave: MessageWriter<LeaveRace>,
+    (mut pause, paused): (MessageWriter<PauseRace>, Res<RacePause>),
 ) {
     let Some(run) = run else {
         touches.clear();
@@ -158,6 +171,8 @@ fn read_devices(
     let press = |b: RaceButton, i: &mut RaceIntent| match b {
         RaceButton::Jump => i.jump_pressed = true,
         RaceButton::Respawn => i.respawn_pressed = true,
+        RaceButton::Pause => i.pause = true,
+        RaceButton::Resume => i.resume = true,
         RaceButton::RaceAgain => i.again = true,
         RaceButton::Leave => i.leave = true,
     };
@@ -177,7 +192,10 @@ fn read_devices(
         i.jump_pressed = k.just_pressed(KeyCode::Space);
         i.respawn_pressed = k.just_pressed(KeyCode::KeyR);
         i.again = k.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter]);
-        i.leave = k.just_pressed(KeyCode::Escape);
+        // Esc pauses a race (the card's Leave leaves) and leaves the results; with the pause
+        // card up the focus layer's Back resumes.
+        i.leave = finished && k.just_pressed(KeyCode::Escape);
+        i.pause = !finished && !paused.open && k.just_pressed(KeyCode::Escape);
         all.merge(&i);
     }
 
@@ -196,6 +214,7 @@ fn read_devices(
         };
         i.again = finished && (g.just_pressed(GamepadButton::South) || g.just_pressed(GamepadButton::Start));
         i.leave = finished && g.just_pressed(GamepadButton::East);
+        i.pause = !finished && !paused.open && g.just_pressed(GamepadButton::Start);
         all.merge(&i);
     }
 
@@ -259,5 +278,11 @@ fn read_devices(
     }
     if all.leave {
         leave.write(LeaveRace);
+    }
+    if all.pause && !finished {
+        pause.write(PauseRace(true));
+    }
+    if all.resume {
+        pause.write(PauseRace(false));
     }
 }

@@ -351,7 +351,7 @@ impl UiKit<'_, '_> {
 
     /// A big menu card: icon, title, sub-line (the home screen's cards, list rows).
     pub fn card(&mut self, parent: Entity, icon: Option<Handle<Image>>, title: &str, sub: &str, action: &str) -> Entity {
-        let node = Node { padding: UiRect::new(Val::Px(22.0), Val::Px(28.0), Val::Px(14.0), Val::Px(18.0)), column_gap: Val::Px(16.0), align_items: AlignItems::Center, ..default() };
+        let node = Node { padding: UiRect::new(Val::Px(22.0), Val::Px(28.0), Val::Px(14.0), Val::Px(18.0)), column_gap: Val::Px(16.0), align_items: AlignItems::Center, flex_shrink: 0.0, ..default() };
         let s = if self.theme.skinned() { Surface::Strip } else { Surface::Panel };
         let c = self.widget(parent, s, node, Widget { kind: WidgetKind::Button, action: action.into() });
         if let Some(i) = icon {

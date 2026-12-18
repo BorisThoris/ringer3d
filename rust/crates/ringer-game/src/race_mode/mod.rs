@@ -23,6 +23,7 @@ pub mod controls;
 pub mod core;
 pub mod course;
 pub mod hud;
+pub mod pause;
 pub mod signs;
 pub mod store;
 pub mod view;
@@ -71,7 +72,7 @@ impl Plugin for RaceModePlugin {
         if !app.world().contains_resource::<FxClock>() {
             app.insert_resource(FxClock { t: 0.0, fixed: false });
         }
-        app.add_plugins((RaceCorePlugin, view::RaceViewPlugin, controls::RaceControlsPlugin, hud::RaceHudPlugin, audio::RaceAudioPlugin));
+        app.add_plugins((RaceCorePlugin, view::RaceViewPlugin, controls::RaceControlsPlugin, hud::RaceHudPlugin, audio::RaceAudioPlugin, pause::RacePausePlugin));
         if self.autoplay {
             app.add_plugins(autoplay::RaceAutoplayPlugin);
         }
