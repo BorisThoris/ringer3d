@@ -136,13 +136,16 @@ struct Tour {
     shot_frames: u32,
     waited: f32,
     step_t: f32,
+    /// Pipelines compiling and when that count last changed (Field steps wait while it moves).
+    pipes: usize,
+    pipes_t: f32,
 }
 
 pub struct TourPlugin;
 
 impl Plugin for TourPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0, waited: 0.0, step_t: 0.0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
+        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0, waited: 0.0, step_t: 0.0, pipes: 0, pipes_t: 0.0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
     }
 }
 
@@ -170,8 +173,16 @@ fn run_tour(
     // A step that never completes (a minute of real time, or 20k frames) is a failure worth
     // seeing, not a hang.
     // (Waiting for the person's turn can take the bot several capturing shots: longer.)
+    // A field compiling its pipelines (a slow first compile, DX12) is waited out while the count
+    // still moves, up to ten minutes.
+    let pipes = table.as_ref().map(|t| t.waiting).unwrap_or(0);
+    if pipes != tour.pipes {
+        tour.pipes = pipes;
+        tour.pipes_t = tour.step_t;
+    }
+    let compiling = matches!(step, Step::Field) && tour.step_t - tour.pipes_t < 60.0 && tour.step_t < 600.0;
     let limit = if matches!(step, Step::Shoot | Step::RaceDone) { 240.0 } else { 60.0 };
-    if tour.step_t > limit || tour.since > 20_000 {
+    if (tour.step_t > limit && !compiling) || (tour.since > 20_000 && !compiling) {
         error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
         exit.write(AppExit::error());
         tour.at = usize::MAX;

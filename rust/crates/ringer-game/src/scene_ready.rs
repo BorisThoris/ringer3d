@@ -4,13 +4,17 @@
 //! colour. [`SceneReady`] says when the field for the session's arena is built and no pipeline
 //! has been compiling for a few frames; until then
 //!
-//! - a loading cover hides the empty frames (at start only: later fields reuse the pipelines),
+//! - a loading cover hides the empty frames: from boot until the first table is drawn, and again
+//!   whenever a later field keeps compiling for more than [`COVER_DELAY_S`] (a new arena's
+//!   pipelines; a quick one never flashes it),
 //! - the session is held paused (the shell folds this into its own pause), so no turn runs and
 //!   no shot is taken against a table nobody can see, and the autoplays wait too.
 //!
 //! Holding only delays: the match is a pure function of its shots, it never reads the clock.
-//! A pipeline that never finishes (a driver that rejects one) can't hold the game forever: the
-//! gate opens anyway after [`MAX_WAIT_S`] and says so in the log.
+//! A slow first compile (DX12's FXC took over a minute for the first batch) is waited out as
+//! long as pipelines keep finishing; a pipeline that never finishes (a driver that rejects one)
+//! can't hold the game forever: the gate opens after [`MAX_WAIT_S`] with no progress and says so
+//! in the log.
 
 use bevy::{
     prelude::*,
@@ -23,8 +27,11 @@ use crate::view::SceneAssets;
 
 /// Frames with nothing compiling before the table counts as drawn.
 pub const CALM_FRAMES: u32 = 3;
-/// The gate opens after this long (real seconds) from the field build whatever the pipelines say.
-pub const MAX_WAIT_S: f64 = 20.0;
+/// The gate opens after this long (real seconds) without a pipeline finishing, whatever the
+/// pipelines say.
+pub const MAX_WAIT_S: f64 = 45.0;
+/// A later field shows the loading cover once it has been compiling this long.
+pub const COVER_DELAY_S: f64 = 0.4;
 
 #[derive(Resource, Debug, Default)]
 pub struct SceneReady {
@@ -37,6 +44,9 @@ pub struct SceneReady {
     /// Which field build (`SceneAssets::ver`) the gate is about, and when it was first seen.
     ver: Option<u32>,
     since: f64,
+    /// When `waiting` last went down (or the field was first seen): the stall clock.
+    progress_at: f64,
+    last_waiting: usize,
     calm: u32,
     /// Pipelines that were waiting at the build (for the log).
     peak: usize,
@@ -48,6 +58,12 @@ impl SceneReady {
     /// Shorthand for systems that take it as an `Option<Res<_>>` (absent = always ready).
     pub fn is_ready(r: Option<&SceneReady>) -> bool {
         r.is_none_or(|r| r.ready)
+    }
+
+    /// The loading cover is up: until the first table is drawn, and while a later field has been
+    /// compiling for more than [`COVER_DELAY_S`].
+    pub fn covered(&self, now: f64) -> bool {
+        !self.ever || (!self.ready && self.ver.is_some() && now - self.since > COVER_DELAY_S)
     }
 }
 
@@ -100,6 +116,8 @@ pub fn step(r: &mut SceneReady, field: Option<u32>, now: f64) -> bool {
         // A new field: wait for it (from scratch).
         r.ver = Some(ver);
         r.since = now;
+        r.progress_at = now;
+        r.last_waiting = r.waiting;
         r.calm = 0;
         r.peak = 0;
         r.ready = false;
@@ -110,12 +128,17 @@ pub fn step(r: &mut SceneReady, field: Option<u32>, now: f64) -> bool {
     }
     r.peak = r.peak.max(r.waiting);
     r.calm = if r.waiting == 0 { r.calm + 1 } else { 0 };
-    let timed_out = now - r.since > MAX_WAIT_S;
+    // Progress: a pipeline finished. (More queued is not progress: a stuck one keeps the count.)
+    if r.waiting < r.last_waiting {
+        r.progress_at = now;
+    }
+    r.last_waiting = r.waiting;
+    let timed_out = now - r.progress_at > MAX_WAIT_S;
     if r.calm >= CALM_FRAMES || timed_out {
         r.ready = true;
         r.ever = true;
         if timed_out && r.calm < CALM_FRAMES {
-            warn!("ringer: table shown after {:.1} s with {} pipelines still compiling", now - r.since, r.waiting);
+            warn!("ringer: table shown after {:.1} s with {} pipelines still compiling (none finished for {MAX_WAIT_S} s)", now - r.since, r.waiting);
         } else {
             info!("ringer: table ready {:.2} s after the field build ({} pipelines were compiling)", now - r.since, r.peak);
         }
@@ -163,10 +186,11 @@ fn spawn_cover(mut commands: Commands, skin: Option<Res<crate::skin::Skin>>) {
         .with_child((Text::new("Setting up the table..."), font, TextColor(Color::srgb_u8(0xff, 0xf4, 0xdf))));
 }
 
-fn cover(mut commands: Commands, r: Res<SceneReady>, q: Query<Entity, With<LoadingCover>>) {
-    if r.ever {
-        for e in &q {
-            commands.entity(e).despawn();
+fn cover(r: Res<SceneReady>, time: Res<Time<Real>>, mut q: Query<&mut Visibility, With<LoadingCover>>) {
+    let want = if r.covered(time.elapsed_secs_f64()) { Visibility::Inherited } else { Visibility::Hidden };
+    for mut v in &mut q {
+        if *v != want {
+            *v = want;
         }
     }
 }
@@ -211,6 +235,50 @@ mod tests {
         assert!(!r.ready);
         step(&mut r, Some(1), MAX_WAIT_S + 0.5);
         assert!(r.ready);
+    }
+
+    #[test]
+    fn a_slow_compile_that_keeps_finishing_pipelines_is_waited_out() {
+        // DX12 on first run: 23 pipelines over ~75 s, one finishing every few seconds.
+        let mut r = SceneReady { waiting: 23, ..default() };
+        step(&mut r, Some(1), 0.0);
+        let mut t = 0.0;
+        while r.waiting > 0 {
+            t += 3.3;
+            r.waiting -= 1;
+            step(&mut r, Some(1), t);
+            if r.waiting > 0 {
+                assert!(!r.ready, "shown at {t:.1} s with {} still compiling", r.waiting);
+            }
+        }
+        assert!(t > MAX_WAIT_S);
+        for i in 0..CALM_FRAMES {
+            step(&mut r, Some(1), t + 0.1 * (i + 1) as f64);
+        }
+        assert!(r.ready);
+    }
+
+    #[test]
+    fn the_cover_shows_at_boot_and_for_a_slow_later_field_only() {
+        let mut r = SceneReady::default();
+        assert!(r.covered(0.0), "boot");
+        r.waiting = 4;
+        step(&mut r, Some(1), 0.0);
+        r.waiting = 0;
+        for i in 0..CALM_FRAMES {
+            step(&mut r, Some(1), 1.0 + i as f64 * 0.1);
+        }
+        assert!(r.ready && !r.covered(2.0));
+        // A later field: no cover for a quick compile, the cover once it drags on.
+        r.waiting = 2;
+        step(&mut r, Some(2), 3.0);
+        assert!(!r.covered(3.0 + COVER_DELAY_S * 0.5));
+        assert!(r.covered(3.0 + COVER_DELAY_S + 0.1));
+        r.waiting = 0;
+        for i in 0..CALM_FRAMES {
+            step(&mut r, Some(2), 4.0 + i as f64 * 0.1);
+        }
+        assert!(!r.covered(5.0));
     }
 
     #[test]
