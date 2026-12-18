@@ -703,7 +703,7 @@ fn results_up(run: &RaceRun) -> bool {
 fn ghost_tags(
     run: Option<Res<RaceRun>>,
     cams: Query<(&Camera, &GlobalTransform), With<RaceCam>>,
-    ghosts: Query<(&GhostView, &Transform)>,
+    ghosts: Query<(&GhostView, &Transform, &Visibility), Without<GhostTag>>,
     mut tags: Query<(&GhostTag, &mut Node, &mut Visibility, &mut Text, &mut TextColor)>,
 ) {
     let Some(run) = run else { return };
@@ -717,7 +717,8 @@ fn ghost_tags(
                 color.0 = if g.best { Color::WHITE } else { Color::srgb_u8(0xff, 0x8a, 0x8a) };
             }
         }
-        let Some((_, tf)) = ghosts.iter().find(|(g, _)| g.0 == tag.0) else {
+        // No tag for a ghost that is hidden (finished, or faded out in front of the camera).
+        let Some((_, tf, _)) = ghosts.iter().find(|(g, _, gv)| g.0 == tag.0 && **gv != Visibility::Hidden) else {
             set_vis(&mut v, false);
             continue;
         };

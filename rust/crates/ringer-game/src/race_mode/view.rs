@@ -351,10 +351,10 @@ fn per_run(
     for (i, g) in run.ghosts.iter().enumerate() {
         let col = Look::for_id(&g.marble).ui;
         let c = Color::srgb_u8((col >> 16) as u8, (col >> 8) as u8, col as u8);
-        let body = mats.add(StandardMaterial { base_color: c.with_alpha(0.42), perceptual_roughness: 0.2, reflectance: 0.5, alpha_mode: AlphaMode::Blend, ..default() });
-        let line = mats.add(StandardMaterial { base_color: ink_color().with_alpha(0.35), unlit: true, alpha_mode: AlphaMode::Blend, cull_mode: Some(Face::Front), ..default() });
+        let body = mats.add(StandardMaterial { base_color: c.with_alpha(GHOST_ALPHA), perceptual_roughness: 0.2, reflectance: 0.5, alpha_mode: AlphaMode::Blend, ..default() });
+        let line = mats.add(StandardMaterial { base_color: ink_color().with_alpha(GHOST_LINE_ALPHA), unlit: true, alpha_mode: AlphaMode::Blend, cull_mode: Some(Face::Front), ..default() });
         commands
-            .spawn((Transform::from_translation(g.cur), Visibility::default(), GhostView(i), PerRun, RaceEntity))
+            .spawn((Transform::from_translation(g.cur), Visibility::default(), GhostView(i), GhostMats { body: body.clone(), line: line.clone(), fade: 1.0 }, PerRun, RaceEntity))
             .with_children(|p| {
                 p.spawn((Mesh3d(scene.kit.hull.clone()), MeshMaterial3d(body), Transform::from_scale(Vec3::splat(r)), NotShadowCaster));
                 p.spawn((Mesh3d(scene.kit.hull.clone()), MeshMaterial3d(line), Transform::from_scale(Vec3::splat(r * 1.12)), NotShadowCaster));
@@ -373,6 +373,28 @@ fn per_run(
     }
 }
 
+const GHOST_ALPHA: f32 = 0.42;
+const GHOST_LINE_ALPHA: f32 = 0.35;
+/// A ghost this close to the camera (studs) is gone, from here to `GHOST_CLEAR` it fades in: at
+/// the start (the ghosts sit on your spot, the camera just behind) and whenever one passes
+/// between the camera and your marble it would fill the view.
+pub const GHOST_GONE: f32 = 7.0;
+pub const GHOST_CLEAR: f32 = 15.0;
+
+/// A ghost's opacity factor at `dist` from the camera.
+pub fn ghost_fade(dist: f32) -> f32 {
+    let k = ((dist - GHOST_GONE) / (GHOST_CLEAR - GHOST_GONE)).clamp(0.0, 1.0);
+    k * k * (3.0 - 2.0 * k)
+}
+
+/// A ghost's materials (its own pair) and the fade they were last set to.
+#[derive(Component)]
+pub struct GhostMats {
+    body: Handle<StandardMaterial>,
+    line: Handle<StandardMaterial>,
+    fade: f32,
+}
+
 /// Marble, ghosts and camera follow the run (interpolated between ticks).
 #[allow(clippy::type_complexity)]
 fn follow(
@@ -381,12 +403,15 @@ fn follow(
     time: Res<Time>,
     clock: Option<Res<FxClock>>,
     mut marble: Query<(&mut Transform, &mut RaceMarble), (Without<GhostView>, Without<RaceCam>, Without<SkyDome>)>,
-    mut ghosts: Query<(&GhostView, &mut Transform, &mut Visibility), (Without<RaceMarble>, Without<RaceCam>, Without<SkyDome>)>,
+    mut ghosts: Query<(&GhostView, &mut Transform, &mut Visibility, Option<&mut GhostMats>), (Without<RaceMarble>, Without<RaceCam>, Without<SkyDome>)>,
     mut cams: Query<(&mut Transform, &mut Projection), (With<RaceCam>, Without<SkyDome>)>,
     mut dome: Query<&mut Transform, (With<SkyDome>, Without<RaceCam>, Without<RaceMarble>, Without<GhostView>)>,
     mut marble_mats: ResMut<Assets<MarbleMaterial>>,
+    mut std_mats: ResMut<Assets<StandardMaterial>>,
 ) {
     let (Some(run), Some(mut scene)) = (run, scene) else { return };
+    // Last frame's camera (it moves a little a frame): enough to fade a ghost in its face.
+    let cam_at = cams.iter().next().map(|(t, _)| t.translation);
     let dt = time.delta_secs().min(0.1);
     let alpha = run.alpha();
     let pos = run.render_pos();
@@ -421,13 +446,25 @@ fn follow(
             u.shape.w = clock.map(|c| c.t).unwrap_or(0.0);
         }
     }
-    for (gv, mut tf, mut vis) in &mut ghosts {
+    for (gv, mut tf, mut vis, gm) in &mut ghosts {
         let Some(g) = run.ghosts.get(gv.0) else { continue };
-        let want = if g.p.st.finished { Visibility::Hidden } else { Visibility::Inherited };
+        tf.translation = g.prev.lerp(g.cur, alpha) + g.offset;
+        let fade = cam_at.map(|c| ghost_fade(c.distance(tf.translation))).unwrap_or(1.0);
+        let want = if g.p.st.finished || fade <= 0.01 { Visibility::Hidden } else { Visibility::Inherited };
         if *vis != want {
             *vis = want;
         }
-        tf.translation = g.prev.lerp(g.cur, alpha) + g.offset;
+        if let Some(mut gm) = gm {
+            if (gm.fade - fade).abs() > 0.02 {
+                gm.fade = fade;
+                if let Some(mut m) = std_mats.get_mut(&gm.body) {
+                    m.base_color = m.base_color.with_alpha(GHOST_ALPHA * fade);
+                }
+                if let Some(mut m) = std_mats.get_mut(&gm.line) {
+                    m.base_color = m.base_color.with_alpha(GHOST_LINE_ALPHA * fade);
+                }
+            }
+        }
     }
     // The chase camera: behind and above, wider and further back with speed.
     let Ok((mut cam, mut proj)) = cams.single_mut() else { return };
@@ -471,5 +508,20 @@ fn spin_stars(run: Option<Res<RaceRun>>, time: Res<Time>, mut stars: Query<(&Sta
             *vis = want;
         }
         tf.rotation = Quat::from_rotation_y(t * 2.2 + s.0 as f32 * 0.7);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ghost_in_the_camera_face_fades_out() {
+        assert_eq!(ghost_fade(0.0), 0.0);
+        assert_eq!(ghost_fade(GHOST_GONE), 0.0);
+        assert!(ghost_fade((GHOST_GONE + GHOST_CLEAR) * 0.5) > 0.3 && ghost_fade((GHOST_GONE + GHOST_CLEAR) * 0.5) < 0.7);
+        assert_eq!(ghost_fade(GHOST_CLEAR), 1.0);
+        // Your marble sits ~19 studs from the chase camera: a ghost level with you is solid.
+        assert_eq!(ghost_fade(19.0), 1.0);
     }
 }

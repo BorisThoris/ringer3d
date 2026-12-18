@@ -132,8 +132,9 @@ fn events(
                 trauma.add(0.3);
                 ring(&mut commands, &art, &mut mats, p, if mine { rgb(0xffd23f) } else { rgb(0xff7a7a) }, 1.4, now);
                 if let Some((c, gt)) = cam {
-                    if let Ok(sp) = c.world_to_viewport(gt, p + Vec3::Y * 0.3) {
-                        let word = if mine { "+1" } else { "+1 THEM" };
+                    let word = if mine { "+1" } else { "+1 THEM" };
+                    let placed = c.world_to_viewport(gt, p + Vec3::Y * 0.3).ok().zip(c.logical_viewport_size()).map(|(sp, view)| word_at(sp, view, word, 44.0));
+                    if let Some(sp) = placed {
                         commands.spawn((
                             abs(Some(sp.x - 30.0), Some(sp.y - 40.0), None, None),
                             text(&theme, word, 44.0, true, if mine { rgb(0xffd23f) } else { rgb(0xff9a9a) }),
@@ -149,6 +150,16 @@ fn events(
             _ => {}
         }
     }
+}
+
+/// Where a capture's word pops: over the capture point, kept whole on screen (a marble knocked
+/// out past the view's edge still gets its "+1 THEM", at the edge, never a stray letter). The
+/// word's node sits at `x - 30` and rises 110 px from `y - 40` (animate).
+pub fn word_at(sp: Vec2, view: Vec2, word: &str, size: f32) -> Vec2 {
+    let w = word.chars().count() as f32 * size * 0.62;
+    let x = sp.x.clamp(30.0 + 8.0, (view.x - w + 30.0 - 8.0).max(38.0));
+    let y = sp.y.clamp(118.0, (view.y - 20.0).max(118.0));
+    Vec2::new(x, y)
 }
 
 fn ring(commands: &mut Commands, art: &JuiceArt, mats: &mut Assets<StandardMaterial>, p: Vec3, col: Color, to: f32, now: f32) {
@@ -254,6 +265,22 @@ fn shake(time: Res<Time>, mut tr: ResMut<Trauma>, mut cams: Query<&mut Transform
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capture_words_stay_on_screen() {
+        let view = Vec2::new(1280.0, 800.0);
+        let size = 44.0;
+        let word = "+1 THEM";
+        let w = word.chars().count() as f32 * size * 0.62;
+        for sp in [Vec2::new(-150.0, 500.0), Vec2::new(1500.0, 500.0), Vec2::new(640.0, -90.0), Vec2::new(640.0, 900.0), Vec2::new(640.0, 400.0)] {
+            let p = word_at(sp, view, word, size);
+            let (left, top) = (p.x - 30.0, p.y - 40.0);
+            assert!(left >= 0.0 && left + w <= view.x, "{sp:?} -> left {left}");
+            assert!(top - 70.0 >= 0.0 && top + size <= view.y, "{sp:?} -> top {top}");
+        }
+        // On screen it stays where the capture was.
+        assert_eq!(word_at(Vec2::new(640.0, 400.0), view, word, size), Vec2::new(640.0, 400.0));
+    }
 
     #[test]
     fn trauma_and_calls() {
