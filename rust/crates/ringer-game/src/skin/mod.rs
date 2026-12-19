@@ -155,9 +155,12 @@ impl Surface {
     /// The tint a kind of button gets over the gel (white = as drawn).
     pub fn tint(self) -> Color {
         match self {
-            Surface::ButtonQuiet => Color::srgb(0.62, 0.66, 0.78),
-            Surface::ButtonDanger => Color::srgb(1.0, 0.42, 0.38),
-            Surface::ButtonGo => Color::srgb(0.55, 1.0, 0.55),
+            // The title's letters: R for the main button, e for quiet, n for go.
+            Surface::Button => crate::ui::rgb(crate::ui::HUES[0]),
+            Surface::ButtonQuiet => crate::ui::rgb(crate::ui::HUES[4]),
+            Surface::ButtonDanger => crate::ui::rgb(0xff3b5c),
+            Surface::ButtonGo => crate::ui::rgb(crate::ui::HUES[2]),
+            Surface::Selected => crate::ui::rgb(crate::ui::HUES[1]),
             _ => Color::WHITE,
         }
     }
@@ -165,13 +168,13 @@ impl Surface {
     pub fn padding(self) -> UiRect {
         let px = |l: f32, r: f32, t: f32, b: f32| UiRect::new(Val::Px(l), Val::Px(r), Val::Px(t), Val::Px(b));
         match self {
-            Surface::Panel => px(52.0, 58.0, 58.0, 54.0),
-            Surface::Pod => px(56.0, 46.0, 76.0, 52.0),
-            Surface::Strip => px(26.0, 26.0, 16.0, 20.0),
-            Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo | Surface::Selected => px(30.0, 36.0, 9.0, 15.0),
-            Surface::Chip | Surface::ChipOn => px(26.0, 28.0, 6.0, 10.0),
-            Surface::Well => px(13.0, 15.0, 12.0, 16.0),
-            Surface::TitlePlate => px(42.0, 48.0, 11.0, 19.0),
+            Surface::Panel => px(28.0, 32.0, 48.0, 32.0),
+            Surface::Pod => px(32.0, 30.0, 48.0, 32.0),
+            Surface::Strip => px(26.0, 20.0, 12.0, 18.0),
+            Surface::Button | Surface::ButtonQuiet | Surface::ButtonDanger | Surface::ButtonGo | Surface::Selected => px(26.0, 30.0, 9.0, 15.0),
+            Surface::Chip | Surface::ChipOn => px(22.0, 24.0, 6.0, 9.0),
+            Surface::Well => px(9.0, 9.0, 9.0, 12.0),
+            Surface::TitlePlate => px(84.0, 30.0, 9.0, 15.0),
             _ => UiRect::ZERO,
         }
     }
@@ -440,7 +443,7 @@ impl Plugin for SkinPlugin {
 
 /// Decode a PNG into an sRGB texture for the renderer.
 pub fn decode_png(bytes: &[u8]) -> Image {
-    Image::from_buffer(bytes, ImageType::Extension("png"), CompressedImageFormats::NONE, true, ImageSampler::linear(), RenderAssetUsages::RENDER_WORLD).expect("skin atlas png")
+    Image::from_buffer(bytes, ImageType::Extension("png"), CompressedImageFormats::NONE, true, ImageSampler::nearest(), RenderAssetUsages::RENDER_WORLD).expect("skin atlas png")
 }
 
 fn scanline_tile() -> Image {

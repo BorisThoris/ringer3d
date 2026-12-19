@@ -9,11 +9,7 @@ use serde::Deserialize;
 pub const MANIFEST_JSON: &str = include_str!("../../assets/skin/skin.json");
 pub const MASK_PNG: &[u8] = include_bytes!("../../assets/skin/skin_mask.png");
 /// (colourway name, atlas PNG), in manifest order.
-pub const ATLASES: [(&str, &[u8]); 3] = [
-    ("chrome-blue", include_bytes!("../../assets/skin/atlas-chrome-blue.png")),
-    ("candy-orange", include_bytes!("../../assets/skin/atlas-candy-orange.png")),
-    ("carbon-lime", include_bytes!("../../assets/skin/atlas-carbon-lime.png")),
-];
+pub const ATLASES: [(&str, &[u8]); 1] = [("ringer", include_bytes!("../../assets/skin/atlas-ringer.png"))];
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct Manifest {

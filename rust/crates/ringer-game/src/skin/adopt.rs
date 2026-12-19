@@ -5,7 +5,7 @@
 
 use bevy::{platform::collections::HashMap, prelude::*, ui::widget::NodeImageMode};
 
-use super::{Role, Skin, SkinImage, SkinText, Surface};
+use super::{Skin, SkinImage, SkinText, Surface};
 use crate::art::INK;
 
 /// House images and the surface each stands for. Register handles when you make them.
@@ -97,45 +97,76 @@ fn is_ink(c: Color) -> bool {
     (a.red - i.red).abs() + (a.green - i.green).abs() + (a.blue - i.blue).abs() < 0.02
 }
 
-/// Ink text (any alpha) reads as the skin's light text where it sits on a skinned (dark)
-/// surface. The nearest ancestor that draws something decides: a skin piece (light text), a
-/// plain image such as a keycap glyph or icon (stays ink), or an opaque background (light
-/// text only on a dark one, so a gold pill keeps its ink).
+fn is_cream(c: Color) -> bool {
+    let a = c.to_srgba();
+    let i = crate::ui::rgb(crate::ui::CREAM).to_srgba();
+    (a.red - i.red).abs() + (a.green - i.green).abs() + (a.blue - i.blue).abs() < 0.02
+}
+
+/// What text sits on: the nearest ancestor that draws something decides.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Under {
+    /// The skin's paper pieces (panels, strips, tabs, chips).
+    Paper,
+    /// A dark skin piece (the ink title banner, grooves), a dark fill, or the bare field.
+    Dark,
+    /// A tinted button, a plain image (keycap glyph, icon) or a light fill.
+    Other,
+}
+
+fn piece_under(piece: &str) -> Under {
+    if matches!(piece, "title_plate" | "slider/track" | "toggle/off") {
+        Under::Dark
+    } else if piece.starts_with("button/") || piece.starts_with("nub/") || piece.starts_with("pad/") || piece == "toggle/on" || piece == "slider/fill" {
+        Under::Other
+    } else {
+        Under::Paper
+    }
+}
+
+/// The skin is ink on paper. Ink text (any alpha) turns cream over something dark (the bare
+/// field, the ink banner, a dark fill); cream title text that lands on paper turns ink and
+/// drops its shadow. Anything else keeps the colour it was given.
 #[allow(clippy::type_complexity)]
 pub fn ink_text(
-    skin: Res<Skin>,
+    mut commands: Commands,
     mut q: Query<(Entity, &mut TextColor), (Changed<TextColor>, Without<SkinText>)>,
     up: Query<&ChildOf>,
     looks: Query<(Option<&SkinImage>, Option<&ImageNode>, Option<&BackgroundColor>)>,
 ) {
-    let light = skin.colour(0, Role::Text);
+    let light = crate::ui::rgb(crate::ui::CREAM);
     for (e, mut c) in &mut q {
-        if !is_ink(c.0) {
+        let (ink, cream) = (is_ink(c.0), is_cream(c.0));
+        if !ink && !cream {
             continue;
         }
-        let mut dark = true;
+        let mut under = Under::Dark;
         let mut at = e;
         for _ in 0..6 {
             let Ok(p) = up.get(at) else { break };
             at = p.parent();
             let Ok((si, img, bg)) = looks.get(at) else { continue };
-            if si.is_some_and(|s| !s.piece.is_empty()) {
+            if let Some(s) = si.filter(|s| !s.piece.is_empty()) {
+                under = piece_under(&s.piece);
                 break;
             }
             if img.is_some() {
-                dark = false;
+                under = Under::Other;
                 break;
             }
             if let Some(b) = bg {
                 let l = b.0.to_srgba();
                 if l.alpha > 0.5 {
-                    dark = 0.299 * l.red + 0.587 * l.green + 0.114 * l.blue < 0.55;
+                    under = if 0.299 * l.red + 0.587 * l.green + 0.114 * l.blue < 0.55 { Under::Dark } else { Under::Other };
                     break;
                 }
             }
         }
-        if dark {
+        if ink && under == Under::Dark {
             c.0 = light.with_alpha(c.0.alpha());
+        } else if cream && under == Under::Paper {
+            c.0 = crate::ui::ink().with_alpha(c.0.alpha());
+            commands.entity(e).remove::<TextShadow>();
         }
     }
 }

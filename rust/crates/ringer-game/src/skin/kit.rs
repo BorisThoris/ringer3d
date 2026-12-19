@@ -264,7 +264,7 @@ impl SkinKit<'_, '_> {
     /// An LCD readout `chars` wide in the dot-matrix font (scale 0.75: 18x24 px cells, legible
     /// on a 1280x800 Deck screen; 0.5 is the floor).
     pub fn readout(&mut self, parent: Entity, text: &str, chars: usize) -> Entity {
-        self.readout_scaled(parent, text, chars, 0.75)
+        self.readout_scaled(parent, text, chars, 2.0 / 3.0)
     }
     pub fn readout_scaled(&mut self, parent: Entity, text: &str, chars: usize, scale: f32) -> Entity {
         let p = self.skin.piece("lcd").cloned().expect("lcd");
@@ -299,6 +299,7 @@ impl SkinKit<'_, '_> {
             .id();
         let bar = self.commands.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(0.0), right: Val::Px(0.0), height: Val::Px(7.0), top: Val::Px(0.0), ..default() }, BackgroundColor(Color::WHITE.with_alpha(0.07)), super::systems::RefreshBar)).id();
         self.commands.entity(scan).add_child(bar);
+        self.commands.entity(scan).insert(Visibility::Hidden);
         self.commands.entity(root).add_children(&[row, scan]);
         self.commands.entity(root).insert(SkinReadout { text: text.into(), scale, row, built: None });
         root

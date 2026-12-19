@@ -1,41 +1,46 @@
 #!/usr/bin/env python3
-"""Ringer 3D UI skin, drawn by script (no image generator, no downloaded art).
+"""Ringer 3D UI skin: pixel art in the title's style, drawn by script (no image generator,
+no downloaded art).
 
     python3 scripts/ui-skin/build.py [--out DIR] [--preview DIR]
 
-Draws the riced-out 2000s shell set (irregular chrome window frames with fins, notches,
-screws, grilles and LEDs; gel buttons; an LCD bezel and a dot-matrix font; slider, toggle,
-tab, window nubs, cursor, focus brackets and controller button glyphs) once per colourway,
-packs them into one atlas per colourway (same layout for all of them) and writes:
+The look comes from the "Ringer" wordmark: six flat marble hues (one per letter), chunky
+shapes, a heavy ink outline and a hard ink drop shadow down-right. Every piece is drawn on a
+coarse art grid with hard edges (no anti-aliasing) and blown up PX times with nearest
+neighbour, so the pixels stay visible and crisp (the game samples the atlas nearest too):
 
-    <out>/atlas-<colourway>.png   RGBA, straight alpha, colour bled into transparent texels
-    <out>/skin_mask.png           8-bit coverage of each piece's body (no shadow or glow):
-                                  the alpha-mask hit test reads it
-    <out>/skin.json               rects, 9-slice insets, face/focus insets, the font, colourways
+    panels      cream paper, ink outline, a lit top edge, a darker lip, and the six-marble
+                signature (one dot per title hue, the "g" dot dipping) in the corner
+    buttons     neutral blocks the game tints per kind (the title hues): lit top row, lip,
+                press drops the block onto its shadow
+    widgets     tabs, slider, toggle, window nubs, cursor, focus brackets, controller glyphs
+    font        a 5x7 pixel font with an ink outline and shadow (white, tinted by the game)
+    logo        the wordmark itself redrawn in pixels from the title face, one hue per letter
 
-Default out: rust/crates/ringer-game/assets/skin. Every piece is drawn at SS x supersampling
-from signed distance fields and box-filtered down. Deterministic: seeded noise, no metadata.
-`--preview DIR` also writes a contact sheet (each piece stretched with the same 9-slice maths
-the game uses) and a 1280x800 mock per colourway. Needs numpy and Pillow; run it in WSL.
+Writes, to <out> (default rust/crates/ringer-game/assets/skin):
+
+    atlas-<colourway>.png   RGBA, straight alpha
+    skin_mask.png           8-bit coverage of each piece's body (no shadow): the hit test reads it
+    skin.json               rects, 9-slice insets, face/focus insets, the font, colourways
+
+`--preview DIR` also writes a contact sheet and a 1280x800 mock. Needs numpy and Pillow.
+Deterministic: no randomness, no metadata.
 """
-import argparse, hashlib, json, math, os
+import argparse, hashlib, json, os
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT_DEFAULT = os.path.join(REPO, 'rust', 'crates', 'ringer-game', 'assets', 'skin')
 FONT_TTF = os.path.join(REPO, 'rust', 'crates', 'ringer-game', 'assets', 'fonts', 'BricolageGrotesque.ttf')
 
-SS = 4                 # supersampling
+PX = 3                 # output pixels per art pixel
 ATLAS_W = 1024         # atlas width (height grows to fit, power of two, <= 2048)
-PAD = 3                # transparent gutter between pieces (bled colour)
-SHADOW = (5.0, 7.0)    # the hard drop shadow offset (px)
-SHADOW_A = 0.55
-ONLY = []
+PAD = 3                # transparent gutter between pieces
 
-# ---- colourways --------------------------------------------------------------------------------------------------
+# ---- palette (the title's; shared with src/screens/home.rs and src/ui/mod.rs) -------------------------------------
 
 
 def hexc(h):
@@ -43,808 +48,385 @@ def hexc(h):
     return np.array([int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)], np.float32)
 
 
+INK = hexc('17121f')
+INK2 = hexc('2a2236')
+CREAM = hexc('fff4df')
+PAPER_LIP = hexc('e9d3ad')
+PAPER_DOT = hexc('f3e2c2')
+WHITE = np.array([1.0, 1.0, 1.0], np.float32)
+# The wordmark's letters, in order: R i n g e r.
+HUES = [hexc('ff5a2a'), hexc('ffd23f'), hexc('14c06c'), hexc('1a7cff'), hexc('8b5cff'), hexc('00d8ff')]
+RED, SUN, GREEN, BLUE, PURPLE, CYAN = HUES
+DANGER = hexc('ff3b5c')
+
+
+def lite(c, t=0.42):
+    return c + (WHITE - c) * t
+
+
+def dark(c, t=0.32):
+    return c + (INK - c) * t
+
+
+def grey(v):
+    return np.array([v, v, v], np.float32)
+
+
+# One colourway: the game no longer switches palettes; text is ink on paper.
 COLOURWAYS = [
-    dict(name='chrome-blue', metal=hexc('d8e6ff'), metal_lo=hexc('1a2440'), accent=hexc('1f7bff'), accent2=hexc('00e0ff'),
-         glass=hexc('0b1834'), glass2=hexc('1d3b78'), lcd=hexc('8af6ff'), lcd_bg=hexc('031319'), led=hexc('34f0ff'),
-         text=hexc('f2f8ff'), text_dark=hexc('0b1330'), carbon=False),
-    dict(name='candy-orange', metal=hexc('ffe9cf'), metal_lo=hexc('3a1a08'), accent=hexc('ff5a00'), accent2=hexc('ffc400'),
-         glass=hexc('2a0f06'), glass2=hexc('6a2208'), lcd=hexc('ffb43a'), lcd_bg=hexc('170900'), led=hexc('ff9a1a'),
-         text=hexc('fff4e6'), text_dark=hexc('2a1004'), carbon=False),
-    dict(name='carbon-lime', metal=hexc('a9b2ba'), metal_lo=hexc('0e1114'), accent=hexc('8cff00'), accent2=hexc('e8ff3a'),
-         glass=hexc('0d1110'), glass2=hexc('1e2a20'), lcd=hexc('b8ff4a'), lcd_bg=hexc('061003'), led=hexc('a8ff1a'),
-         text=hexc('efffe0'), text_dark=hexc('0c1404'), carbon=True),
+    dict(name='ringer', lcd=INK, lcd_bg=CREAM, accent=RED, accent2=SUN, text=INK, text_dark=INK, led=GREEN, glass=INK2),
 ]
 
-WHITE = np.array([1.0, 1.0, 1.0], np.float32)
-BLACK = np.array([0.0, 0.0, 0.0], np.float32)
-
-# ---- canvas ------------------------------------------------------------------------------------------------------
+# ---- the art grid ------------------------------------------------------------------------------------------------
 
 
-class Canvas:
-    """A piece canvas sampled at SS x (premultiplied inside). Coordinates are output pixels."""
+class Px:
+    """An art-pixel canvas: hard-edged RGBA (no partial alpha) plus a body mask."""
 
     def __init__(self, w, h):
         self.w, self.h = w, h
-        ys, xs = np.mgrid[0:h * SS, 0:w * SS].astype(np.float32)
-        self.x = (xs + 0.5) / SS
-        self.y = (ys + 0.5) / SS
-        self.rgb = np.zeros((h * SS, w * SS, 3), np.float32)
-        self.a = np.zeros((h * SS, w * SS), np.float32)
-        self.body = np.zeros((h * SS, w * SS), np.float32)
+        self.rgba = np.zeros((h, w, 4), np.float32)
+        self.body = np.zeros((h, w), bool)
+        self.yy, self.xx = np.mgrid[0:h, 0:w]
 
-    def cov(self, d):
-        return np.clip(0.5 - d * SS, 0.0, 1.0)
-
-    def paint_cov(self, cov, color, body=False):
-        color = np.asarray(color, np.float32)
-        c = color[None, None, :] if color.ndim == 1 else color
-        a = cov[..., None]
-        self.rgb = c * a + self.rgb * (1.0 - a)
-        self.a = cov + self.a * (1.0 - cov)
+    def put(self, mask, color, body=False):
+        c = np.asarray(color, np.float32)
+        self.rgba[mask, :3] = c
+        self.rgba[mask, 3] = 1.0
         if body:
-            self.body = np.maximum(self.body, cov)
-
-    def paint(self, d, color, alpha=1.0, body=False):
-        self.paint_cov(self.cov(d) * alpha, color)
-        if body:
-            self.body = np.maximum(self.body, self.cov(d))
-
-    def shadow(self, shape, alpha=SHADOW_A, off=SHADOW):
-        self.paint(shape(self.x - off[0], self.y - off[1]), BLACK, alpha)
+            self.body |= mask
 
     def result(self):
-        H, W = self.h, self.w
-        rgb = self.rgb.reshape(H, SS, W, SS, 3).mean(axis=(1, 3))
-        a = self.a.reshape(H, SS, W, SS).mean(axis=(1, 3))
-        body = self.body.reshape(H, SS, W, SS).mean(axis=(1, 3))
-        out = np.zeros((H, W, 4), np.float32)
-        nz = a > 1e-5
-        out[..., :3][nz] = rgb[nz] / a[nz][:, None]
-        out[..., 3] = a
-        return np.clip(out, 0, 1), np.clip(body, 0, 1)
+        rgba = np.repeat(np.repeat(self.rgba, PX, axis=0), PX, axis=1)
+        body = np.repeat(np.repeat(self.body, PX, axis=0), PX, axis=1).astype(np.float32)
+        return rgba, body
 
 
-# ---- signed distances (vectorised) -------------------------------------------------------------------------------
+def rr(c, x0, y0, x1, y1, r=0):
+    """Pixels of the box [x0, x1) x [y0, y1) with pixel-circle corners of radius r."""
+    xs, ys = c.xx + 0.5, c.yy + 0.5
+    inside = (xs >= x0) & (xs < x1) & (ys >= y0) & (ys < y1)
+    if r <= 0:
+        return inside
+    cx = np.clip(xs, x0 + r, x1 - r)
+    cy = np.clip(ys, y0 + r, y1 - r)
+    return inside & (((xs - cx) ** 2 + (ys - cy) ** 2) <= r * r + 0.25)
 
 
-def rbox(x, y, cx, cy, hw, hh, r):
-    qx = np.abs(x - cx) - hw + r
-    qy = np.abs(y - cy) - hh + r
-    return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+def poly(c, pts):
+    im = Image.new('L', (c.w, c.h), 0)
+    ImageDraw.Draw(im).polygon([(float(x), float(y)) for x, y in pts], fill=255)
+    return np.asarray(im) > 127
 
 
-def rect(x, y, x0, y0, x1, y1, r=0.0):
-    return rbox(x, y, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, r)
-
-
-def circle(x, y, cx, cy, r):
-    return np.hypot(x - cx, y - cy) - r
-
-
-def segment(x, y, ax, ay, bx, by, r):
-    pax, pay, bax, bay = x - ax, y - ay, bx - ax, by - ay
-    h = np.clip((pax * bax + pay * bay) / (bax * bax + bay * bay), 0, 1)
-    return np.hypot(pax - bax * h, pay - bay * h) - r
-
-
-def poly(x, y, pts):
-    """Signed distance to a simple polygon (negative inside)."""
-    pts = [(float(a), float(b)) for a, b in pts]
-    n = len(pts)
-    d = (x - pts[0][0]) ** 2 + (y - pts[0][1]) ** 2
-    s = np.ones_like(x)
-    j = n - 1
-    for i in range(n):
-        vx, vy = pts[i]
-        wx, wy = pts[j]
-        ex, ey = wx - vx, wy - vy
-        px, py = x - vx, y - vy
-        h = np.clip((px * ex + py * ey) / (ex * ex + ey * ey), 0, 1)
-        bx, by = px - ex * h, py - ey * h
-        d = np.minimum(d, bx * bx + by * by)
-        c1 = y >= vy
-        c2 = y < wy
-        c3 = ex * py > ey * px
-        flip = (c1 & c2 & c3) | (~c1 & ~c2 & ~c3)
-        s = np.where(flip, -s, s)
-        j = i
-    return s * np.sqrt(d)
-
-
-def smin(a, b, k):
-    h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
-    return b * (1 - h) + a * h - k * h * (1 - h)
-
-
-def mix(a, b, t):
-    """Blend colours a -> b by t; a, b are rgb triples or (h, w, 3) arrays, t scalar or (h, w)."""
-    a = np.asarray(a, np.float32)
-    b = np.asarray(b, np.float32)
-    t = np.asarray(t, np.float32)
-    if t.ndim >= 1:
-        t = t[..., None]
-    return a * (1 - t) + b * t
-
-
-def sstep(e0, e1, x):
-    t = np.clip((x - e0) / (e1 - e0), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-# ---- materials -----------------------------------------------------------------------------------------------------
-
-
-def bevel_normal(d, width, height=1.0):
-    """Normal of a rounded bevel along the inside of shape d (width px)."""
-    gy, gx = np.gradient(d)
-    gx, gy = gx * SS, gy * SS
-    t = np.clip(-d / width, 0, 1)
-    slope = np.cos(t * math.pi / 2) * height
-    nx, ny = gx * slope, gy * slope
-    ln = np.sqrt(nx * nx + ny * ny + 1.0)
-    return nx / ln, ny / ln
-
-
-# A studio sky over a dark horizon over warm ground: the Y2K chrome reflection.
-ENV = [(-1.0, (1.0, 1.0, 1.0)), (-0.35, (0.86, 0.9, 0.98)), (-0.04, (0.55, 0.6, 0.72)), (0.0, (0.1, 0.11, 0.16)),
-       (0.12, (0.26, 0.22, 0.22)), (0.55, (0.72, 0.68, 0.66)), (1.0, (0.96, 0.95, 0.94))]
-
-
-def env(u):
-    u = np.clip(u, -1, 1)
-    out = np.zeros(u.shape + (3,), np.float32)
-    for (u0, c0), (u1, c1) in zip(ENV, ENV[1:]):
-        m = (u >= u0) & (u <= u1)
-        t = ((u - u0) / (u1 - u0))[m]
-        out[m] = np.array(c0, np.float32) * (1 - t[:, None]) + np.array(c1, np.float32) * t[:, None]
+def shift(m, dx, dy):
+    out = np.zeros_like(m)
+    h, w = m.shape
+    ys0, ys1 = max(0, dy), min(h, h + dy)
+    xs0, xs1 = max(0, dx), min(w, w + dx)
+    out[ys0:ys1, xs0:xs1] = m[ys0 - dy:ys1 - dy, xs0 - dx:xs1 - dx]
     return out
 
 
-def noise_rows(c, seed, scale=0.06, length=24):
-    """Brushed-metal streaks: horizontal noise, smoothed along x."""
-    rng = np.random.default_rng(seed)
-    n = rng.standard_normal((c.h * SS, c.w * SS)).astype(np.float32)
-    k = length * SS
-    cs = np.cumsum(np.pad(n, ((0, 0), (k, 0)), mode='wrap'), axis=1)
-    sm = (cs[:, k:] - cs[:, :-k]) / k
-    rowv = rng.standard_normal((c.h * SS, 1)).astype(np.float32) * 0.6
-    return (sm * 2.0 + rowv) * scale
+def grow(m, diag=False):
+    g = m | shift(m, 1, 0) | shift(m, -1, 0) | shift(m, 0, 1) | shift(m, 0, -1)
+    if diag:
+        g |= shift(m, 1, 1) | shift(m, -1, 1) | shift(m, 1, -1) | shift(m, -1, -1)
+    return g
 
 
-def chrome(c, d, cw, bevel=6.0, y0=None, y1=None, brushed=0.0, seed=1, tint=None, dark=0.0, irid=0.16):
-    """Mirror chrome: the sky/horizon/ground reflection, bent by the bevel normal, with a
-    pearl (iridescent) cast on the bevels in the colourway's accents."""
-    nx, ny = bevel_normal(d, bevel, 1.6)
-    y0 = 0 if y0 is None else y0
-    y1 = c.h if y1 is None else y1
-    v = (c.y - y0) / max(1.0, y1 - y0) * 2 - 1
-    u = v * 0.55 + ny * 0.95 - nx * 0.15
-    col = env(u)
-    tint = cw['metal'] if tint is None else tint
-    col = col * (0.35 + 0.65 * tint)
-    if brushed:
-        col = col + noise_rows(c, seed)[..., None] * brushed
-    lam = np.clip(-nx * 0.5 - ny * 0.8, -1, 1)
-    col = col + np.clip(lam, 0, 1)[..., None] ** 3 * 0.35 - np.clip(-lam, 0, 1)[..., None] * 0.25
-    if irid:
-        col = col + (cw['accent2'][None, None, :] * np.clip(nx, 0, 1)[..., None] + cw['accent'][None, None, :] * np.clip(ny, 0, 1)[..., None]) * irid
-    if dark:
-        col = mix(col, cw['metal_lo'], dark)
-    return np.clip(col, 0, 1)
+def top_edge(m, n=1):
+    """The first n rows of a shape (pixels with a gap above them within n)."""
+    e = np.zeros_like(m)
+    for k in range(1, n + 1):
+        e |= m & ~shift(m, 0, k)
+    return e
 
 
-def gel(c, d, base, y0, y1, bevel=8.0, glow=0.55):
-    """Candy gel: deep at the top, lit from inside at the bottom, a dark rim."""
-    t = np.clip((c.y - y0) / max(1.0, y1 - y0), 0, 1)
-    deep = base * 0.42
-    lit = np.clip(base * 1.25 + 0.18, 0, 1)
-    col = mix(deep, lit, (t ** 1.6) * (0.5 + glow))
-    rim = np.clip(1 + d / bevel, 0, 1)
-    col = mix(col, base * 0.25, rim ** 2 * 0.8)
-    return np.clip(col, 0, 1)
+def bottom_edge(m, n=1):
+    e = np.zeros_like(m)
+    for k in range(1, n + 1):
+        e |= m & ~shift(m, 0, -k)
+    return e
 
 
-def gloss(c, shape_d, y_top, y_mid, inset=3.0, strength=0.9):
-    """The wet highlight: the shape shrunk, top half, white fading down."""
-    d = np.maximum(shape_d + inset, c.y - y_mid)
-    a = strength * (1 - sstep(y_top, y_mid, c.y)) ** 1.2 + 0.08
-    return d, np.clip(a, 0, 1)
+def left_edge(m):
+    return m & ~shift(m, 1, 0)
 
 
-def carbon(c, base, scale=6.0):
-    """2x2 twill weave."""
-    u = np.floor((c.x + c.y) / scale)
-    v = np.floor((c.x - c.y) / scale)
-    phase = (u + v) % 2
-    fx = ((c.x + c.y) / scale) % 1.0
-    fy = ((c.x - c.y) / scale) % 1.0
-    sheen = np.where(phase > 0, np.sin(fx * math.pi), np.sin(fy * math.pi)) * 0.5 + 0.5
-    lo = base * 0.55
-    hi = np.clip(base * 1.9 + 0.04, 0, 1)
-    return mix(lo, hi, sheen * np.where(phase > 0, 0.9, 0.55))
+def checker(c, phase=0):
+    return ((c.xx + c.yy + phase) % 2) == 0
 
 
-def glass(c, cw, d, y0, y1):
-    """The smoked translucent face (carbon weave in carbon-lime)."""
-    t = np.clip((c.y - y0) / max(1.0, y1 - y0), 0, 1)
-    if cw['carbon']:
-        col = mix(carbon(c, cw['glass2'] * 0.9), cw['glass'], t * 0.35)
+def block(c, body, face, lip_rows=2, outline=True, shadow=(1, 2), hi=None, lip=None, sparkle=True, ring=None):
+    """The house block: hard ink shadow, ink outline, a flat face, a lit top row and a darker
+    lip. Returns the outline-included silhouette."""
+    sil = grow(body) if outline else body
+    if ring is not None:
+        ring_m = grow(sil, True) & ~sil
+        sil_r = sil | ring_m
     else:
-        col = mix(cw['glass2'], cw['glass'], t ** 0.7)
-    rim = np.clip(1 + d / 10.0, 0, 1)
-    return mix(col, BLACK, rim ** 2 * 0.6)
+        sil_r = sil
+    if shadow:
+        c.put(shift(sil_r, *shadow) & ~sil_r, INK)
+    if ring is not None:
+        c.put(ring_m, ring, body=True)
+    if outline:
+        c.put(sil & ~body, INK, body=True)
+    c.put(body, face, body=True)
+    if lip_rows:
+        c.put(bottom_edge(body, lip_rows), lip if lip is not None else dark(face, 0.28))
+    c.put(top_edge(body), hi if hi is not None else lite(face, 0.6))
+    if sparkle:
+        # A two-pixel glint just inside the top-left corner.
+        ys, xs = np.nonzero(body & ~top_edge(body) & ~left_edge(body))
+        if len(ys):
+            k = np.lexsort((xs, ys))[0]
+            y0, x0 = ys[k], xs[k]
+            c.put((c.yy == y0) & (c.xx >= x0) & (c.xx < x0 + 2), WHITE)
+    return sil
 
 
-# ---- reusable details --------------------------------------------------------------------------------------------
+def marble_dots(c, x0, y0, size=4, gap=1, dip=1):
+    """The signature: six marble dots in the title's hues, the fourth (the g) dipping."""
+    for i, h in enumerate(HUES):
+        x = x0 + i * (size + gap + 1)
+        y = y0 + (dip if i == 3 else 0)
+        d = rr(c, x, y, x + size, y + size, size / 2.0 - 0.01 if size > 2 else 0)
+        c.put(grow(d) & ~d, INK)
+        c.put(d, h)
+        c.put((c.xx == x) & (c.yy == y) & d, lite(h, 0.7))
 
 
-def screw(c, cw, cx, cy, r=5.0, angle=0.6):
-    d = circle(c.x, c.y, cx, cy, r)
-    c.paint(circle(c.x, c.y, cx + 0.8, cy + 1.2, r + 0.6), BLACK, 0.45)
-    c.paint(d, chrome(c, d, cw, bevel=r * 0.9, y0=cy - r, y1=cy + r))
-    ca, sa = math.cos(angle), math.sin(angle)
-    for (dx, dy) in ((ca, sa), (-sa, ca)):
-        s = segment(c.x, c.y, cx - dx * r * 0.62, cy - dy * r * 0.62, cx + dx * r * 0.62, cy + dy * r * 0.62, r * 0.13)
-        c.paint(s, BLACK, 0.75)
+# ---- pieces ------------------------------------------------------------------------------------------------------
+# Each builder returns (canvas, meta), meta in ART pixels: slice [l, t, r, b] (None = stretch whole), face
+# [l, t, r, b] (the content and focus area inside the piece), min [w, h]. scale() turns them into output pixels.
 
 
-def led(c, cx, cy, col, r=3.2, on=True):
-    if on:
-        g = np.exp(-((c.x - cx) ** 2 + (c.y - cy) ** 2) / (2 * (r * 2.2) ** 2))
-        c.paint_cov(np.clip(g * 0.65, 0, 1), np.clip(col * 1.2, 0, 1))
-    c.paint(circle(c.x, c.y, cx, cy, r + 1.2), BLACK, 0.8)
-    c.paint(circle(c.x, c.y, cx, cy, r), np.clip(col * (1.0 if on else 0.22), 0, 1))
-    c.paint(circle(c.x, c.y, cx - r * 0.35, cy - r * 0.35, r * 0.38), WHITE, 0.85 if on else 0.35)
+def paper_panel(W, H, r=3, dots=True, texture=True):
+    c = Px(W, H)
+    body = rr(c, 1, 1, W - 3, H - 3, r)
+    block(c, body, CREAM, lip_rows=2, shadow=(2, 2), hi=WHITE, lip=PAPER_LIP, sparkle=False)
+    if texture:
+        # A dithered dog-ear of darker paper in the bottom-right corner (inside the corner slice).
+        tri = poly(c, [(W - 14, H - 5), (W - 4, H - 5), (W - 4, H - 15)]) & body & ~bottom_edge(body, 2)
+        c.put(tri & checker(c), PAPER_DOT)
+    if dots:
+        marble_dots(c, 5, 4)
+    return c, body
 
 
-def grille(c, x0, y0, cols, rows, pitch, r, clip=None):
-    d = np.full_like(c.x, 1e3)
-    for j in range(rows):
-        for i in range(cols):
-            ox = (pitch / 2) if j % 2 else 0
-            d = np.minimum(d, circle(c.x, c.y, x0 + i * pitch + ox, y0 + j * pitch * 0.87, r))
-    if clip is not None:
-        d = np.maximum(d, clip)
-    c.paint(d - 0.8, WHITE, 0.25)
-    c.paint(d, BLACK, 0.9)
+def frame_modal():
+    W, H = 100, 70
+    c, _ = paper_panel(W, H)
+    return c, dict(slice=[46, 13, 18, 18], face=[5, 12, 6, 7], min=[86, 60])
 
 
-_font_cache = {}
+def frame_pod():
+    W, H = 72, 120
+    c, body = paper_panel(W, H)
+    # A purple spine down the left edge (uniform along the stretch).
+    spine = body & (c.xx < 4)
+    c.put(spine, PURPLE)
+    c.put(spine & left_edge(body), lite(PURPLE))
+    return c, dict(slice=[46, 13, 18, 18], face=[7, 12, 6, 7], min=[60, 86])
 
 
-def ttf(size, weight=800):
-    key = (size, weight)
-    if key not in _font_cache:
-        f = ImageFont.truetype(FONT_TTF, size)
-        try:
-            vals = []
-            for a in f.get_variation_axes():
-                n = a['name'] if isinstance(a['name'], str) else a['name'].decode()
-                vals.append(weight if n.lower().startswith('weight') else a.get('default', a['minimum']))
-            f.set_variation_by_axes(vals)
-        except Exception:
-            pass
-        _font_cache[key] = f
-    return _font_cache[key]
+def frame_main():
+    W, H = 134, 100
+    c, body = paper_panel(W, H, r=4)
+    # An ink header bar under the dots.
+    bar = body & (c.yy >= 11) & (c.yy < 13) & (c.xx >= 4) & (c.xx < W - 7)
+    c.put(bar, INK2)
+    return c, dict(slice=[46, 15, 18, 18], face=[5, 15, 6, 7], min=[100, 74])
 
 
-def text_cov(c, s, x, y, size, anchor='mm', weight=800):
-    """Coverage of a string in the house display face, drawn at SS x."""
-    im = Image.new('L', (c.w * SS, c.h * SS), 0)
-    ImageDraw.Draw(im).text((x * SS, y * SS), s, fill=255, font=ttf(int(size * SS), weight), anchor=anchor)
-    return np.asarray(im, np.float32) / 255.0
+def title_plate():
+    """An ink banner with notched ribbon tails; the game writes the title on it in the hues."""
+    W, H = 94, 19
+    c = Px(W, H)
+    body = poly(c, [(4, 1), (W - 7, 1), (W - 3, 8), (W - 7, H - 4), (4, H - 4), (1, 8)])
+    block(c, body, INK2, lip_rows=1, shadow=(1, 2), hi=hexc('3b3150'), lip=INK, sparkle=False)
+    marble_dots(c, 4, 6, size=2, gap=0, dip=1)
+    return c, dict(slice=[27, 7, 9, 8], face=[27, 3, 9, 5], min=[50, 19])
 
 
-def etched(c, s, x, y, size, anchor='lm'):
-    cov = text_cov(c, s, x, y, size, anchor, 700)
-    sh = np.roll(np.roll(cov, SS // 2, axis=0), SS // 2, axis=1)
-    c.paint_cov(sh * 0.5, WHITE)
-    c.paint_cov(cov * 0.8, BLACK)
+def lcd_strip():
+    """A small paper tag: list cards, toasts, banners, readouts."""
+    W, H = 80, 22
+    c = Px(W, H)
+    body = rr(c, 1, 1, W - 2, H - 3, 2)
+    block(c, body, CREAM, lip_rows=2, shadow=(1, 2), hi=WHITE, lip=PAPER_LIP, sparkle=False)
+    tick = body & (c.xx >= 3) & (c.xx < 5) & (c.yy >= 4) & (c.yy < H - 7)
+    c.put(tick, SUN)
+    return c, dict(slice=[7, 5, 5, 6], face=[7, 3, 4, 5], min=[30, 20])
 
 
-def stripes(c, cw, clip, x0, n=3, w=5.0, gap=4.0, slope=1.0):
-    """Racing stripes: diagonal bands in the accent colours, clipped to a shape."""
-    cols = [cw['accent'], cw['accent2'], cw['accent']]
-    for i in range(n):
-        u = (c.x - x0 - i * (w + gap)) + c.y * slope
-        c.paint(np.maximum(np.abs(u) - w / 2, clip), cols[i % len(cols)], 0.95)
+BUTTON_W, BUTTON_H = 60, 20
+B_FACE, B_HI, B_LIP = grey(0.86), WHITE, grey(0.6)
 
 
-def body_paint(c, cw, shape, bevel=9, y0=0, y1=None, brushed=0.5, seed=1, dark=0.0):
-    """The hard ink outline and the chrome body (both count for the hit mask)."""
-    c.paint(shape + 1.6, BLACK, 0.95, body=True)
-    c.paint(shape + 0.4, chrome(c, shape, cw, bevel=bevel, y0=y0, y1=y1, brushed=brushed, seed=seed, dark=dark), body=True)
-
-
-def pipe(c, cw, face, gap=6.5):
-    """A glowing light pipe running round the rim, a fixed distance outside the face (uniform
-    along every edge, so it stretches cleanly)."""
-    d = np.abs(face - gap) - 0.9
-    g = np.exp(-np.maximum(d, 0) ** 2 / 5.0)
-    col = np.clip(cw['accent2'] * 1.1, 0, 1)
-    c.paint_cov(np.clip(g * 0.55, 0, 1) * c.cov(face - gap - 3.5), col)
-    c.paint(d, col, 0.9)
-    c.paint(np.abs(face - gap) - 0.35, WHITE, 0.6)
-
-
-def recess(c, cw, face, y0, y1):
-    """A smoked-glass face sunk into the chrome, with an inverted lip."""
-    lip = face - 2.5
-    c.paint(lip, chrome(c, -lip - 3, cw, bevel=3, y0=c.h, y1=0, dark=0.35))
-    c.paint(face, glass(c, cw, face, y0, y1))
-
-
-# ---- the pieces --------------------------------------------------------------------------------------------------
-# Each builder returns (canvas, meta). meta: slice [l, t, r, b] (None = stretch whole), face [l, t, r, b]
-# (the content and focus area inside the piece), min [w, h] (smallest sensible size).
-
-
-def frame_main(cw):
-    """The main menu shell: a raised grille hood top-left, an LED ear on the left, a chamfer
-    bottom-left, a swept fin with racing stripes bottom-right. All of it in the corner cells."""
-    W, H = 400, 300
-
-    def shape_at(X, Y):
-        body = rect(X, Y, 14, 34, W - 22, H - 28, 22)
-        hood = poly(X, Y, [(22, 6), (118, 6), (146, 36), (22, 36)]) - 6
-        ear = rect(X, Y, 4, 46, 30, 92, 8)
-        fin = poly(X, Y, [(W - 108, H - 40), (W - 4, H - 3), (W - 30, H - 62)]) - 3
-        spoiler = poly(X, Y, [(W - 104, 36), (W - 44, 6), (W - 16, 6), (W - 34, 40)]) - 3
-        chamfer = poly(X, Y, [(0, H - 64), (60, H), (0, H)])
-        return np.maximum(smin(smin(smin(smin(body, hood, 6), ear, 5), fin, 6), spoiler, 6), -chamfer)
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = shape_at(x, y)
-    c.shadow(shape_at)
-    body_paint(c, cw, shape, 9, 0, H, 0.5, 11)
-    face = rect(x, y, 30, 46, W - 36, H - 40, 12)
-    pipe(c, cw, face)
-    recess(c, cw, face, 46, H - 40)
-    sp_in = poly(x, y, [(W - 90, 34), (W - 42, 11), (W - 26, 11), (W - 40, 36)])
-    stripes(c, cw, sp_in, W - 60, 3, 3.5, 3.0, -0.0 + 0.9)
-    led(c, W - 30, 22, cw['led'], 2.4, True)
-    hood_in = poly(x, y, [(30, 13), (112, 13), (130, 30), (30, 30)])
-    grille(c, 36, 17, 9, 2, 7.4, 2.1, clip=hood_in)
-    led(c, 18, 58, cw['led'], 2.8, True)
-    led(c, 18, 72, cw['accent2'], 2.8, True)
-    led(c, 18, 86, cw['led'], 2.8, False)
-    screw(c, cw, 38, H - 26, 4.6, 0.3)
-    screw(c, cw, W - 40, 42, 4.6, 1.1)
-    fin_in = poly(x, y, [(W - 96, H - 36), (W - 16, H - 9), (W - 36, H - 52)])
-    stripes(c, cw, fin_in, W - 120, 3, 4.0, 3.0, 0.55)
-    etched(c, 'R3D//SYS MK.II', 62, H - 18, 10.5, 'lm')
-    sheen = np.maximum(face + 1, poly(x, y, [(30, 46), (120, 46), (30, 120)]))
-    c.paint(sheen, WHITE, 0.10)
-    return c, dict(slice=[166, 96, 118, 84], face=[34, 50, 40, 44], min=[300, 220])
-
-
-def frame_pod(cw):
-    """The side pod: an antenna fin, a rounded top, a spine with vents, a bite out of the
-    right side and a sub-woofer grille bottom-right."""
-    W, H = 220, 360
-
-    def shape_at(X, Y):
-        b = rect(X, Y, 18, 40, W - 16, H - 22, 18)
-        t = rect(X, Y, 18, 40, W - 16, 120, 44)
-        spine = rect(X, Y, 6, 70, 30, H - 60, 10)
-        antenna = poly(X, Y, [(24, 44), (36, 4), (52, 4), (62, 44)]) - 3
-        bite = circle(X, Y, W - 10, 92, 18)
-        return np.maximum(smin(smin(np.minimum(np.maximum(b, -(Y - 80)), t), spine, 6), antenna, 6), -bite)
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = shape_at(x, y)
-    c.shadow(shape_at)
-    body_paint(c, cw, shape, 9, 0, H, 0.5, 21)
-    face = np.maximum(rect(x, y, 40, 60, W - 30, H - 38, 14), -circle(x, y, W - 10, 92, 26))
-    pipe(c, cw, face)
-    recess(c, cw, face, 60, H - 38)
-    for i in range(5):
-        c.paint(segment(x, y, 12, H - 96 + i * 7, 24, H - 96 + i * 7, 1.5), BLACK, 0.85)
-    led(c, 44, 12, cw['led'], 3.0, True)
-    led(c, 18, 84, cw['accent2'], 2.6, True)
-    led(c, 18, 98, cw['led'], 2.6, True)
-    sub = circle(x, y, W - 48, H - 60, 24)
-    c.paint(sub - 3, chrome(c, sub - 3, cw, bevel=4, y0=H - 90, y1=H - 30))
-    c.paint(sub, cw['metal_lo'] * 0.5)
-    grille(c, W - 70, H - 80, 6, 5, 7.6, 2.0, clip=sub + 1)
-    hub = circle(x, y, W - 48, H - 60, 6)
-    c.paint(hub, chrome(c, hub, cw, bevel=4, y0=H - 66, y1=H - 54))
-    screw(c, cw, 70, 52, 4.2, 0.9)
-    etched(c, 'POD-7', 46, H - 28, 9.0, 'lm')
-    sheen = np.maximum(face + 1, poly(x, y, [(40, 60), (110, 60), (40, 140)]))
-    c.paint(sheen, WHITE, 0.10)
-    return c, dict(slice=[72, 122, 76, 100], face=[44, 66, 34, 42], min=[170, 260])
-
-
-def frame_modal(cw):
-    """The modal: chamfered top-left (racing stripes) and bottom-right, a nub socket ear
-    top-right, a side tab with an LED on the left."""
-    W, H = 360, 240
-
-    def shape_at(X, Y):
-        body = poly(X, Y, [(54, 30), (W - 22, 30), (W - 22, H - 66), (W - 64, H - 24), (14, H - 24), (14, 70)]) - 6
-        ear = rect(X, Y, W - 84, 4, W - 22, 40, 10)
-        tab = poly(X, Y, [(14, 66), (14, 104), (2, 96), (2, 74)]) - 2
-        return smin(smin(body, ear, 7), tab, 4)
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = shape_at(x, y)
-    c.shadow(shape_at)
-    body_paint(c, cw, shape, 9, 0, H, 0.5, 31)
-    face = poly(x, y, [(62, 48), (W - 40, 48), (W - 40, H - 72), (W - 72, H - 40), (32, H - 40), (32, 78)]) - 4
-    pipe(c, cw, face)
-    recess(c, cw, face, 48, H - 40)
-    sock = rect(x, y, W - 78, 10, W - 28, 34, 8)
-    c.paint(sock, cw['metal_lo'] * 0.6)
-    c.paint(np.maximum(sock, -(sock + 2)), BLACK, 0.6)
-    tri = poly(x, y, [(22, 74), (58, 36), (90, 36), (22, 104)])
-    stripes(c, cw, np.maximum(tri, shape + 3), -10, 3, 5.0, 4.0, -1.0)
-    screw(c, cw, W - 36, H - 52, 4.4, 0.2)
-    screw(c, cw, 30, H - 34, 4.4, 1.3)
-    led(c, 8, 85, cw['led'], 2.4, True)
-    return c, dict(slice=[96, 110, 96, 74], face=[38, 54, 44, 44], min=[260, 190])
-
-
-def title_plate(cw):
-    W, H = 280, 56
-    pts = [(22, 6), (W - 10, 6), (W - 26, H - 12), (6, H - 12)]
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = poly(x, y, pts) - 2
-    c.shadow(lambda X, Y: poly(X, Y, pts) - 2, 0.5, (4, 5))
-    body_paint(c, cw, shape, 7, 6, H - 12, 0.6, 41)
-    inlay = poly(x, y, [(34, 13), (W - 24, 13), (W - 34, H - 19), (22, H - 19)])
-    c.paint(inlay - 1.5, BLACK, 0.7)
-    if cw['carbon']:
-        c.paint(inlay, carbon(c, cw['glass2']))
-    else:
-        c.paint(inlay, gel(c, inlay, cw['accent'] * 0.55 + cw['glass'] * 0.45, 13, H - 19, 5, 0.3))
-    gd, ga = gloss(c, inlay, 13, (13 + H - 19) / 2, 1.5, 0.45)
-    c.paint_cov(c.cov(gd) * ga, WHITE)
-    screw(c, cw, 22, (H - 6) / 2, 3.6, 0.4)
-    screw(c, cw, W - 28, (H - 6) / 2, 3.6, 1.2)
-    return c, dict(slice=[40, 22, 44, 22], face=[40, 12, 44, 18], min=[120, 56])
-
-
-BUTTON_W, BUTTON_H = 180, 60
-
-
-def button_shape(x, y, W=BUTTON_W, H=BUTTON_H):
-    """A pill with its bottom-right corner clipped: just off-symmetric enough."""
-    pill = rect(x, y, 8, 8, W - 12, H - 14, 16)
-    cut = poly(x, y, [(W - 40, H), (W, H - 34), (W, H)])
-    return np.maximum(pill, -cut)
-
-
-def button(cw, state, glint=None):
+def button(state, glint=None):
+    """A neutral block the game tints per kind (white face x tint = the hue)."""
     W, H = BUTTON_W, BUTTON_H
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = button_shape(x, y)
+    c = Px(W, H)
     press = state == 'pressed'
     dis = state == 'disabled'
-    off = (1.4, 2.1) if press else (3.5, 4.9)
-    c.shadow(button_shape, 0.5, off)
-    if state in ('hover', 'focus'):
-        halo = cw['accent2'] if state == 'hover' else cw['lcd']
-        g = np.clip(1 - np.maximum(shape, 0) / (7.0 if state == 'hover' else 8.0), 0, 1) ** 2
-        c.paint_cov(g * (0.55 if state == 'hover' else 0.85), halo)
-    c.paint(shape + 1.6, BLACK, 0.95, body=True)
-    tint = cw['metal'] if not dis else np.array([0.6, 0.6, 0.62], np.float32)
-    c.paint(shape + 0.4, chrome(c, shape, cw, bevel=6, y0=8, y1=H - 14, tint=tint), body=True)
-    if state == 'focus':
-        c.paint(np.abs(shape + 2.2) - 1.3, np.clip(cw['lcd'] * 1.1, 0, 1), 0.95)
-    inner = shape + 5.0
-    base = cw['accent']
+    y0 = 3 if press else 2
+    body = rr(c, 2, y0, W - 3, H - 4 + (1 if press else 0), 3)
+    face = grey(0.95) if state == 'hover' else (grey(0.7) if dis else B_FACE)
+    ring = WHITE if state == 'focus' else None
+    block(c, body, face, lip_rows=1 if press else 2, shadow=(1, 1) if press else (1, 2), hi=B_HI if not dis else grey(0.76),
+          lip=B_LIP if not dis else grey(0.55), sparkle=not dis, ring=ring)
     if dis:
-        base = np.array([0.36, 0.38, 0.42], np.float32)
-    elif state == 'hover':
-        base = np.clip(base * 1.12 + 0.06, 0, 1)
-    elif press:
-        base = base * 0.78
-    y0, y1 = 13, H - 19
-    body_col = gel(c, inner, base, y0, y1, 6, 0.35 if press else 0.6)
-    if cw['carbon'] and not dis:
-        body_col = mix(carbon(c, cw['glass2'] * 0.8), body_col, 0.55)
-    c.paint(inner + 1.2, BLACK, 0.7)
-    c.paint(inner, body_col)
-    if press:
-        top_sh = np.clip(1 - (y - y0) / 10.0, 0, 1) * c.cov(inner)
-        c.paint_cov(top_sh * 0.45, BLACK)
-    gd, ga = gloss(c, inner, y0, y0 + (y1 - y0) * (0.62 if press else 0.5), 2.5, 0.35 if dis else (0.6 if press else 0.9))
-    c.paint_cov(c.cov(gd) * ga, WHITE)
-    if not dis:
-        cau = rect(x, y, 30, y1 - 7, W - 46, y1 - 3, 2)
-        c.paint(np.maximum(cau, inner + 2), WHITE, 0.22)
+        c.put(body & checker(c) & ~top_edge(body) & ~bottom_edge(body, 2), grey(0.62))
+    if state == 'hover':
+        # Two sparkle pixels in the top-right corner.
+        c.put(((c.xx == W - 8) & (c.yy == y0 + 2)) | ((c.xx == W - 7) & (c.yy == y0 + 3)), WHITE)
     if glint is not None:
-        gx = -30 + glint * (W + 60)
-        u = (x - gx) + (y - H / 2) * 0.55
-        band = np.exp(-(u / 7.0) ** 2) * 0.85 + np.exp(-((u + 16) / 3.0) ** 2) * 0.5
-        c.paint_cov(np.clip(band, 0, 1) * c.cov(inner), WHITE)
-    if not dis:
-        c.paint(segment(x, y, W - 34, H - 18, W - 22, H - 28, 1.2), np.clip(cw['accent2'], 0, 1), 0.9)
-    return c, dict(slice=[34, 26, 40, 30], face=[8, 8, 12, 14], min=[100, 60])
+        gx = -6 + glint * (W + 12)
+        band = (np.abs((c.xx - gx) + (c.yy - H / 2) * 0.6) < 1.6) & body & ~bottom_edge(body, 2)
+        c.put(band, WHITE)
+    return c, dict(slice=[7, 6, 7, 8], face=[3, 3, 4, 5], min=[34, 20])
 
 
-def lcd_bezel(cw):
-    W, H = 260, 64
-    pts = [(12, 4), (W - 6, 4), (W - 6, H - 22), (W - 18, H - 10), (6, H - 10), (6, 14)]
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    outer = poly(x, y, pts) - 3
-    c.shadow(lambda X, Y: poly(X, Y, pts) - 3, 0.5, (4, 5))
-    body_paint(c, cw, outer, 6, 4, H - 10, 0.4, 51, 0.15)
-    scr = rect(x, y, 16, 12, W - 16, H - 18, 4)
-    c.paint(scr - 2, BLACK, 0.85)
-    t = np.clip((y - 12) / (H - 30), 0, 1)
-    c.paint(scr, mix(cw['lcd_bg'] * 1.6 + 0.01, cw['lcd_bg'], t))
-    c.paint_cov(np.clip(1 - (y - 12) / 7.0, 0, 1) * c.cov(scr) * 0.6, BLACK)
-    c.paint(np.maximum(scr + 1, poly(x, y, [(16, 12), (34, 12), (16, 32)])), WHITE, 0.12)
-    led(c, W - 14, 9, cw['led'], 1.8, True)
-    return c, dict(slice=[30, 24, 30, 26], face=[18, 14, 18, 20], min=[80, 64])
+def tab(state):
+    W, H = 50, 14
+    c = Px(W, H)
+    body = rr(c, 2, 2, W - 3, H - 3, 2)
+    face = {'active': SUN, 'hover': WHITE}.get(state, CREAM)
+    lip = dark(SUN, 0.25) if state == 'active' else PAPER_LIP
+    block(c, body, face, lip_rows=1, shadow=(1, 1), hi=WHITE, lip=lip, sparkle=state == 'active', ring=SUN if state == 'focus' else None)
+    return c, dict(slice=[6, 5, 6, 5], face=[3, 2, 4, 3], min=[30, 14])
 
 
-def slider_track(cw):
-    W, H = 260, 34
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = rect(x, y, 6, 6, W - 8, H - 10, 6)
-    c.shadow(lambda X, Y: rect(X, Y, 6, 6, W - 8, H - 10, 6), 0.5, (3, 4))
-    body_paint(c, cw, shape, 5, 6, H - 10, 0.0, 61, 0.1)
-    ch = rect(x, y, 13, 12, W - 15, H - 16, 3)
-    c.paint(ch - 1, BLACK, 0.9)
-    c.paint(ch, cw['lcd_bg'])
-    return c, dict(slice=[22, 14, 22, 16], face=[13, 12, 15, 16], min=[60, 34])
+def slider_track():
+    W, H = 87, 11
+    c = Px(W, H)
+    body = rr(c, 1, 1, W - 2, H - 2, 2)
+    c.put(shift(grow(body), 1, 1) & ~grow(body), INK)
+    c.put(grow(body) & ~body, INK, body=True)
+    c.put(body, INK2, body=True)
+    c.put(top_edge(body), INK)
+    return c, dict(slice=[5, 4, 5, 4], face=[3, 3, 3, 4], min=[20, 11])
 
 
-def slider_fill(cw):
-    W, H = 40, 10
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = rect(x, y, 0, 0, W, H, 2)
-    c.paint(shape, mix(np.clip(cw['lcd'] * 1.15, 0, 1), cw['accent'], np.clip(y / H, 0, 1) * 0.8), body=True)
-    c.paint(rect(x, y, 2, 1, W - 2, 3.2, 1), WHITE, 0.55)
-    return c, dict(slice=[4, 3, 4, 3], face=[0, 0, 0, 0], min=[8, 6])
+def slider_fill():
+    W, H = 14, 4
+    c = Px(W, H)
+    m = rr(c, 0, 0, W, H)
+    c.put(m, GREEN, body=True)
+    c.put(top_edge(m), lite(GREEN, 0.5))
+    c.put(bottom_edge(m), dark(GREEN, 0.25))
+    return c, dict(slice=[1, 1, 1, 1], face=[0, 0, 0, 0], min=[3, 2])
 
 
-def slider_knob(cw, state):
-    W, H = 34, 46
-    pts = [(6, 4), (W - 10, 4), (W - 6, H / 2 - 4), (W - 10, H - 12), (6, H - 12), (3, H / 2 - 4)]
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = poly(x, y, pts) - 2
-    c.shadow(lambda X, Y: poly(X, Y, pts) - 2, 0.55, (3, 4) if state != 'pressed' else (1, 2))
-    if state in ('hover', 'focus'):
-        g = np.clip(1 - np.maximum(shape, 0) / 6.0, 0, 1) ** 2
-        c.paint_cov(g * 0.7, cw['accent2'] if state == 'hover' else cw['lcd'])
-    body_paint(c, cw, shape, 5, 4, H - 12, 0.0, 71, 0.18 if state == 'pressed' else 0.0)
-    for i in range(4):
-        yy = 12 + i * 5
-        c.paint(segment(x, y, 9, yy, W - 13, yy, 0.9), BLACK, 0.75)
-        c.paint(segment(x, y, 9, yy + 1.4, W - 13, yy + 1.4, 0.6), WHITE, 0.5)
-    led(c, (W - 4) / 2, H - 20, cw['led'], 2.2, state != 'idle')
-    return c, dict(slice=None, face=[3, 4, 6, 12], min=[34, 46])
+def slider_knob(state):
+    W, H = 11, 15
+    c = Px(W, H)
+    press = state == 'pressed'
+    body = rr(c, 2, 2 + (1 if press else 0), W - 3, H - 4 + (1 if press else 0), 1)
+    block(c, body, WHITE if state == 'hover' else CREAM, lip_rows=1 if press else 2, shadow=(1, 1) if press else (1, 2), hi=WHITE,
+          lip=PAPER_LIP, sparkle=False, ring=SUN if state == 'focus' else None)
+    for k in range(3):
+        c.put((c.xx >= 4) & (c.xx < W - 5) & (c.yy == 5 + k * 2 + (1 if press else 0)), INK2)
+    return c, dict(slice=None, face=[1, 1, 2, 4], min=[11, 15])
 
 
-def toggle(cw, on):
-    W, H = 88, 44
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    housing = rect(x, y, 4, 4, W - 8, H - 10, 14)
-    c.shadow(lambda X, Y: rect(X, Y, 4, 4, W - 8, H - 10, 14), 0.55, (4, 5))
-    body_paint(c, cw, housing, 5, 4, H - 10, 0.0, 81, 0.1)
-    well = rect(x, y, 10, 10, W - 14, H - 16, 9)
-    c.paint(well - 1, BLACK, 0.9)
-    c.paint(well, cw['lcd_bg'] * 1.3 if not on else np.clip(cw['accent'] * 0.55, 0, 1))
+def toggle(on):
+    W, H = 29, 15
+    c = Px(W, H)
+    track = rr(c, 2, 2, W - 3, H - 4, 5)
+    c.put(shift(grow(track), 1, 2) & ~grow(track), INK)
+    c.put(grow(track) & ~track, INK, body=True)
+    c.put(track, GREEN if on else INK2, body=True)
+    c.put(top_edge(track), lite(GREEN, 0.5) if on else INK)
+    kx = W - 13 if on else 3
+    knob = rr(c, kx, 3, kx + 9, H - 5, 2)
+    c.put(grow(knob) & ~knob, INK)
+    c.put(knob, CREAM)
+    c.put(top_edge(knob), WHITE)
+    c.put(bottom_edge(knob), PAPER_LIP)
     if on:
-        g = np.exp(-((x - 24) ** 2) / 300.0) * c.cov(well)
-        c.paint_cov(np.clip(g * 0.6, 0, 1), np.clip(cw['accent2'], 0, 1))
-    kx = W - 32 if on else 26
-    knob = rect(x, y, kx - 16, 7, kx + 12, H - 13, 8)
-    c.paint(rect(x, y, kx - 15, 9, kx + 15, H - 10, 8), BLACK, 0.5)
-    c.paint(knob + 1.2, BLACK, 0.9)
-    c.paint(knob, chrome(c, knob, cw, bevel=5, y0=7, y1=H - 13))
-    for i in range(3):
-        xx = kx - 6 + i * 5
-        c.paint(segment(x, y, xx, 14, xx, H - 20, 0.8), BLACK, 0.6)
-    led(c, 24 if on else W - 30, (H - 6) / 2, cw['led'], 3.0, on)
-    return c, dict(slice=None, face=[4, 4, 8, 10], min=[88, 44])
-
-
-def tab(cw, state):
-    W, H = 150, 42
-    pts = [(20, 4), (W - 26, 4), (W - 6, H - 6), (4, H - 6)]
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = poly(x, y, pts) - 2
-    active = state == 'active'
-    c.shadow(lambda X, Y: poly(X, Y, pts) - 2, 0.45, (3, 3))
-    if state in ('hover', 'focus'):
-        g = np.clip(1 - np.maximum(shape, 0) / 6.0, 0, 1) ** 2
-        c.paint_cov(g * 0.6, cw['accent2'] if state == 'hover' else cw['lcd'])
-    body_paint(c, cw, shape, 5, 4, H - 6, 0.0, 91, 0.0 if active else 0.42)
-    inner = poly(x, y, [(26, 10), (W - 30, 10), (W - 16, H - 9), (14, H - 9)])
-    if active:
-        c.paint(inner, gel(c, inner, cw['accent'], 10, H - 9, 4, 0.6))
-        gd, ga = gloss(c, inner, 10, 21, 1.5, 0.75)
-        c.paint_cov(c.cov(gd) * ga, WHITE)
-        led(c, 30, H / 2 - 1, cw['led'], 2.0, True)
+        c.put((c.xx == 6) & (c.yy >= 5) & (c.yy < H - 7), WHITE)
     else:
-        c.paint(inner, mix(cw['glass2'], cw['glass'], np.clip((y - 10) / 24, 0, 1)) * (1.25 if state == 'hover' else 1.0))
-    if state == 'focus':
-        c.paint(np.abs(shape + 2.0) - 1.1, np.clip(cw['lcd'] * 1.1, 0, 1), 0.9)
-    return c, dict(slice=[30, 14, 30, 12], face=[16, 6, 16, 8], min=[90, 42])
+        c.put(rr(c, W - 9, 5, W - 6, H - 7, 1.4) & ~rr(c, W - 8, 6, W - 7, H - 8), lite(INK2, 0.35))
+    return c, dict(slice=None, face=[2, 2, 3, 4], min=[29, 15])
 
 
-def nub(cw, kind, state):
-    W, H = 28, 28
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = circle(x, y, 13, 13, 10)
-    c.shadow(lambda X, Y: circle(X, Y, 13, 13, 10), 0.5, (2, 3) if state != 'pressed' else (1, 1))
-    if state in ('hover', 'focus'):
-        g = np.clip(1 - np.maximum(shape, 0) / 4.0, 0, 1) ** 2
-        c.paint_cov(g * 0.8, cw['accent2'] if state == 'hover' else cw['lcd'])
-    c.paint(shape + 1.4, BLACK, 0.95, body=True)
-    c.paint(shape + 0.4, chrome(c, shape, cw, bevel=3, y0=3, y1=23), body=True)
-    base = np.array([0.95, 0.16, 0.12], np.float32) if kind == 'close' else cw['accent']
-    if state == 'pressed':
-        base = base * 0.7
-    elif state == 'hover':
-        base = np.clip(base * 1.15 + 0.05, 0, 1)
-    inner = circle(x, y, 13, 13, 7)
-    c.paint(inner, gel(c, inner, base, 6, 20, 3, 0.6))
-    gd, ga = gloss(c, inner, 6, 12, 1.0, 0.85)
-    c.paint_cov(c.cov(gd) * ga, WHITE)
+def nub(kind, state):
+    W, H = 9, 9
+    c = Px(W, H)
+    press = state == 'pressed'
+    body = rr(c, 1, 1 + (1 if press else 0), W - 2, H - 2 + (1 if press else 0), 1)
+    base = RED if kind == 'close' else SUN
+    if state == 'hover':
+        base = lite(base, 0.25)
+    block(c, body, base, lip_rows=1, shadow=None if press else (1, 1), sparkle=False, ring=WHITE if state == 'focus' else None)
+    cy = 4 + (1 if press else 0)
     if kind == 'close':
-        g = np.minimum(segment(x, y, 10, 10, 16, 16, 1.1), segment(x, y, 16, 10, 10, 16, 1.1))
+        xm = ((c.xx - 3) == (c.yy - (cy - 1))) | ((c.xx - 3) == (cy + 1 - c.yy))
+        c.put(xm & (c.xx >= 3) & (c.xx <= 5) & (c.yy >= cy - 1) & (c.yy <= cy + 1), WHITE)
     else:
-        g = segment(x, y, 9.5, 14, 16.5, 14, 1.2)
-    c.paint(g, WHITE, 0.95)
-    return c, dict(slice=None, face=[3, 3, 5, 5], min=[28, 28])
+        c.put((c.yy == cy) & (c.xx >= 3) & (c.xx <= 5), INK)
+    return c, dict(slice=None, face=[1, 1, 2, 2], min=[9, 9])
 
 
-def cursor(cw):
-    W, H = 32, 36
-    pts = [(3, 2), (3, 25), (9, 19.5), (13.5, 30), (18, 28), (13.5, 18), (21, 17.5)]
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    shape = poly(x, y, pts) - 0.6
-    c.shadow(lambda X, Y: poly(X, Y, pts) - 0.6, 0.55, (3, 4))
-    c.paint(shape + 1.5, BLACK, 1.0, body=True)
-    c.paint(shape, chrome(c, shape, cw, bevel=3, y0=2, y1=30), body=True)
-    c.paint(np.maximum(shape + 1.0, segment(x, y, 4.5, 5, 4.5, 21, 1.1)), np.clip(cw['accent2'], 0, 1), 0.9)
-    return c, dict(slice=None, face=[0, 0, 0, 0], min=[32, 36], hotspot=[3, 2])
+ARROW = [
+    '#.........',
+    '##........',
+    '#o#.......',
+    '#oo#......',
+    '#ooo#.....',
+    '#oooo#....',
+    '#ooooo#...',
+    '#oooooo#..',
+    '#ooo####..',
+    '#o#o#.....',
+    '##.#o#....',
+    '....#o#...',
+    '.....##...',
+]
 
 
-def focus_ring(cw, frame):
-    """Focus brackets: four L brackets in the corners, a thin glow line along the edges (it
-    stretches cleanly) and a spark that runs round each bracket, one position per frame."""
-    W, H = 64, 64
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    col = np.clip(cw['lcd'] * 1.15, 0, 1)
-    edge = np.abs(rect(x, y, 6, 6, W - 6, H - 6, 10)) - 0.9
-    g = np.exp(-np.maximum(edge, 0) ** 2 / 6.0)
-    c.paint_cov(np.clip(g * 0.35, 0, 1), col)
-    c.paint(edge, col, 0.55)
-    L, T = 18.0, 2.4
-    corners = ((4, 4, 1, 1), (W - 4, 4, -1, 1), (4, H - 4, 1, -1), (W - 4, H - 4, -1, -1))
-    br = np.full_like(x, 1e3)
-    for (cx, cy, sx, sy) in corners:
-        br = np.minimum(br, segment(x, y, cx, cy, cx + sx * L, cy, T))
-        br = np.minimum(br, segment(x, y, cx, cy, cx, cy + sy * L, T))
-    c.paint(br - 1.4, BLACK, 0.7)
-    c.paint(br, col)
-    c.paint(br + 1.3, WHITE, 0.55)
-    k = (frame / 4.0 * 2) % 2
-    for (cx, cy, sx, sy) in corners:
-        px, py = (cx + sx * L * (1 - k), cy) if k < 1 else (cx, cy + sy * L * (k - 1))
-        c.paint_cov(np.clip(np.exp(-((x - px) ** 2 + (y - py) ** 2) / 8.0), 0, 1), WHITE)
-    return c, dict(slice=[24, 24, 24, 24], face=[6, 6, 6, 6], min=[48, 48])
+def cursor():
+    W, H = 12, 15
+    c = Px(W, H)
+    ink = np.zeros((H, W), bool)
+    fill = np.zeros((H, W), bool)
+    for y, row in enumerate(ARROW):
+        for x, v in enumerate(row):
+            if v == '#':
+                ink[y + 1, x + 1] = True
+            elif v == 'o':
+                fill[y + 1, x + 1] = True
+    sil = ink | fill
+    c.put(shift(sil, 1, 1) & ~sil, INK)
+    c.put(ink, INK, body=True)
+    c.put(fill, CREAM, body=True)
+    c.put(fill & ~shift(fill, 0, 1), WHITE)
+    return c, dict(slice=None, face=[0, 0, 0, 0], min=[12, 15], hotspot=[1, 1])
 
 
-# ---- controller glyphs ----------------------------------------------------------------------------------------------
-# Generic letters and shapes in the skin's own chrome-and-gel style: no platform logos or colour schemes.
-GLYPHS = ['face_a', 'face_b', 'face_x', 'face_y', 'face_cross', 'face_circle', 'face_square', 'face_triangle',
-          'lb', 'rb', 'lt', 'rt', 'dpad', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right', 'stick_l', 'stick_r',
-          'start', 'select']
+def focus_ring(frame):
+    """Four SUN corner brackets with an ink outline; they pulse in and out one pixel."""
+    W, H = 22, 22
+    c = Px(W, H)
+    k = [0, 1, 1, 0][frame]
+    L = 6
+    br = np.zeros((H, W), bool)
+    for (cx, cy, sx, sy) in ((1 + k, 1 + k, 1, 1), (W - 2 - k, 1 + k, -1, 1), (1 + k, H - 2 - k, 1, -1), (W - 2 - k, H - 2 - k, -1, -1)):
+        for i in range(L):
+            for t in range(2):
+                br[cy + sy * t, cx + sx * i] = True
+                br[cy + sy * i, cx + sx * t] = True
+    c.put(grow(br) & ~br, INK)
+    c.put(br, SUN)
+    c.put(br & ~shift(br, 0, 1), WHITE)
+    return c, dict(slice=[8, 8, 8, 8], face=[2, 2, 2, 2], min=[16, 16])
 
 
-def pad_glyph(cw, name):
-    W, H = 48, 48
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    ink = np.clip(cw['text'], 0, 1)
-    acc = np.clip(cw['accent2'], 0, 1)
-
-    def chrome_body(shape, y0, y1):
-        c.shadow(shape, 0.5, (2.5, 3.5))
-        d = shape(x, y)
-        c.paint(d + 1.6, BLACK, 0.95, body=True)
-        c.paint(d + 0.4, chrome(c, d, cw, bevel=4, y0=y0, y1=y1), body=True)
-        inner = d + 3.5
-        c.paint(inner, gel(c, inner, cw['glass2'] * 0.9 + cw['accent'] * 0.25, y0 + 3, y1 - 3, 4, 0.45))
-        gd, ga = gloss(c, inner, y0 + 3, (y0 + y1) / 2, 1.5, 0.6)
-        c.paint_cov(c.cov(gd) * ga, WHITE)
-
-    def label(s, size, cx=23, cy=22.5):
-        cov = text_cov(c, s, cx, cy, size, 'mm', 800)
-        c.paint_cov(np.roll(np.roll(cov, SS, axis=0), SS // 2, axis=1) * 0.7, BLACK)
-        c.paint_cov(cov, ink)
-
-    def mark(d):
-        c.paint(d - 1.2, BLACK, 0.6)
-        c.paint(d, acc)
-
-    if name.startswith('face_'):
-        chrome_body(lambda X, Y: circle(X, Y, 23, 23, 19), 4, 42)
-        k = name[5:]
-        if len(k) == 1:
-            label(k.upper(), 22)
-        elif k == 'cross':
-            mark(np.minimum(segment(x, y, 16, 16, 30, 30, 2.2), segment(x, y, 30, 16, 16, 30, 2.2)))
-        elif k == 'circle':
-            mark(np.abs(circle(x, y, 23, 23, 8)) - 2.2)
-        elif k == 'square':
-            mark(np.abs(rect(x, y, 16, 16, 30, 30, 1)) - 2.0)
-        elif k == 'triangle':
-            mark(np.abs(poly(x, y, [(23, 14), (32, 29), (14, 29)]) + 0.5) - 2.0)
-    elif name in ('lb', 'rb'):
-        # Bumpers: a slab with the outer top corner swept up.
-        flip = name == 'rb'
-
-        def bump(X, Y):
-            Xf = (46 - X) if flip else X
-            return smin(rect(Xf, Y, 4, 14, 42, 36, 8), poly(Xf, Y, [(6, 20), (14, 8), (30, 10), (30, 24)]) - 2, 5)
-        chrome_body(bump, 8, 36)
-        label(name.upper(), 15, 23, 25)
-    elif name in ('lt', 'rt'):
-        def trig(X, Y):
-            return smin(poly(X, Y, [(12, 12), (34, 12), (39, 40), (7, 40)]) - 3, circle(X, Y, 23, 12, 12), 4)
-        chrome_body(trig, 2, 42)
-        label(name.upper(), 15, 23, 27)
-    elif name.startswith('dpad'):
-        def cross(X, Y):
-            return np.minimum(rect(X, Y, 16, 4, 30, 42, 3), rect(X, Y, 4, 16, 42, 30, 3))
-        d = cross(x, y)
-        c.shadow(cross, 0.5, (2.5, 3.5))
-        c.paint(d + 1.6, BLACK, 0.95, body=True)
-        c.paint(d + 0.4, chrome(c, d, cw, bevel=4, y0=4, y1=42, dark=0.35), body=True)
-        c.paint(circle(x, y, 23, 23, 4.5), BLACK, 0.35)
-        arms = {'dpad_up': (23, 10, 0, -1), 'dpad_down': (23, 36, 0, 1), 'dpad_left': (10, 23, -1, 0), 'dpad_right': (36, 23, 1, 0)}
-        for k, (ax, ay, dx, dy) in arms.items():
-            lit = name == k
-            tri = poly(x, y, [(ax + dx * 4, ay + dy * 4), (ax - dy * 4 - dx * 2, ay + dx * 4 - dy * 2), (ax + dy * 4 - dx * 2, ay - dx * 4 - dy * 2)])
-            if lit:
-                g = np.exp(-((x - ax) ** 2 + (y - ay) ** 2) / 50.0) * c.cov(d)
-                c.paint_cov(np.clip(g, 0, 1) * 0.9, acc)
-            c.paint(tri, acc if lit else BLACK, 1.0 if lit else 0.55)
-    elif name.startswith('stick_'):
-        d0 = circle(x, y, 23, 23, 20)
-        c.shadow(lambda X, Y: circle(X, Y, 23, 23, 20), 0.5, (2.5, 3.5))
-        c.paint(d0 + 1.6, BLACK, 0.95, body=True)
-        c.paint(d0 + 0.4, chrome(c, d0, cw, bevel=4, y0=3, y1=43, dark=0.45), body=True)
-        cap = circle(x, y, 23, 22, 13)
-        c.paint(circle(x, y, 24, 25, 14), BLACK, 0.5)
-        c.paint(cap, chrome(c, cap, cw, bevel=7, y0=9, y1=35))
-        for r in (5.5, 9.5):
-            c.paint(np.abs(circle(x, y, 23, 22, r)) - 0.6, BLACK, 0.35)
-        label(name[-1].upper(), 14, 23, 22)
-    elif name in ('start', 'select'):
-        chrome_body(lambda X, Y: rect(X, Y, 5, 12, 41, 34, 11), 12, 34)
-        if name == 'start':
-            d = np.minimum(np.minimum(segment(x, y, 16, 17, 30, 17, 1.4), segment(x, y, 16, 22.5, 30, 22.5, 1.4)), segment(x, y, 16, 28, 30, 28, 1.4))
-        else:
-            d = np.minimum(np.abs(rect(x, y, 14.5, 16, 24.5, 26, 1)) - 1.0, rect(x, y, 20.5, 20, 30.5, 30, 1))
-        c.paint(d - 1.0, BLACK, 0.6)
-        c.paint(d, ink)
-    return c, dict(slice=None, face=[2, 2, 4, 4], min=[48, 48])
-
-
-# ---- dot-matrix LCD font ---------------------------------------------------------------------------------------------
-# 5x7 cells for this skin. ASCII 32..95; the game upper-cases lowercase.
+# ---- 5x7 pixel font ------------------------------------------------------------------------------------------------
 FONT5x7 = {
     ' ': ['.....'] * 7,
     '!': ['..#..', '..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
@@ -912,69 +494,198 @@ FONT5x7 = {
     '_': ['.....', '.....', '.....', '.....', '.....', '.....', '#####'],
 }
 FONT_FIRST, FONT_COUNT, FONT_COLS = 32, 64, 16
-CELL_W, CELL_H, PITCH = 24, 32, 4      # 6x8 dot pitch (5x7 plus spacing), 4 px per dot
+CELL = (8, 10)          # art pixels per glyph cell: 5x7 + outline + shadow
 
 
-def lcd_font():
-    """White dot-matrix glyphs (the game tints them): ghost dots, a glow, the lit dots."""
+def glyph_mask(ch):
+    m = np.zeros((CELL[1], CELL[0]), bool)
+    for r, line in enumerate(FONT5x7.get(ch, FONT5x7[' '])):
+        for k, v in enumerate(line):
+            if v == '#':
+                m[1 + r, 1 + k] = True
+    return m
+
+
+def pixel_font():
+    """White glyphs with an ink outline and an ink shadow (the game tints the white)."""
     rows = FONT_COUNT // FONT_COLS
-    W, H = CELL_W * FONT_COLS, CELL_H * rows
-    c = Canvas(W, H)
-    x, y = c.x, c.y
-    lx, ly = x % CELL_W, y % CELL_H
-    col = np.floor(x / CELL_W).astype(int)
-    row = np.floor(y / CELL_H).astype(int)
-    dx = np.floor((lx - 2) / PITCH)
-    dy = np.floor((ly - 2) / PITCH)
-    ux = (lx - 2) - dx * PITCH - PITCH / 2 + 0.5
-    uy = (ly - 2) - dy * PITCH - PITCH / 2 + 0.5
-    inside = (dx >= 0) & (dx < 5) & (dy >= 0) & (dy < 7)
-    dot = np.where(inside, rbox(ux, uy, 0, 0, 1.45, 1.45, 0.7), 1e3)
-    lit = np.zeros((rows * 8, FONT_COLS * 6), bool)
+    W, H = CELL[0] * FONT_COLS, CELL[1] * rows
+    c = Px(W, H)
     for i in range(FONT_COUNT):
-        g = FONT5x7.get(chr(FONT_FIRST + i), FONT5x7[' '])
-        for r, line in enumerate(g):
-            for k, v in enumerate(line):
-                if v == '#':
-                    lit[(i // FONT_COLS) * 8 + r, (i % FONT_COLS) * 6 + k] = True
-    li = np.clip(row * 8 + dy.astype(int), 0, rows * 8 - 1)
-    lj = np.clip(col * 6 + dx.astype(int), 0, FONT_COLS * 6 - 1)
-    on = lit[li, lj] & inside
-    c.paint(dot, WHITE, 0.13)
-    on_d = np.where(on, dot, 1e3)
-    small = c.cov(on_d).reshape(H, SS, W, SS).mean(axis=(1, 3))
-    glow = np.asarray(Image.fromarray((small * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), np.float32) / 255.0
-    glow = np.repeat(np.repeat(glow, SS, axis=0), SS, axis=1)
-    c.paint_cov(np.clip(glow * 0.9, 0, 1), WHITE)
-    c.paint(on_d, WHITE, 1.0, body=True)
-    return c, dict(slice=None, face=[0, 0, 0, 0], min=[CELL_W, CELL_H])
+        g = glyph_mask(chr(FONT_FIRST + i))
+        gx, gy = (i % FONT_COLS) * CELL[0], (i // FONT_COLS) * CELL[1]
+        sil = grow(g)
+        m = np.zeros((H, W), bool)
+        cell = (slice(gy, gy + CELL[1]), slice(gx, gx + CELL[0]))
+        sh = np.zeros_like(m)
+        sh[cell] = shift(sil, 1, 1) & ~sil
+        c.put(sh, INK)
+        m[cell] = sil & ~g
+        c.put(m, INK, body=True)
+        m = np.zeros((H, W), bool)
+        m[cell] = g
+        c.put(m, WHITE, body=True)
+    return c, dict(slice=None, face=[0, 0, 0, 0], min=list(CELL))
+
+
+# ---- controller glyphs (generic shapes, no platform logos or colour schemes) ---------------------------------------
+GLYPHS = ['face_a', 'face_b', 'face_x', 'face_y', 'face_cross', 'face_circle', 'face_square', 'face_triangle',
+          'lb', 'rb', 'lt', 'rt', 'dpad', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right', 'stick_l', 'stick_r',
+          'start', 'select']
+
+
+def stamp(c, ch, x, y, color=INK):
+    g = glyph_mask(ch)[1:8, 1:6]
+    m = np.zeros((c.h, c.w), bool)
+    m[y:y + 7, x:x + 5] = g
+    c.put(m, color)
+
+
+def pad_glyph(name):
+    W, H = 16, 16
+    c = Px(W, H)
+
+    def cap(body, face=CREAM):
+        block(c, body, face, lip_rows=1, shadow=(1, 1), hi=WHITE, lip=PAPER_LIP, sparkle=False)
+
+    if name.startswith('face_'):
+        body = rr(c, 1, 1, 14, 14, 6.5)
+        cap(body)
+        k = name[5:]
+        if len(k) == 1:
+            stamp(c, k.upper(), 5, 4)
+        elif k == 'cross':
+            c.put(((c.xx - c.yy == 0) | (c.xx + c.yy == 14)) & (c.xx >= 4) & (c.xx <= 10), INK)
+        elif k == 'circle':
+            ring = rr(c, 4, 4, 11, 11, 3.5) & ~rr(c, 5, 5, 10, 10, 2.5)
+            c.put(ring, INK)
+        elif k == 'square':
+            c.put(rr(c, 4, 4, 11, 11) & ~rr(c, 5, 5, 10, 10), INK)
+        elif k == 'triangle':
+            tri = poly(c, [(7.5, 3.5), (11.5, 10.5), (3.5, 10.5)])
+            c.put(tri & ~grow(~tri) | (tri & (c.yy == 10)), INK)
+            c.put(tri & ~(tri & ~grow(~tri)) & ~(c.yy == 10), CREAM)
+    elif name in ('lb', 'rb'):
+        body = rr(c, 1, 4, 14, 12, 2)
+        cap(body)
+        stamp(c, 'L' if name == 'lb' else 'R', 3, 5)
+        stamp(c, 'B', 8, 5)
+    elif name in ('lt', 'rt'):
+        body = rr(c, 2, 1, 13, 14, 3)
+        cap(body)
+        stamp(c, 'L' if name == 'lt' else 'R', 3, 4)
+        stamp(c, 'T', 8, 4)
+    elif name.startswith('dpad'):
+        body = rr(c, 5, 1, 10, 14) | rr(c, 1, 5, 14, 10)
+        cap(body, INK2)
+        lit = {'dpad_up': (7, 3), 'dpad_down': (7, 11), 'dpad_left': (3, 7), 'dpad_right': (11, 7)}
+        for k, (ax, ay) in lit.items():
+            on = name == k
+            c.put(rr(c, ax, ay, ax + 2, ay + 2), SUN if on else lite(INK2, 0.3))
+    elif name.startswith('stick_'):
+        body = rr(c, 1, 1, 14, 14, 6.5)
+        cap(body, INK2)
+        capm = rr(c, 4, 3, 11, 10, 3.5)
+        c.put(grow(capm) & ~capm, INK)
+        c.put(capm, CREAM)
+        c.put(top_edge(capm), WHITE)
+        stamp(c, name[-1].upper(), 5, 3)
+    elif name in ('start', 'select'):
+        body = rr(c, 1, 4, 14, 12, 3.5)
+        cap(body)
+        if name == 'start':
+            for k in range(3):
+                c.put((c.yy == 6 + k * 2) & (c.xx >= 5) & (c.xx <= 10), INK)
+        else:
+            c.put(rr(c, 5, 6, 9, 10) & ~rr(c, 6, 7, 8, 9), INK)
+            c.put(rr(c, 7, 8, 11, 11), INK)
+    return c, dict(slice=None, face=[1, 1, 2, 2], min=[16, 16])
+
+
+# ---- the wordmark, redrawn in pixels -------------------------------------------------------------------------------
+_font_cache = {}
+
+
+def ttf(size, weight=800):
+    key = (size, weight)
+    if key not in _font_cache:
+        f = ImageFont.truetype(FONT_TTF, size)
+        try:
+            vals = []
+            for a in f.get_variation_axes():
+                n = a['name'] if isinstance(a['name'], str) else a['name'].decode()
+                vals.append(weight if n.lower().startswith('weight') else a.get('default', a['minimum']))
+            f.set_variation_by_axes(vals)
+        except Exception:
+            pass
+        _font_cache[key] = f
+    return _font_cache[key]
+
+
+LOGO_WORD = 'Ringer'
+LOGO_SIZE = 44          # art-pixel em size of the title face
+
+
+def logo():
+    """The title, letter by letter in its six hues, rasterised hard from the title face at art
+    resolution: a lit top row, a darker bottom row, the ink outline and the hard ink shadow."""
+    f = ttf(LOGO_SIZE, 800)
+    asc, desc = f.getmetrics()
+    W = int(f.getlength(LOGO_WORD)) + 10
+    H = asc + desc + 6
+    c = Px(W, H)
+    letters = []
+    for i, ch in enumerate(LOGO_WORD):
+        x = 3 + f.getlength(LOGO_WORD[:i])
+        im = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(im).text((x, 2), ch, fill=255, font=f)
+        letters.append(np.asarray(im) > 110)
+    union = np.zeros((H, W), bool)
+    for m in letters:
+        union |= m
+    sil = grow(union, True)
+    c.put(shift(sil, 1, 2) & ~sil, INK)
+    c.put(sil & ~union, INK, body=True)
+    for m, h in zip(letters, HUES):
+        c.put(m, h, body=True)
+        c.put(top_edge(m, 2), lite(h, 0.45))
+        c.put(bottom_edge(m, 2), dark(h, 0.22))
+    return c, dict(slice=None, face=[0, 0, 0, 0], min=[W, H])
 
 
 # ---- the set ------------------------------------------------------------------------------------------------------
 
 
+def scale(meta):
+    out = dict(meta)
+    for k in ('slice', 'face', 'min', 'hotspot'):
+        if out.get(k) is not None:
+            out[k] = [v * PX for v in out[k]]
+    return out
+
+
 def pieces(cw):
-    out = [('frame/main', frame_main(cw)), ('frame/pod', frame_pod(cw)), ('frame/modal', frame_modal(cw)),
-           ('title_plate', title_plate(cw)), ('lcd', lcd_bezel(cw)), ('slider/track', slider_track(cw)),
-           ('slider/fill', slider_fill(cw)), ('cursor', cursor(cw)), ('font', lcd_font())]
+    out = [('frame/main', frame_main()), ('frame/pod', frame_pod()), ('frame/modal', frame_modal()),
+           ('title_plate', title_plate()), ('lcd', lcd_strip()), ('slider/track', slider_track()),
+           ('slider/fill', slider_fill()), ('cursor', cursor()), ('font', pixel_font()), ('logo', logo())]
     for s in ('idle', 'hover', 'pressed', 'disabled', 'focus'):
-        out.append((f'button/{s}', button(cw, s)))
+        out.append((f'button/{s}', button(s)))
     for i in range(6):
-        out.append((f'button/glint{i}', button(cw, 'hover', glint=(i + 0.5) / 6.0)))
+        out.append((f'button/glint{i}', button('hover', glint=(i + 0.5) / 6.0)))
     for s in ('idle', 'hover', 'pressed', 'focus'):
-        out.append((f'slider/knob_{s}', slider_knob(cw, s)))
-    out.append(('toggle/off', toggle(cw, False)))
-    out.append(('toggle/on', toggle(cw, True)))
+        out.append((f'slider/knob_{s}', slider_knob(s)))
+    out.append(('toggle/off', toggle(False)))
+    out.append(('toggle/on', toggle(True)))
     for s in ('idle', 'hover', 'active', 'focus'):
-        out.append((f'tab/{s}', tab(cw, s)))
+        out.append((f'tab/{s}', tab(s)))
     for k in ('close', 'min'):
         for s in ('idle', 'hover', 'pressed', 'focus'):
-            out.append((f'nub/{k}_{s}', nub(cw, k, s)))
+            out.append((f'nub/{k}_{s}', nub(k, s)))
     for f in range(4):
-        out.append((f'focus/{f}', focus_ring(cw, f)))
+        out.append((f'focus/{f}', focus_ring(f)))
     for g in GLYPHS:
-        out.append((f'pad/{g}', pad_glyph(cw, g)))
-    return out
+        out.append((f'pad/{g}', pad_glyph(g)))
+    return [(n, c, scale(m)) for n, (c, m) in out]
 
 
 def pack(sizes):
@@ -1000,25 +711,6 @@ def pack(sizes):
     return pos, p2
 
 
-def bleed(rgba):
-    """Push colour into transparent texels so linear filtering has no dark fringe."""
-    rgb = rgba[..., :3].copy()
-    known = rgba[..., 3] > 0.004
-    for _ in range(PAD + 1):
-        w = known.astype(np.float32)
-        acc = rgb * w[..., None]
-        nacc, nw = acc.copy(), w.copy()
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            nacc += np.roll(np.roll(acc, dy, 0), dx, 1)
-            nw += np.roll(np.roll(w, dy, 0), dx, 1)
-        fill = (~known) & (nw > 0)
-        rgb[fill] = nacc[fill] / nw[fill][:, None]
-        known = known | fill
-    out = rgba.copy()
-    out[..., :3] = rgb
-    return out
-
-
 def to_u8(a):
     return (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
 
@@ -1029,24 +721,24 @@ def hexs(c):
 
 def build(out_dir, preview=None):
     os.makedirs(out_dir, exist_ok=True)
-    manifest = dict(version=1, generator='scripts/ui-skin/build.py', supersample=SS, colourways=[], pieces={},
+    manifest = dict(version=2, generator='scripts/ui-skin/build.py', supersample=1, pixel=PX, colourways=[], pieces={},
                     font=None, mask='skin_mask.png')
     layout = None
     mask_img = None
     atlases = {}
-    for cw in [c for c in COLOURWAYS if not ONLY or c['name'] in ONLY]:
-        drawn = {n: (c.result(), meta) for n, (c, meta) in pieces(cw)}
+    for cw in COLOURWAYS:
+        drawn = {n: (c.result(), meta) for n, c, meta in pieces(cw)}
         if layout is None:
             sizes = {n: (r[0].shape[1], r[0].shape[0]) for n, (r, _) in drawn.items()}
             layout = pack(sizes)
             for n, ((rgba, _), meta) in drawn.items():
                 x, y = layout[0][n]
                 e = dict(rect=[x, y, rgba.shape[1], rgba.shape[0]], slice=meta['slice'], face=meta['face'], min=meta['min'])
-                if 'hotspot' in meta:
+                if meta.get('hotspot') is not None:
                     e['hotspot'] = meta['hotspot']
                 manifest['pieces'][n] = e
-            manifest['font'] = dict(piece='font', first=FONT_FIRST, count=FONT_COUNT, cols=FONT_COLS, cell=[CELL_W, CELL_H],
-                                    dots=[5, 7], pitch=PITCH)
+            manifest['font'] = dict(piece='font', first=FONT_FIRST, count=FONT_COUNT, cols=FONT_COLS,
+                                    cell=[CELL[0] * PX, CELL[1] * PX], dots=[5, 7], pitch=PX)
         pos, height = layout
         atlas = np.zeros((height, ATLAS_W, 4), np.float32)
         mask = np.zeros((height, ATLAS_W), np.float32)
@@ -1055,7 +747,6 @@ def build(out_dir, preview=None):
             h, w = rgba.shape[:2]
             atlas[y:y + h, x:x + w] = rgba
             mask[y:y + h, x:x + w] = body
-        atlas = bleed(atlas)
         fn = f"atlas-{cw['name']}.png"
         Image.fromarray(to_u8(atlas), 'RGBA').save(os.path.join(out_dir, fn), optimize=False, compress_level=9)
         atlases[cw['name']] = atlas
@@ -1075,7 +766,7 @@ def build(out_dir, preview=None):
     return manifest
 
 
-# ---- preview (contact sheet and a 1280x800 mock, same 9-slice maths as the game) -------------------------------------
+# ---- preview (contact sheet and a 1280x800 mock, the game's 9-slice maths, nearest sampling) -------------------------
 
 
 def piece_img(atlas, e):
@@ -1086,7 +777,7 @@ def piece_img(atlas, e):
 def nine(img, sl, W, H):
     """Bevy's slicer: corners 1:1 (scaled down only when the target is smaller), edges and centre stretched."""
     if sl is None:
-        return img.resize((W, H), Image.BILINEAR)
+        return img.resize((W, H), Image.NEAREST)
     w, h = img.size
     l, t, r, b = sl
     k = min(W / w, H / h, 1.0)
@@ -1097,32 +788,41 @@ def nine(img, sl, W, H):
     for (sx0, sx1, dx0, dx1) in xs:
         for (sy0, sy1, dy0, dy1) in ys:
             if sx1 > sx0 and sy1 > sy0 and dx1 > dx0 and dy1 > dy0:
-                out.paste(img.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.BILINEAR), (dx0, dy0))
+                out.paste(img.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.NEAREST), (dx0, dy0))
     return out
 
 
-def lcd_text(atlas, man, s, scale, color):
+def tinted(img, hexcol):
+    a = np.asarray(img, np.float32) / 255
+    a[..., :3] *= hexc(hexcol)
+    return Image.fromarray(to_u8(a), 'RGBA')
+
+
+def font_text(atlas, man, s, scale, colors):
+    """Pixel-font text, each letter tinted by the next colour (one colour = plain)."""
     f = man['font']
     fx, fy, _, _ = man['pieces']['font']['rect']
     cw_, ch_ = f['cell']
-    out = Image.new('RGBA', (int(cw_ * scale * len(s)), int(ch_ * scale)))
+    adv = int(cw_ * scale * 0.85)
+    out = Image.new('RGBA', (adv * len(s) + cw_, int(ch_ * scale)))
+    k_col = 0
     for i, chr_ in enumerate(s.upper()):
         k = ord(chr_) - f['first']
         if not 0 <= k < f['count']:
             k = 0
         gx, gy = fx + (k % f['cols']) * cw_, fy + (k // f['cols']) * ch_
-        g = Image.fromarray(to_u8(atlas[gy:gy + ch_, gx:gx + cw_]), 'RGBA').resize((int(cw_ * scale), int(ch_ * scale)), Image.BILINEAR)
-        arr = np.asarray(g, np.float32) / 255
-        arr[..., :3] = arr[..., :3] * hexc(color)
-        out.alpha_composite(Image.fromarray(to_u8(arr), 'RGBA'), (int(i * cw_ * scale), 0))
+        g = Image.fromarray(to_u8(atlas[gy:gy + ch_, gx:gx + cw_]), 'RGBA').resize((int(cw_ * scale), int(ch_ * scale)), Image.NEAREST)
+        col = colors[k_col % len(colors)]
+        if chr_ != ' ':
+            k_col += 1
+        out.alpha_composite(tinted(g, col), (i * adv, 0))
     return out
 
 
 def write_preview(d, man, atlases):
     os.makedirs(d, exist_ok=True)
     for name, atlas in atlases.items():
-        cwm = next(c for c in man['colourways'] if c['name'] == name)
-        sheet = Image.new('RGBA', (1600, 1300), (40, 44, 52, 255))
+        sheet = Image.new('RGBA', (1600, 1300), (58, 46, 40, 255))
         x = y = 10
         rowh = 0
         for n, e in sorted(man['pieces'].items()):
@@ -1131,7 +831,6 @@ def write_preview(d, man, atlases):
             if e['slice']:
                 w, h = img.size
                 variants.append(nine(img, e['slice'], int(w * 1.7), int(h * 1.3)))
-                variants.append(nine(img, e['slice'], max(e['min'][0], int(w * 0.8)), max(e['min'][1], int(h * 0.9))))
             for v in variants:
                 if x + v.size[0] > 1590:
                     x = 10
@@ -1141,48 +840,76 @@ def write_preview(d, man, atlases):
                 x += v.size[0] + 10
                 rowh = max(rowh, v.size[1])
         sheet.save(os.path.join(d, f'sheet-{name}.png'))
-        mock(d, man, atlas, cwm)
+        mock(d, man, atlas, name)
 
 
-def mock(d, man, atlas, cwm):
+HUE_HEX = ['#ff5a2a', '#ffd23f', '#14c06c', '#1a7cff', '#8b5cff', '#00d8ff']
+
+
+def mock(d, man, atlas, name, backdrop=None):
     W, H = 1280, 800
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    bg = mix(hexc('101828'), hexc('2a3a5c'), (yy / H) ** 1.5)
-    grid = ((xx % 32) < 1) | ((yy % 32) < 1)
-    bg[grid] *= 1.35
-    im = Image.fromarray(to_u8(np.dstack([bg, np.ones((H, W))])), 'RGBA')
+    if backdrop and os.path.exists(backdrop):
+        im = Image.open(backdrop).convert('RGBA').resize((W, H))
+        im.alpha_composite(Image.new('RGBA', (W, H), (23, 18, 31, 70)))
+    else:
+        yy = np.mgrid[0:H, 0:W][0].astype(np.float32)
+        bg = hexc('6b3f22') * (1 - yy[..., None] / H * 0.4)
+        im = Image.fromarray(to_u8(np.dstack([bg, np.ones((H, W))])), 'RGBA')
     P = man['pieces']
+    body_font = ImageFont.truetype(os.path.join(os.path.dirname(FONT_TTF), 'Manrope.ttf'), 20)
 
-    def put(n, x, y, w=None, h=None):
-        e = P[n]
-        img = piece_img(atlas, e)
+    def put(n, x, y, w=None, h=None, tint=None):
+        img = piece_img(atlas, P[n])
         if w:
-            img = nine(img, e['slice'], w, h)
+            img = nine(img, P[n]['slice'], w, h)
+        if tint:
+            img = tinted(img, tint)
         im.alpha_composite(img, (x, y))
 
-    put('frame/main', 40, 60, 760, 560)
-    put('title_plate', 70, 40, 360, 56)
-    for i, s in enumerate(('idle', 'hover', 'pressed', 'disabled', 'focus')):
-        put(f'button/{s}', 90, 130 + i * 70, 240, 60)
-    put('button/glint2', 350, 130, 240, 60)
-    put('lcd', 350, 210, 400, 64)
-    im.alpha_composite(lcd_text(atlas, man, 'SCORE 004250', 0.75, cwm['lcd']), (374, 224))
-    put('slider/track', 350, 300, 300, 34)
-    put('slider/fill', 363, 312, 160, 10)
-    put('slider/knob_idle', 506, 292)
-    put('toggle/off', 350, 350)
-    put('toggle/on', 450, 350)
-    for i, s in enumerate(('active', 'idle', 'hover', 'focus')):
-        put(f'tab/{s}', 350 + i * 100, 420, 110, 42)
-    put('focus/0', 84, 404, 252, 72)
-    put('frame/pod', 840, 60, 400, 400)
-    for i, g in enumerate(GLYPHS):
-        put(f'pad/{g}', 900 + (i % 6) * 52, 150 + (i // 6) * 54)
-    put('frame/modal', 820, 480, 420, 280)
-    for i, n in enumerate(('nub/min_idle', 'nub/close_hover')):
-        put(n, 820 + 420 - 76 + i * 26, 488)
-    put('cursor', 640, 520)
-    im.save(os.path.join(d, f"mock-{cwm['name']}.png"))
+    def title_text(s, x, y, size, fill=(255, 244, 223, 255)):
+        dr = ImageDraw.Draw(im)
+        dr.text((x + 2, y + 4), s, font=ttf(size), fill=(23, 18, 31, 255))
+        dr.text((x, y), s, font=ttf(size), fill=fill)
+
+    # The wordmark and a tagline.
+    lg = piece_img(atlas, P['logo'])
+    im.alpha_composite(lg, (70, 250))
+    im.alpha_composite(font_text(atlas, man, 'KNUCKLE DOWN. KNOCK EM OUT.', 0.9, ['#fff4df']), (78, 250 + lg.size[1] + 10))
+    # The home cards on paper tags, each with its letter-hue chip.
+    cards = [('Tower', 'Eight rings. One Black Taw.'), ('Quick match', 'You against a bot, any field'),
+             ('Play online', 'One on one with a friend'), ('Marble Mountain', 'Race the mountain'),
+             ('Marbles', 'Bags, the Book, the shop'), ('Profile', 'Level, title, aura')]
+    for i, (t, s) in enumerate(cards):
+        y = 40 + i * 104
+        put('lcd', 720, y, 500, 92)
+        hx = HUE_HEX[i % 6]
+        dot = Image.new('RGBA', (48, 48))
+        put_m = piece_img(atlas, P['pad/face_a'])
+        put_m = tinted(put_m.resize((48, 48), Image.NEAREST), hx)
+        im.alpha_composite(put_m, (748, y + 20))
+        dr = ImageDraw.Draw(im)
+        dr.text((812, y + 14), t, font=ttf(30), fill=(23, 18, 31, 255))
+        dr.text((812, y + 52), s, font=body_font, fill=(23, 18, 31, 210))
+    # A level panel, top-left.
+    put('frame/modal', 24, 20, 470, 150)
+    dr = ImageDraw.Draw(im)
+    dr.text((60, 64), 'Lv 1 · Rookie', font=ttf(26), fill=(23, 18, 31, 255))
+    put('slider/track', 60, 100, 260, 33)
+    put('slider/fill', 69, 109, 90, 12)
+    put('button/idle', 340, 84, 130, 60, tint='#ffd23f')
+    title_text('150', 380, 96, 26)
+    # Buttons in the kinds' hues.
+    for i, (lab, hx) in enumerate((('Play', '#ff5a2a'), ('Online', '#8b5cff'), ('Go!', '#14c06c'), ('Quit', '#ff3b5c'))):
+        put('button/idle' if i != 1 else 'button/focus', 70 + i * 150, 640, 140, 60, tint=hx)
+        title_text(lab, 70 + i * 150 + 30, 652, 26)
+    put('title_plate', 70, 560, 330, 57)
+    im.alpha_composite(font_text(atlas, man, 'SETTINGS', 1.1, HUE_HEX), (140, 572))
+    put('toggle/on', 430, 565)
+    put('toggle/off', 530, 565)
+    for i, s in enumerate(('active', 'idle', 'hover')):
+        put(f'tab/{s}', 70 + i * 160, 730, 150, 42)
+    put('cursor', 300, 450)
+    im.save(os.path.join(d, f"mock-{name}.png"))
 
 
 def tree_hash(d):
@@ -1198,8 +925,9 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', default=OUT_DEFAULT)
     ap.add_argument('--preview', default=None)
-    ap.add_argument('--only', default='', help='comma list of colourways (preview iteration only)')
+    ap.add_argument('--backdrop', default=None, help='a game screenshot to lay the mock over')
     a = ap.parse_args()
-    ONLY = [n for n in a.only.split(',') if n]
+    if a.backdrop:
+        _mock = mock
+        mock = lambda d, man, atlas, name: _mock(d, man, atlas, name, a.backdrop)  # noqa: E731
     build(a.out, a.preview)
-    print('skin', a.out, tree_hash(a.out))

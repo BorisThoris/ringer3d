@@ -48,6 +48,8 @@ pub const MIN_TEXT: f32 = 18.0;
 pub const CREAM: u32 = 0xfff4df;
 pub const SUN: u32 = 0xffd23f;
 pub const ORANGE: u32 = 0xff7a2a;
+/// The wordmark's letters (R i n g e r): the house palette. scripts/ui-skin/build.py draws with the same six.
+pub const HUES: [u32; 6] = [0xff5a2a, 0xffd23f, 0x14c06c, 0x1a7cff, 0x8b5cff, 0x00d8ff];
 
 pub fn rgb(h: u32) -> Color {
     Color::srgb_u8((h >> 16) as u8, (h >> 8) as u8, h as u8)
@@ -277,7 +279,25 @@ impl UiKit<'_, '_> {
         self.text(parent, s, 20.0, false, ink())
     }
     pub fn heading(&mut self, parent: Entity, s: &str) -> Entity {
-        self.text(parent, s, 30.0, true, ink())
+        self.title_hues(parent, s, 30.0, 0)
+    }
+    /// Title type with each letter in the next of the wordmark's hues and the wordmark's hard
+    /// ink shadow: headings in the title's own style. `start` picks the first hue.
+    pub fn title_hues(&mut self, parent: Entity, s: &str, size: f32, start: usize) -> Entity {
+        let font = self.theme.fonts.title.clone();
+        let tf = |size: f32| TextFont { font: FontSource::Handle(font.clone()), font_size: FontSize::Px(size.max(MIN_TEXT)), weight: FontWeight(800), ..default() };
+        let e = self.commands.spawn((Text::new(""), tf(size), TextColor(rgb(HUES[start % HUES.len()])), TextShadow { offset: Vec2::new((size / 16.0).round().max(2.0), (size / 10.0).round().max(3.0)), color: ink() })).id();
+        let mut k = start;
+        for ch in s.chars() {
+            let col = rgb(HUES[k % HUES.len()]);
+            if !ch.is_whitespace() {
+                k += 1;
+            }
+            let span = self.commands.spawn((TextSpan::new(ch.to_string()), tf(size), TextColor(col))).id();
+            self.commands.entity(e).add_child(span);
+        }
+        self.commands.entity(parent).add_child(e);
+        e
     }
     /// Title type in cream with the ink drop shadow (on the field or a dark panel).
     pub fn title(&mut self, parent: Entity, s: &str, size: f32) -> Entity {
@@ -448,9 +468,9 @@ impl UiKit<'_, '_> {
             if self.theme.skinned() {
                 // The slanted chrome title plate.
                 let plate = self.surface(bar, Surface::TitlePlate, Node { min_height: Val::Px(56.0), min_width: Val::Px(200.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() });
-                self.title(plate, title, 34.0);
+                self.title_hues(plate, title, 34.0, 0);
             } else {
-                self.title(bar, title, 46.0);
+                self.title_hues(bar, title, 46.0, 0);
             }
         }
         self.node(root, Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(14.0), align_items: AlignItems::Center, flex_grow: 1.0, justify_content: JustifyContent::Center, ..default() })

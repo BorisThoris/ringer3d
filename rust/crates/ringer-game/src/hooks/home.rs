@@ -135,9 +135,9 @@ fn build(
     let lv = commands.spawn(title_text(&theme, c.level.level.to_string(), 26.0)).id();
     commands.entity(badge).add_child(lv);
     let col = commands.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(4.0), ..default() }).id();
-    let t1 = commands.spawn(title_text(&theme, c.title_line(), 22.0)).id();
+    let t1 = commands.spawn(text(&theme, c.title_line(), 22.0, true, ink())).id();
     let bar = xp_bar(&mut commands, &theme, c.xp_fraction(), &format!("{} / {} XP", c.level.into, c.level.need), 260.0);
-    let t2 = commands.spawn(text(&theme, c.aura_line(), 18.0, false, rgb(if c.aura >= 2000 { 0xffe178 } else { 0xcdaaff }))).id();
+    let t2 = commands.spawn(text(&theme, c.aura_line(), 18.0, false, rgb(if c.aura >= 2000 { 0xb07800 } else { 0x6a3fe0 }))).id();
     commands.entity(col).add_children(&[t1, bar, t2]);
     let coins = commands.spawn((Node { padding: UiRect::axes(Val::Px(14.0), Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(14.0)), margin: UiRect::left(Val::Px(8.0)), ..default() }, BackgroundColor(rgb(0xffc83c)), CoinTarget)).id();
     let ct = commands.spawn(text(&theme, format!("{} coins", ringer_core::profile::short(c.coins)), 20.0, true, ink())).id();

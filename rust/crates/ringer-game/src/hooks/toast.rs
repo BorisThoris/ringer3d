@@ -84,7 +84,7 @@ fn show(mut commands: Commands, theme: Option<Res<UiTheme>>, mut toasts: ResMut<
             ))
             .id();
         let stripe = commands.spawn((Node { width: Val::Px(10.0), height: Val::Px(30.0), border_radius: BorderRadius::all(Val::Px(5.0)), ..default() }, BackgroundColor(rgb(l.accent)))).id();
-        let t = commands.spawn(text(&theme, l.text, 24.0, true, rgb(crate::ui::CREAM))).id();
+        let t = commands.spawn(text(&theme, l.text, 24.0, true, crate::ui::ink())).id();
         commands.entity(card).add_children(&[stripe, t]);
         commands.entity(root).add_child(card);
     }

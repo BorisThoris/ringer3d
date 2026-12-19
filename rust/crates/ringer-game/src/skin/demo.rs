@@ -259,11 +259,11 @@ fn drive(world: &mut World) {
             }
         }
         2 => shot(world, "skin-chrome-blue"),
-        3 => set_theme(world, "candy-orange"),
+        3 => set_theme(world, "ringer"),
         4 => shot(world, "skin-candy-orange"),
-        5 => set_theme(world, "carbon-lime"),
+        5 => set_theme(world, "ringer"),
         6 => shot(world, "skin-carbon-lime"),
-        7 => set_theme(world, "chrome-blue"),
+        7 => set_theme(world, "ringer"),
         8 => mouse(world, true),
         9 => shot(world, "skin-press"),
         10 => mouse(world, false),

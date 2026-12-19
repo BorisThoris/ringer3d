@@ -18,8 +18,9 @@ fn man() -> Manifest {
 #[test]
 fn manifest_parses_and_lists_the_colourways() {
     let m = man();
-    assert_eq!(m.version, 1);
-    assert_eq!(m.colourways.len(), 3, "three colourways");
+    assert_eq!(m.version, 2);
+    assert_eq!(m.colourways.len(), ATLASES.len(), "one atlas per colourway");
+    assert_eq!(m.colourways[0].name, "ringer", "the house look");
     assert!(m.atlas_size[0] <= 2048 && m.atlas_size[1] <= 2048, "WebGL2-safe atlas size: {:?}", m.atlas_size);
     for (c, (name, _)) in m.colourways.iter().zip(ATLASES.iter()) {
         assert_eq!(&c.name, name, "embedded atlases follow manifest order");
@@ -139,30 +140,28 @@ fn alpha_hit_test_rejects_transparent_corners_and_accepts_bodies() {
     let m = man();
     let mask = AlphaMask::embedded();
     let main = m.piece("frame/main").unwrap();
-    for node in [Vec2::new(400.0, 300.0), Vec2::new(790.0, 620.0), Vec2::new(320.0, 240.0)] {
-        assert!(!mask.hit(main, node, Vec2::new(2.0, 2.0)), "main {node}: top-left corner is transparent");
-        assert!(!mask.hit(main, node, Vec2::new(node.x - 3.0, 3.0)), "main {node}: top-right corner is transparent");
-        assert!(!mask.hit(main, node, Vec2::new(6.0, node.y - 6.0)), "main {node}: the bottom-left chamfer is cut away");
+    for node in [Vec2::new(402.0, 300.0), Vec2::new(790.0, 620.0), Vec2::new(320.0, 240.0)] {
+        assert!(!mask.hit(main, node, Vec2::new(2.0, 2.0)), "main {node}: the round top-left corner is transparent");
+        assert!(!mask.hit(main, node, Vec2::new(node.x - 2.0, 2.0)), "main {node}: the top-right corner is transparent");
         assert!(mask.hit(main, node, node * 0.5), "main {node}: the centre is solid");
-        // The hard drop shadow (right of the body, below the spoiler) is not the body.
-        // Corners scale down with the node when it is smaller than the piece.
-        let k = (node.x / 400.0).min(node.y / 300.0).min(1.0);
-        assert!(!mask.hit(main, node, Vec2::new(node.x - 18.0 * k, node.y * 0.5)), "main {node}: the shadow does not take clicks");
-        // The grille hood sticks up out of the top-left: solid.
-        assert!(mask.hit(main, node, Vec2::new(70.0, 14.0) * k), "main {node}: the hood is solid");
+        assert!(mask.hit(main, node, Vec2::new(20.0, 20.0)), "main {node}: the signature corner is solid paper");
+        // The hard ink drop shadow (right of and under the outline) is not the body.
+        assert!(!mask.hit(main, node, Vec2::new(node.x - 2.0, node.y * 0.5)), "main {node}: the shadow does not take clicks");
+        assert!(!mask.hit(main, node, Vec2::new(node.x * 0.5, node.y - 2.0)), "main {node}: the shadow does not take clicks");
         // Outside the node altogether.
         assert!(!mask.hit(main, node, Vec2::new(-1.0, 50.0)));
     }
     let b = m.piece("button/idle").unwrap();
     for node in [Vec2::new(180.0, 60.0), Vec2::new(230.0, 60.0), Vec2::new(400.0, 60.0)] {
         assert!(mask.hit(b, node, Vec2::new(node.x * 0.5, 27.0)), "button {node}: centre");
-        assert!(!mask.hit(b, node, Vec2::new(node.x - 5.0, node.y - 5.0)), "button {node}: the clipped corner");
+        assert!(!mask.hit(b, node, Vec2::new(node.x - 2.0, node.y - 2.0)), "button {node}: the shadow corner");
         assert!(!mask.hit(b, node, Vec2::new(2.0, 2.0)), "button {node}: the round corner");
     }
     let modal = m.piece("frame/modal").unwrap();
     let node = Vec2::new(430.0, 260.0);
-    assert!(!mask.hit(modal, node, Vec2::new(20.0, 20.0)), "modal: the chamfered top-left");
-    assert!(mask.hit(modal, node, Vec2::new(node.x - 50.0, 14.0)), "modal: the nub socket ear is solid");
+    assert!(!mask.hit(modal, node, Vec2::new(1.0, 1.0)), "modal: the round top-left");
+    assert!(mask.hit(modal, node, Vec2::new(node.x - 50.0, 14.0)), "modal: the top edge is solid");
+    assert!(!mask.hit(modal, node, Vec2::new(node.x - 2.0, node.y * 0.5)), "modal: the shadow");
 }
 
 #[test]
