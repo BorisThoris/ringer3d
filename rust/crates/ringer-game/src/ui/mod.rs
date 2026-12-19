@@ -299,6 +299,56 @@ impl UiKit<'_, '_> {
         self.commands.entity(parent).add_child(e);
         e
     }
+    /// Text in the skin's pixel font (upper case), `px` screen pixels per font pixel (whole
+    /// numbers keep it crisp), each letter tinted with the next of `colors`. Falls back to
+    /// title type without the skin.
+    pub fn pixel_text(&mut self, parent: Entity, s: &str, px: f32, colors: &[u32]) -> Entity {
+        let Some(skin) = self.theme.skin.clone() else {
+            return self.title(parent, s, 10.0 * px);
+        };
+        let f = &skin.manifest.font;
+        let k = px / skin.manifest.font.pitch as f32;
+        let (cw, ch) = (f.cell[0] as f32 * k, f.cell[1] as f32 * k);
+        // Glyphs are 5 dots wide plus outline and shadow: advance by 6 dots, overlapping the rest.
+        let adv = 6.0 * px;
+        let row = self.commands.spawn(Node { flex_direction: FlexDirection::Row, height: Val::Px(ch), flex_shrink: 0.0, ..default() }).id();
+        let mut i = 0;
+        for c in s.chars() {
+            let [x, y, w, h] = skin.manifest.glyph(c).map(|v| v as f32);
+            let mut img = skin.image_node(0, "font");
+            img.rect = Some(Rect::new(x, y, x + w, y + h));
+            img.image_mode = NodeImageMode::Stretch;
+            img.color = rgb(colors[i % colors.len().max(1)]);
+            if !c.is_whitespace() {
+                i += 1;
+            }
+            let g = self.commands.spawn((Node { width: Val::Px(cw), height: Val::Px(ch), margin: UiRect::right(Val::Px(adv - cw)), flex_shrink: 0.0, ..default() }, img)).id();
+            self.commands.entity(row).add_child(g);
+        }
+        self.commands.entity(parent).add_child(row);
+        row
+    }
+    /// The pixel wordmark (the skin's `logo`), `scale` x its drawn size. None without the skin.
+    pub fn logo(&mut self, parent: Entity, scale: f32) -> Option<Entity> {
+        let skin = self.theme.skin.clone()?;
+        let p = skin.piece("logo")?.clone();
+        let (w, h) = p.size();
+        let e = self.commands.spawn((Node { width: Val::Px(w * scale), height: Val::Px(h * scale), flex_shrink: 0.0, ..default() }, skin.image_node(0, "logo"))).id();
+        self.commands.entity(parent).add_child(e);
+        Some(e)
+    }
+    /// A home card with the skin's pixel marble tinted `hue` (else the house `icon`).
+    pub fn card_marble(&mut self, parent: Entity, hue: u32, icon: Handle<Image>, title: &str, sub: &str, action: &str) -> Entity {
+        let Some(skin) = self.theme.skin.clone() else {
+            return self.card(parent, Some(icon), title, sub, action);
+        };
+        let c = self.card(parent, None, title, sub, action);
+        let mut img = skin.image_node(0, "icon/marble");
+        img.color = rgb(hue);
+        let m = self.commands.spawn((Node { width: Val::Px(54.0), height: Val::Px(54.0), flex_shrink: 0.0, ..default() }, img)).id();
+        self.commands.entity(c).insert_children(0, &[m]);
+        c
+    }
     /// Title type in cream with the ink drop shadow (on the field or a dark panel).
     pub fn title(&mut self, parent: Entity, s: &str, size: f32) -> Entity {
         let e = self.text(parent, s, size, true, rgb(CREAM));
@@ -468,7 +518,7 @@ impl UiKit<'_, '_> {
             if self.theme.skinned() {
                 // The slanted chrome title plate.
                 let plate = self.surface(bar, Surface::TitlePlate, Node { min_height: Val::Px(56.0), min_width: Val::Px(200.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() });
-                self.title_hues(plate, title, 34.0, 0);
+                self.pixel_text(plate, &title.to_uppercase(), 3.0, &HUES);
             } else {
                 self.title_hues(bar, title, 46.0, 0);
             }

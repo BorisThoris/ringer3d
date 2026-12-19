@@ -113,7 +113,47 @@ fn field_msaa(low: bool, deck: Option<&crate::controls::DeckProfile>) -> Msaa {
 
 /// The ground tile's size at a quality (Low paints smaller tiles).
 pub fn ground_size(q: Quality) -> u32 {
-    if q == Quality::Low { 512 } else { 1024 }
+    // Pixel-art tiles: chunky texels, the same art at every quality.
+    let _ = q;
+    128
+}
+
+/// 2x2 checker for the one band where two shades meet: everywhere else a texel takes its nearest
+/// shade flat, so the tile reads as a few hand-placed colours, not a halftone screen.
+const CHECKER: [[bool; 2]; 2] = [[false, true], [true, false]];
+/// Half-width of that band in shade steps (0.5 would dither everything).
+const DITHER_BAND: f32 = 0.12;
+
+/// Each field's pixel-art ramp, dark to light: the few shades a pixel artist would pick.
+pub fn ramp(id: ArenaId) -> &'static [u32] {
+    match id {
+        ArenaId::Desk => &[0x4a2e1e, 0x5f3d27, 0x6f4c33, 0x7f5a3b, 0x926a47],
+        ArenaId::Culdesac => &[0x6c6760, 0x837e76, 0x938e85, 0xa39d93, 0xb5afa4],
+        ArenaId::Grass => &[0x2e6b2a, 0x3c8533, 0x4c9838, 0x5fad41, 0x76c24f],
+        ArenaId::Sand => &[0xb08c5a, 0xc29f6b, 0xcfae78, 0xdbbd88, 0xe8cf9f],
+        ArenaId::Ice => &[0x24536e, 0x2f6683, 0x3f7d99, 0x6ea5bf, 0xa9cfe0, 0xd6ecf5],
+        ArenaId::Gravel => &[0x5e564e, 0x766e65, 0x887f75, 0x998d7d, 0xaea290],
+        ArenaId::Minigolf => &[0x23753a, 0x2c8e45, 0x35a64f, 0x45b95d],
+    }
+}
+
+fn lum(c: Vec3) -> f32 {
+    0.299 * c.x + 0.587 * c.y + 0.114 * c.z
+}
+
+/// A painted texel redrawn in the field's ramp: its brightness picks the nearest shade (a checker
+/// only right at a shade boundary), so the tile reads as hand-placed pixels in a few colours.
+pub fn in_ramp(id: ArenaId, c: Vec3, x: u32, y: u32) -> [u8; 3] {
+    let r = ramp(id);
+    let ls: Vec<f32> = r.iter().map(|h| lum(c3(*h))).collect();
+    let l = lum(c);
+    let (lo, hi) = (ls[0], ls[ls.len() - 1]);
+    let t = ((l - lo) / (hi - lo).max(1.0)).clamp(0.0, 1.0) * (r.len() - 1) as f32;
+    let f = t.fract();
+    let up = if (f - 0.5).abs() < DITHER_BAND { CHECKER[(y % 2) as usize][(x % 2) as usize] } else { f >= 0.5 };
+    let i = (t.floor() + if up { 1.0 } else { 0.0 }).min((r.len() - 1) as f32) as usize;
+    let h = r[i];
+    [(h >> 16) as u8, (h >> 8) as u8, h as u8]
 }
 
 /// groundArt.ts recipes: tile size (world units) and roughness.
@@ -282,9 +322,10 @@ pub fn paint_rows(id: ArenaId, size: u32, rows: std::ops::Range<u32>, level: &mu
         for x in 0..size {
             let c = paint(id, x as f32 / size as f32, y as f32 / size as f32);
             let i = ((y * size + x) * 4) as usize;
-            level[i] = c.x.round().clamp(0.0, 255.0) as u8;
-            level[i + 1] = c.y.round().clamp(0.0, 255.0) as u8;
-            level[i + 2] = c.z.round().clamp(0.0, 255.0) as u8;
+            let [r, g, b] = in_ramp(id, c, x, y);
+            level[i] = r;
+            level[i + 1] = g;
+            level[i + 2] = b;
             level[i + 3] = 255;
         }
     }
@@ -318,10 +359,11 @@ pub fn finish_ground(level: Vec<u8>, size: u32) -> Image {
     img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
         address_mode_u: ImageAddressMode::Repeat,
         address_mode_v: ImageAddressMode::Repeat,
-        mag_filter: ImageFilterMode::Linear,
+        // Crisp texels up close (pixel art); smooth mips keep the distance calm.
+        mag_filter: ImageFilterMode::Nearest,
         min_filter: ImageFilterMode::Linear,
         mipmap_filter: ImageFilterMode::Linear,
-        anisotropy_clamp: 8,
+        anisotropy_clamp: 1,
         ..default()
     });
     img
@@ -355,7 +397,7 @@ pub fn ring_texture(style: RingStyle) -> Image {
         }
     }
     let mut img = Image::new(Extent3d { width: w, height: hgt, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
-    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor { address_mode_u: ImageAddressMode::Repeat, mag_filter: ImageFilterMode::Linear, min_filter: ImageFilterMode::Linear, ..default() });
+    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor { address_mode_u: ImageAddressMode::Repeat, mag_filter: ImageFilterMode::Nearest, min_filter: ImageFilterMode::Nearest, ..default() });
     img
 }
 

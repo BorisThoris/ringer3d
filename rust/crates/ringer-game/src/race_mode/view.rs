@@ -202,6 +202,7 @@ impl RaceFx {
 
 #[allow(clippy::too_many_arguments)]
 fn build_scene(
+    pixel: Option<Res<crate::pixel_view::PixelView>>,
     fx: Option<Res<RaceFx>>,
     mut commands: Commands,
     run: Option<Res<RaceRun>>,
@@ -287,11 +288,14 @@ fn build_scene(
         AmbientLight { color: Color::srgb(0.75, 0.85, 1.0), brightness: 0.32, ..default() },
     ));
     if let (Some(cfg), Some(mut stats)) = (cfg, stats) {
-        crate::attach_offscreen_target(&mut cam, &cfg, &mut images, &mut stats);
+        let _ = &cfg;
         let t = crate::now_ms();
         stats.built_at = Some(t);
         stats.built_frame = stats.frame;
         stats.last = t;
+    }
+    if let Some(p) = pixel.as_ref() {
+        cam.insert(p.target());
     }
     if fx.bloom {
         cam.insert(Bloom { intensity: 0.1, prefilter: BloomPrefilter { threshold: 1.1, threshold_softness: 0.2 }, composite_mode: BloomCompositeMode::Additive, ..Bloom::NATURAL });

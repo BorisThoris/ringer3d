@@ -9,7 +9,7 @@ use bevy::{
     sprite::{BorderRect, SliceScaleMode, TextureSlicer},
     text::{FontSize, FontSource, FontWeight},
     ui::{
-        UiTargetCamera, VisualBox,
+        VisualBox,
         widget::{NodeImageMode, TextShadow},
     },
 };
@@ -287,7 +287,7 @@ fn build_hud(
     art: Option<Res<RaceHudArt>>,
     skin: Option<Res<Skin>>,
 ) {
-    let (Some(_), Some(scene)) = (run, scene) else { return };
+    let (Some(_), Some(_scene)) = (run, scene) else { return };
     if !existing.is_empty() {
         return;
     }
@@ -319,7 +319,7 @@ fn build_hud(
     let (star, coin, medals, finished) = (art.star.clone(), art.coin.clone(), art.medals.clone(), art.finished.clone());
 
     let root = commands
-        .spawn((Node { width: Val::Percent(100.0), height: Val::Percent(100.0), position_type: PositionType::Absolute, ..default() }, UiTargetCamera(scene.cam), HudRoot, RaceEntity))
+        .spawn((Node { width: Val::Percent(100.0), height: Val::Percent(100.0), position_type: PositionType::Absolute, ..default() }, HudRoot, RaceEntity))
         .id();
     let abs = |top: Option<f32>, right: Option<f32>, bottom: Option<f32>, left: Option<f32>| Node {
         position_type: PositionType::Absolute,

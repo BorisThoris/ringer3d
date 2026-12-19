@@ -410,7 +410,7 @@ impl Plugin for SkinPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SkinTheme>()
             .init_resource::<adopt::HouseArt>()
-            .add_systems(PostUpdate, (adopt::adopt_house, adopt::pad_to_face, adopt::ink_text).chain().before(bevy::ui::UiSystems::Prepare))
+            .add_systems(PostUpdate, (adopt::adopt_house, adopt::pad_to_face, adopt::ink_text, adopt::pixel_shapes).chain().before(bevy::ui::UiSystems::Prepare))
             .init_resource::<SkinFocus>()
             .init_resource::<SkinPointer>()
             .add_message::<SkinEvent>()

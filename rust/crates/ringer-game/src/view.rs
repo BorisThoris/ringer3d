@@ -6,10 +6,10 @@
 use std::collections::HashMap;
 
 use bevy::{
+    post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter},
     camera::Hdr,
     light::{CascadeShadowConfigBuilder, NotShadowCaster, ShadowFilteringMethod},
     pbr::{DistanceFog, FogFalloff},
-    post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter},
     prelude::*,
     render::view::Tonemapping,
 };
@@ -153,29 +153,30 @@ pub fn cascades() -> CascadeShadowConfigBuilder {
 }
 
 /// The one camera (also the UI's), there from the first frame so menus draw before any field.
-fn spawn_camera(mut commands: Commands, cfg: Res<crate::Config>, mut images: ResMut<Assets<Image>>, mut stats: ResMut<crate::Stats>, deck: Option<Res<crate::controls::DeckProfile>>) {
+fn spawn_camera(mut commands: Commands, pixel: Res<crate::pixel_view::PixelView>, deck: Option<Res<crate::controls::DeckProfile>>) {
     // The graphics preset's shadow map (a Deck 1024, the desktop 2048). MSAA is the field's
     // (arena_look: by quality and preset), set once when the field is built: setting it here too
     // recompiled every pipeline mid-start and left frames with no scene or UI art.
     let preset = deck.map(|d| d.preset).unwrap_or_default();
     commands.insert_resource(bevy::light::DirectionalLightShadowMap { size: preset.shadow_map() });
     let fog = Color::srgb_u8(0xcd, 0xb7, 0x96);
-    let mut cam = commands.spawn((
+    let cam = commands.spawn((
         Camera3d::default(),
         MainCam,
-        IsDefaultUiCamera,
+        // Drawn into the pixel view's image (full resolution unless RINGER_PIXEL asks otherwise).
+        pixel.target(),
         Projection::Perspective(PerspectiveProjection { fov: 48f32.to_radians(), near: 0.05, far: 400.0, ..default() }),
         Transform::from_xyz(0.0, 8.0, 10.0).looking_at(Vec3::ZERO, Vec3::Y),
         Hdr,
         Tonemapping::AcesFitted,
         // three's ACESFilmic scales by exposure / 0.6 before the fit: ev100 -1 gives 1/0.6.
         bevy::camera::Exposure { ev100: -1.0 },
-        Bloom { intensity: 0.12, prefilter: BloomPrefilter { threshold: 0.96, threshold_softness: 0.1 }, composite_mode: BloomCompositeMode::Additive, ..Bloom::NATURAL },
         DistanceFog { color: fog, falloff: FogFalloff::Linear { start: FOG_NEAR, end: FOG_FAR }, ..default() },
         AmbientLight { color: Color::srgb_u8(0xff, 0xf0, 0xd8), brightness: 0.5 / std::f32::consts::PI, ..default() },
+        Bloom { intensity: 0.12, prefilter: BloomPrefilter { threshold: 0.96, threshold_softness: 0.1 }, composite_mode: BloomCompositeMode::Additive, ..Bloom::NATURAL },
         ShadowFilteringMethod::Gaussian,
     ));
-    crate::attach_offscreen_target(&mut cam, &cfg, &mut images, &mut stats);
+    let _ = cam;
     commands.insert_resource(ClearColor(fog));
 }
 

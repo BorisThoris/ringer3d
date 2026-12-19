@@ -171,6 +171,49 @@ pub fn ink_text(
     }
 }
 
+fn val_px(v: Val) -> f32 {
+    if let Val::Px(p) = v { p } else { 0.0 }
+}
+
+/// Plain coloured shapes drawn with nodes (pills, badges, chips, bars, highlights) get the
+/// skin's pixel treatment: square corners, a 3 px ink outline and the title's hard ink drop
+/// shadow. Small dots (under 14 px) and translucent fills (dims, overlays) are left alone.
+#[allow(clippy::type_complexity)]
+pub fn pixel_shapes(mut commands: Commands, mut q: Query<(Entity, &mut Node, &BackgroundColor, Option<&BorderColor>, Option<&BoxShadow>), (Or<(Changed<Node>, Changed<BackgroundColor>)>, Without<SkinImage>, Without<ImageNode>)>) {
+    let ink = crate::ui::ink();
+    for (e, mut n, bg, border, shadow) in &mut q {
+        let round = n.border_radius != BorderRadius::ZERO;
+        if !round || bg.0.alpha() < 0.5 {
+            continue;
+        }
+        let small = val_px(n.width).is_some_and_lt(14.0) || val_px(n.height).is_some_and_lt(14.0);
+        n.border_radius = BorderRadius::ZERO;
+        if small {
+            continue;
+        }
+        if border.is_none() {
+            if n.border == UiRect::ZERO {
+                n.border = UiRect::all(Val::Px(3.0));
+            }
+            commands.entity(e).insert(BorderColor::all(ink));
+        }
+        let tiny = val_px(n.width).is_some_and_lt(30.0) || val_px(n.height).is_some_and_lt(30.0);
+        if shadow.is_none() && !tiny {
+            commands.entity(e).insert(BoxShadow::new(ink, Val::Px(3.0), Val::Px(4.0), Val::ZERO, Val::ZERO));
+        }
+    }
+}
+
+trait LtExt {
+    fn is_some_and_lt(self, v: f32) -> bool;
+}
+impl LtExt for f32 {
+    /// A set size (non-zero) below `v`.
+    fn is_some_and_lt(self, v: f32) -> bool {
+        self > 0.0 && self < v
+    }
+}
+
 /// Content on a skinned surface stays on its face, whatever padding the screen gave the node
 /// (screens often re-insert their own `Node` after the kit made it).
 #[allow(clippy::type_complexity)]

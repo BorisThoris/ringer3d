@@ -29,6 +29,7 @@ pub mod marble;
 pub mod online;
 pub mod outcome;
 pub mod persist;
+pub mod pixel_view;
 pub mod platform;
 pub mod race_mode;
 pub mod scene_ready;
@@ -194,6 +195,7 @@ pub fn run(cfg: Config) -> AppExit {
     let setup = session::MatchSetup { seed: cfg.seed, ..default() };
     app.add_plugins(MaterialPlugin::<MarbleMaterial>::default())
         .add_plugins(session::SessionPlugin { setup })
+        .add_plugins(pixel_view::PixelViewPlugin)
         .add_plugins(view::ViewPlugin { ink: cfg.ink, closeup: cfg.scene == SceneKind::Closeup })
         .insert_resource(FxClock { t: cfg.time.unwrap_or(0.0), fixed: cfg.time.is_some() })
         .insert_resource(Stats::default())

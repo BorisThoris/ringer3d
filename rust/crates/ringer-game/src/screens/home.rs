@@ -70,13 +70,19 @@ fn build(mut ui: UiKit, entries: Res<HomeEntries>, tower: Res<crate::tower::Towe
         .id();
     // Title: one colour per letter, as screens.tsx draws it.
     let left = ui.col(root, 6.0);
-    let word = ui.row(left, 0.0);
-    for (ch, col) in [("R", 0xff5a2a), ("i", 0xffd23f), ("n", 0x14c06c), ("g", 0x1a7cff), ("e", 0x8b5cff), ("r", 0x00d8ff)] {
-        let t = ui.text(word, ch, 128.0, true, rgb(col));
-        ui.commands.entity(t).insert(bevy::ui::widget::TextShadow { offset: Vec2::new(4.0, 7.0), color: crate::ui::ink() });
+    if ui.logo(left, 1.0).is_some() {
+        // The skin's pixel wordmark and the tagline in the pixel font.
+        ui.node(left, Node { height: Val::Px(8.0), ..default() });
+        ui.pixel_text(left, "KNUCKLE DOWN. KNOCK 'EM OUT.", 2.0, &[crate::ui::CREAM]);
+        ui.pixel_text(left, "KEEP WHAT YOU WIN.", 2.0, &[crate::ui::SUN]);
+    } else {
+        let word = ui.row(left, 0.0);
+        for (ch, col) in [("R", 0xff5a2a), ("i", 0xffd23f), ("n", 0x14c06c), ("g", 0x1a7cff), ("e", 0x8b5cff), ("r", 0x00d8ff)] {
+            let t = ui.text(word, ch, 128.0, true, rgb(col));
+            ui.commands.entity(t).insert(bevy::ui::widget::TextShadow { offset: Vec2::new(4.0, 7.0), color: crate::ui::ink() });
+        }
+        ui.title(left, "Knuckle down. Knock 'em out. Keep what you win.", 24.0);
     }
-    let tag = ui.title(left, "Knuckle down. Knock 'em out. Keep what you win.", 24.0);
-    let _ = tag;
     let run = tower.progress.run.as_ref().map(|r| (r.fighter.as_str(), r.stage));
     let mut cards = builtin(run);
     for e in &entries.0 {
@@ -90,9 +96,10 @@ fn build(mut ui: UiKit, entries: Res<HomeEntries>, tower: Res<crate::tower::Towe
         Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), width: Val::Px(470.0), max_height: Val::Percent(100.0), overflow: Overflow::scroll_y(), ..default() },
         ScrollPosition::default(),
     ));
-    for (e, sub) in cards {
+    for (i, (e, sub)) in cards.into_iter().enumerate() {
         let icon = icons.marble(e.icon, &mut images);
-        ui.card(list, Some(icon), e.title, &sub, &format!("home:{}", e.id));
+        // Each card's marble takes the next letter colour of the wordmark.
+        ui.card_marble(list, crate::ui::HUES[i % crate::ui::HUES.len()], icon, e.title, &sub, &format!("home:{}", e.id));
     }
 }
 

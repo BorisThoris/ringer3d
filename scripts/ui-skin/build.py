@@ -602,6 +602,24 @@ def pad_glyph(name):
     return c, dict(slice=None, face=[1, 1, 2, 2], min=[16, 16])
 
 
+def marble_icon():
+    """A light marble (the game tints it per card): ink outline, a swirl band, a white glint and
+    the hard ink shadow."""
+    W, H = 18, 18
+    c = Px(W, H)
+    body = rr(c, 2, 2, 15, 15, 6.5)
+    sil = grow(body)
+    c.put(shift(sil, 1, 2) & ~sil, INK)
+    c.put(sil & ~body, INK, body=True)
+    c.put(body, grey(0.88), body=True)
+    band = body & (np.abs((c.xx - 8.5) + (c.yy - 8.5) * 0.9) < 1.6)
+    c.put(band, grey(0.62))
+    c.put(body & (c.yy >= 12), grey(0.74))
+    c.put(band & (c.yy >= 12), grey(0.55))
+    c.put(((c.xx == 5) & (c.yy >= 5) & (c.yy <= 6)) | ((c.xx == 6) & (c.yy == 4)), WHITE)
+    return c, dict(slice=None, face=[0, 0, 0, 0], min=[W, H])
+
+
 # ---- the wordmark, redrawn in pixels -------------------------------------------------------------------------------
 _font_cache = {}
 
@@ -667,7 +685,7 @@ def scale(meta):
 def pieces(cw):
     out = [('frame/main', frame_main()), ('frame/pod', frame_pod()), ('frame/modal', frame_modal()),
            ('title_plate', title_plate()), ('lcd', lcd_strip()), ('slider/track', slider_track()),
-           ('slider/fill', slider_fill()), ('cursor', cursor()), ('font', pixel_font()), ('logo', logo())]
+           ('slider/fill', slider_fill()), ('cursor', cursor()), ('font', pixel_font()), ('logo', logo()), ('icon/marble', marble_icon())]
     for s in ('idle', 'hover', 'pressed', 'disabled', 'focus'):
         out.append((f'button/{s}', button(s)))
     for i in range(6):
