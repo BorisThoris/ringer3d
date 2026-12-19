@@ -212,6 +212,8 @@ fn build_match_view(
     mut std_mats: ResMut<Assets<StandardMaterial>>,
     mut marble_mats: ResMut<Assets<MarbleMaterial>>,
     mut rig: ResMut<CamRig>,
+    mut images: ResMut<Assets<Image>>,
+    mut detail: Local<Option<Handle<Image>>>,
 ) {
     let (Some(assets), Some(kit)) = (assets, kit) else { return };
     // A new match, or a new field (the marbles reflect it): build the table's things again.
@@ -233,12 +235,22 @@ fn build_match_view(
     *view = MatchView { generation: Some(s.generation), field: assets.ver, ..default() };
     rig.ready = false;
     let ink_mat = kit.ink.clone();
+    // The pieces' pixel-art detail (arena_look::pixel_detail), twice per UV square so a long wall's
+    // texels match the scenery's.
+    let detail = detail.get_or_insert_with(|| images.add(crate::arena_look::pixel_detail())).clone();
 
     // ---- the map's pieces ---------------------------------------------------------------
     for (i, p) in s.map.pieces.iter().enumerate() {
         let skin = p.skin().unwrap_or(p.kind());
         let col = srgb(skin_color(skin, i));
-        let mat = std_mats.add(StandardMaterial { base_color: col, perceptual_roughness: 0.7, reflectance: 0.2, ..default() });
+        let mat = std_mats.add(StandardMaterial {
+            base_color: col,
+            base_color_texture: Some(detail.clone()),
+            uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(2.0)),
+            perceptual_roughness: 0.7,
+            reflectance: 0.2,
+            ..default()
+        });
         let (mesh, hull, tf): (Handle<Mesh>, Option<Handle<Mesh>>, Transform) = match p {
             Piece::Wall { x, z, len, thick, h, a, .. } => {
                 let (l, t, hh) = (*len as f32, *thick as f32, *h as f32);

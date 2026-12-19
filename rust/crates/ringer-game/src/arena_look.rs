@@ -156,6 +156,34 @@ pub fn in_ramp(id: ArenaId, c: Vec3, x: u32, y: u32) -> [u8; 3] {
     [(h >> 16) as u8, (h >> 8) as u8, h as u8]
 }
 
+/// The props' and bank's shared pixel-art detail: 16x16 texels in three close shades laid in
+/// clumps, multiplied into each surface's colour (nearest-sampled, so the texels stay crisp while
+/// the shapes stay smooth).
+pub fn pixel_detail() -> Image {
+    const N: u32 = 16;
+    let mut data = Vec::with_capacity((N * N * 4) as usize);
+    for y in 0..N {
+        for x in 0..N {
+            let n = fbm(x as f32 / N as f32, y as f32 / N as f32, 4, 2, 91);
+            let s: u8 = if n < DETAIL_DARK { 196 } else if n < DETAIL_MID { 226 } else { 255 };
+            data.extend_from_slice(&[s, s, s, 255]);
+        }
+    }
+    let mut img = Image::new(Extent3d { width: N, height: N, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
+    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        mag_filter: ImageFilterMode::Nearest,
+        min_filter: ImageFilterMode::Nearest,
+        ..default()
+    });
+    img
+}
+
+/// pixel_detail's shade thresholds on its noise (below DARK: darkest, below MID: middle).
+pub const DETAIL_DARK: f32 = 0.42;
+pub const DETAIL_MID: f32 = 0.53;
+
 /// groundArt.ts recipes: tile size (world units) and roughness.
 pub fn ground_recipe(id: ArenaId) -> (f32, f32) {
     match id {
@@ -480,10 +508,29 @@ struct Builder<'a, 'w, 's> {
     mats: &'a mut Assets<StandardMaterial>,
     ink: Handle<StandardMaterial>,
     shadows: bool,
+    /// pixel_detail, shared by every textured part.
+    detail: Handle<Image>,
 }
 
 impl Builder<'_, '_, '_> {
+    /// A matte part in pixel-art detail (texels about a box face's size / 16).
     fn matte(&mut self, color: u32, rough: f32) -> Handle<StandardMaterial> {
+        self.matte_px(color, rough, 1.0)
+    }
+    /// As matte, the detail repeated `k` times across the mesh's UVs (blobs and cones wrap one
+    /// UV square round their whole surface, so they need more repeats to match box texels).
+    fn matte_px(&mut self, color: u32, rough: f32, k: f32) -> Handle<StandardMaterial> {
+        self.mats.add(StandardMaterial {
+            base_color: srgb(color),
+            base_color_texture: Some(self.detail.clone()),
+            uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(k)),
+            perceptual_roughness: rough,
+            reflectance: 0.12,
+            ..default()
+        })
+    }
+    /// A plain matte part, for meshes without UVs (grass tufts).
+    fn plain(&mut self, color: u32, rough: f32) -> Handle<StandardMaterial> {
         self.mats.add(StandardMaterial { base_color: srgb(color), perceptual_roughness: rough, reflectance: 0.12, ..default() })
     }
     /// A solid part with its ink hull (the mesh scaled out a touch, front faces culled).
@@ -511,14 +558,14 @@ impl Builder<'_, '_, '_> {
         let g = self.group(r, a, 0.0);
         let n = 3 + rng.int(2);
         for i in 0..n {
-            let mat = self.matte(colors[i % colors.len()], 0.95);
+            let mat = self.matte_px(colors[i % colors.len()], 0.95, 3.0);
             let s = size * rng.range(0.55, 0.85) as f32;
             let tf = Transform::from_xyz(rng.range(-0.5, 0.5) as f32 * size, s * 0.6, rng.range(-0.5, 0.5) as f32 * size).with_scale(Vec3::new(s, s * 0.85, s));
             self.part(g, blob_mesh(rng.int(1_000_000) as u32, 2), mat, tf, 0.06);
         }
     }
     fn rock(&mut self, rng: &mut Rng, colors: &[u32], s_min: f64, s_max: f64, sx: f32, sy: f32, sz: f32, yk: f32, r: f32, a: f32) {
-        let mat = self.matte(colors[rng.int(colors.len())], 0.9);
+        let mat = self.matte_px(colors[rng.int(colors.len())], 0.9, 3.0);
         let mesh = blob_mesh(rng.int(1_000_000) as u32, 3);
         let s = rng.range(s_min, s_max) as f32;
         let g = self.group(r, a, s * yk);
@@ -530,7 +577,7 @@ impl Builder<'_, '_, '_> {
         self.part(g, Cylinder::new(h * 0.06, h * 0.3).mesh().resolution(8).build(), trunk, Transform::from_xyz(0.0, h * 0.15, 0.0), 0.08);
         for i in 0..3 {
             let rr = h * (0.32 - i as f32 * 0.07);
-            let green = self.matte(if i % 2 == 1 { 0x2f6b45 } else { 0x2a5f3e }, 0.9);
+            let green = self.matte_px(if i % 2 == 1 { 0x2f6b45 } else { 0x2a5f3e }, 0.9, 2.0);
             self.part(g, Cone { radius: rr, height: h * 0.42 }.mesh().resolution(10).build(), green, Transform::from_xyz(0.0, h * (0.36 + i as f32 * 0.2), 0.0), 0.06);
             if snow {
                 let white = self.matte(0xf4f8fc, 0.8);
@@ -572,7 +619,7 @@ fn scenery(b: &mut Builder, id: ArenaId, rng: &mut Rng, low: bool) {
         }
         ArenaId::Grass => {
             let mesh = tufts_mesh(rng, if low { 70 } else { 160 }, bd - 0.2, bd + 3.4, 0.7);
-            let mat = b.matte(0x3f8a2e, 0.9);
+            let mat = b.plain(0x3f8a2e, 0.9);
             let g = b.group(0.0, 0.0, 0.0);
             b.part(g, mesh, mat, Transform::default(), 0.0);
             for a in around(rng, 8, 0.3) {
@@ -583,7 +630,7 @@ fn scenery(b: &mut Builder, id: ArenaId, rng: &mut Rng, low: bool) {
         }
         ArenaId::Sand => {
             let mesh = tufts_mesh(rng, if low { 40 } else { 90 }, bd + 0.5, bd + 3.6, 0.9);
-            let mat = b.matte(0xa8a85a, 0.9);
+            let mat = b.plain(0xa8a85a, 0.9);
             let g = b.group(0.0, 0.0, 0.0);
             b.part(g, mesh, mat, Transform::default(), 0.0);
             for a in around(rng, 5, 1.0) {
@@ -764,7 +811,8 @@ fn ensure_field(
     // The bank at the edge of play, inked.
     let (profile, color, brough) = bank(want);
     let pts: Vec<(f32, f32)> = profile.iter().map(|&(dr, hh)| (boundary + dr, hh)).collect();
-    let mut bank_mat = StandardMaterial { base_color: srgb(color), perceptual_roughness: brough, reflectance: 0.2, ..default() };
+    let detail = images.add(pixel_detail());
+    let mut bank_mat = StandardMaterial { base_color: srgb(color), base_color_texture: Some(detail.clone()), perceptual_roughness: brough, reflectance: 0.2, ..default() };
     bank_mat.double_sided = true;
     bank_mat.cull_mode = None;
     commands.spawn((Mesh3d(meshes.add(lathe(&pts, 180))), MeshMaterial3d(std_mats.add(bank_mat)), FieldEntity));
@@ -786,7 +834,7 @@ fn ensure_field(
         FieldEntity,
     ));
     let mut rng = Rng::new(a.id.id().len() as u32 * 1013 + 7);
-    let mut b = Builder { commands: &mut commands, meshes: &mut meshes, mats: &mut std_mats, ink: kit_ink, shadows: !low };
+    let mut b = Builder { commands: &mut commands, meshes: &mut meshes, mats: &mut std_mats, ink: kit_ink, shadows: !low, detail };
     scenery(&mut b, want, &mut rng, low);
 
     fog.color = fog_c;

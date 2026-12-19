@@ -51,6 +51,9 @@ struct Marble {
 @group(constants::MATERIAL_BIND_GROUP) @binding(4) var ground_smp: sampler;
 
 const PI: f32 = 3.14159265;
+// Pixel art: the view ray snaps to a grid this many cells across the marble's disc, so each
+// cell shades as one flat pixel while the silhouette stays round.
+const PIXEL_CELLS: f32 = 14.0;
 const STEPS: i32 = 56;
 
 // ---- noise (effects.ts NOISE, verbatim maths) ------------------------------------------------
@@ -204,11 +207,27 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let c = m.center.xyz;
     let r = m.center.w;
     let ro = view.world_position;
-    let rd = normalize(in.world_position.xyz - ro);
     let oc = ro - c;
+    // The true ray decides the (smooth) silhouette.
+    let rd0 = normalize(in.world_position.xyz - ro);
+    let b0 = dot(oc, rd0);
+    let h0 = b0 * b0 - (dot(oc, oc) - r * r);
+    if (h0 < 0.0) { discard; }
+    // Snap its hit point to the pixel grid on the disc facing the camera, and shade that cell.
+    let px_fwd = normalize(c - ro);
+    var px_side = cross(px_fwd, vec3(0.0, 1.0, 0.0));
+    if (dot(px_side, px_side) < 1e-6) { px_side = vec3(1.0, 0.0, 0.0); }
+    px_side = normalize(px_side);
+    let px_up = cross(px_side, px_fwd);
+    let d0 = (ro + rd0 * (-b0 - sqrt(h0)) - c) / r;
+    let half_cells = PIXEL_CELLS * 0.5;
+    var px_g = (floor(vec2(dot(d0, px_side), dot(d0, px_up)) * half_cells) + 0.5) / half_cells;
+    let px_len = length(px_g);
+    if (px_len > 0.97) { px_g = px_g * (0.97 / px_len); }
+    let px_hit = c + r * (px_g.x * px_side + px_g.y * px_up - sqrt(max(1.0 - dot(px_g, px_g), 0.0)) * px_fwd);
+    let rd = normalize(px_hit - ro);
     let b = dot(oc, rd);
-    let h = b * b - (dot(oc, oc) - r * r);
-    if (h < 0.0) { discard; }
+    let h = max(b * b - (dot(oc, oc) - r * r), 0.0);
     let p = ro + rd * (-b - sqrt(h));
     let n = normalize(p - c);
     let cosi = clamp(-dot(rd, n), 0.0, 1.0);

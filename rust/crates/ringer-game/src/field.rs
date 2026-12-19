@@ -238,14 +238,24 @@ fn f32_to_f16(v: f32) -> u16 {
     r.min(sign as u32 | 0x7bff) as u16
 }
 
-/// A lathe (arenaBuilder's bank): profile (radius, height) swept round the y axis.
+/// World units per repeat of a lathe's UVs (a 16-texel detail tile: about 0.12 units a texel).
+pub const LATHE_UV_TILE: f32 = 2.0;
+
+/// A lathe (arenaBuilder's bank): profile (radius, height) swept round the y axis. UVs run in
+/// world units / LATHE_UV_TILE: u round the ring at the profile's mean radius, v down the profile.
 pub fn lathe(profile: &[(f32, f32)], segments: u32) -> Mesh {
     let mut pos = Vec::new();
     let mut nor = Vec::new();
+    let mut uv = Vec::new();
     let mut idx = Vec::new();
+    let r_mid = profile.iter().map(|p| p.0).sum::<f32>() / profile.len().max(1) as f32;
+    let round = std::f32::consts::TAU * r_mid / LATHE_UV_TILE;
+    let mut along = 0.0;
     for w in profile.windows(2) {
         let (r0, h0) = w[0];
         let (r1, h1) = w[1];
+        let (v0, v1) = (along, along + Vec2::new(r1 - r0, h1 - h0).length() / LATHE_UV_TILE);
+        along = v1;
         // Outward normal of this profile segment.
         let n2 = Vec2::new(h1 - h0, -(r1 - r0)).normalize_or_zero();
         let n2 = if n2 == Vec2::ZERO { Vec2::X } else { n2 };
@@ -258,6 +268,9 @@ pub fn lathe(profile: &[(f32, f32)], segments: u32) -> Mesh {
             let n = [n2.x * c, n2.y, n2.x * si];
             nor.push(n);
             nor.push(n);
+            let u = s as f32 / segments as f32 * round;
+            uv.push([u, v0]);
+            uv.push([u, v1]);
         }
         for s in 0..segments {
             let a = base + s * 2;
@@ -267,6 +280,7 @@ pub fn lathe(profile: &[(f32, f32)], segments: u32) -> Mesh {
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, nor)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
         .with_inserted_indices(Indices::U32(idx))
 }
 
