@@ -21,7 +21,7 @@ use crate::art::{Canvas, INK, Rgba, circle, rbox, ring, segment};
 use crate::marble::{Decal, Look, MarbleKit, MarbleMaterial, spawn_marble};
 use crate::platform::WallClock;
 use crate::screens::{HomeEntry, Screen, ScreenAppExt};
-use crate::ui::{UiEvent, UiFocus, UiTheme, UiValue, Widget, WidgetKind, ink, rgb, sliced};
+use crate::ui::{Surface, UiEvent, UiFocus, UiTheme, UiValue, Widget, WidgetKind, ink, rgb, sliced};
 use crate::view::{MainCam, SceneAssets, ViewOptions};
 
 /// Seconds between the mascot's lines.
@@ -139,7 +139,7 @@ fn build(
     let bar = xp_bar(&mut commands, &theme, c.xp_fraction(), &format!("{} / {} XP", c.level.into, c.level.need), 260.0);
     let t2 = commands.spawn(text(&theme, c.aura_line(), 18.0, false, rgb(if c.aura >= 2000 { 0xb07800 } else { 0x6a3fe0 }))).id();
     commands.entity(col).add_children(&[t1, bar, t2]);
-    let coins = commands.spawn((Node { padding: UiRect::axes(Val::Px(14.0), Val::Px(6.0)), border_radius: BorderRadius::all(Val::Px(14.0)), margin: UiRect::left(Val::Px(8.0)), ..default() }, BackgroundColor(rgb(0xffc83c)), CoinTarget)).id();
+    let coins = commands.spawn((Node { padding: UiRect::new(Val::Px(22.0), Val::Px(26.0), Val::Px(9.0), Val::Px(15.0)), min_height: Val::Px(48.0), align_items: AlignItems::Center, margin: UiRect::left(Val::Px(8.0)), ..default() }, theme.surface(Surface::Selected), CoinTarget)).id();
     let ct = commands.spawn(text(&theme, format!("{} coins", ringer_core::profile::short(c.coins)), 20.0, true, ink())).id();
     commands.entity(coins).add_child(ct);
     commands.entity(strip).add_children(&[badge, col, coins]);
@@ -187,10 +187,15 @@ fn build(
 /// A green XP bar with its numbers on it.
 pub fn xp_bar(commands: &mut Commands, theme: &UiTheme, frac: f32, label: &str, width: f32) -> Entity {
     // Never wider than the card it sits in (a skinned card pads its content onto the face).
-    let back = commands.spawn((Node { width: Val::Px(width), max_width: Val::Percent(100.0), height: Val::Px(24.0), border_radius: BorderRadius::all(Val::Px(12.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(ink()))).id();
-    let fill = commands.spawn((Node { width: Val::Percent(frac * 100.0), height: Val::Percent(100.0), border_radius: BorderRadius::all(Val::Px(12.0)), ..abs(Some(0.0), Some(0.0), None, None) }, BackgroundColor(rgb(0x3ccf6a)))).id();
-    let t = commands.spawn(text(theme, label, 18.0, true, rgb(crate::ui::CREAM))).id();
-    commands.entity(back).add_children(&[fill, t]);
+    // The skin's pixel groove and its green fill (the slider's pieces).
+    let back = commands
+        .spawn((Node { width: Val::Px(width), max_width: Val::Percent(100.0), height: Val::Px(33.0), padding: UiRect::new(Val::Px(9.0), Val::Px(9.0), Val::Px(9.0), Val::Px(12.0)), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, theme.surface(Surface::Well)))
+        .id();
+    let inner = commands.spawn(Node { width: Val::Percent(100.0), height: Val::Percent(100.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }).id();
+    let fill = commands.spawn((Node { width: Val::Percent(frac * 100.0), height: Val::Percent(100.0), ..abs(Some(0.0), Some(0.0), None, None) }, theme.surface(Surface::Fill))).id();
+    let t = commands.spawn((text(theme, label, 18.0, true, rgb(crate::ui::CREAM)), TextShadow { offset: Vec2::new(2.0, 2.0), color: ink() })).id();
+    commands.entity(inner).add_children(&[fill, t]);
+    commands.entity(back).add_child(inner);
     back
 }
 
