@@ -175,13 +175,29 @@ impl Geo {
     }
     pub fn mesh(self) -> Mesh {
         let n = self.pos.len() as u32;
+        // World-space UVs for the pixel-art detail, each triangle projected along its own face
+        // normal's main axis (so no triangle smears), RACE_UV_TILE world units per repeat.
+        let mut uv = Vec::with_capacity(self.pos.len());
+        for t in self.pos.chunks(3) {
+            let p: Vec<Vec3> = t.iter().map(|q| Vec3::from_array(*q)).collect();
+            let fnrm = if p.len() == 3 { (p[1] - p[0]).cross(p[2] - p[0]).abs() } else { Vec3::Y };
+            for q in &p {
+                let (a, b) = if fnrm.y >= fnrm.x && fnrm.y >= fnrm.z { (q.x, q.z) } else if fnrm.x >= fnrm.z { (q.z, q.y) } else { (q.x, q.y) };
+                uv.push([a / RACE_UV_TILE, b / RACE_UV_TILE]);
+            }
+        }
         Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uv)
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.pos)
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.nor)
             .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.col)
             .with_inserted_indices(Indices::U32((0..n).collect()))
     }
 }
+
+/// World units per repeat of the course's detail UVs (16 texels: about 0.75 units a texel, a
+/// race marble some five texels across).
+pub const RACE_UV_TILE: f32 = 12.0;
 
 fn v(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)

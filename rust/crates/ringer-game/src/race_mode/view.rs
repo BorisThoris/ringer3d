@@ -242,8 +242,11 @@ fn build_scene(
         t1 - t0,
         t2 - t1
     );
-    let lit_mat = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.82, reflectance: 0.12, ..default() });
-    let land_mat = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.95, reflectance: 0.04, ..default() });
+    // The table's pixel-art detail (with mips: the mountains are seen from far off), under the
+    // course's vertex colours.
+    let detail = images.add(crate::arena_look::pixel_detail_mipped());
+    let lit_mat = mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(detail.clone()), perceptual_roughness: 0.82, reflectance: 0.12, ..default() });
+    let land_mat = mats.add(StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(detail), perceptual_roughness: 0.95, reflectance: 0.04, ..default() });
     let ink = mats.add(StandardMaterial { base_color: ink_color(), unlit: true, cull_mode: Some(Face::Front), ..default() });
     let glow = mats.add(StandardMaterial { base_color: Color::linear_rgb(2.2, 2.2, 2.2), unlit: true, ..default() });
     let water = mats.add(StandardMaterial { base_color: Color::WHITE, perceptual_roughness: 0.15, reflectance: 0.4, alpha_mode: AlphaMode::Blend, cull_mode: None, ..default() });

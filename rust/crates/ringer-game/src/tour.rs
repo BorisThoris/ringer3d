@@ -48,16 +48,36 @@ enum Step {
 
 fn script() -> Vec<Step> {
     use Step::*;
+    // RINGER_TOUR_TAIL=race: only Marble Mountain, straight from Home (the last part of a tour
+    // taken in parts).
+    if std::env::var("RINGER_TOUR_TAIL").is_ok_and(|v| v.trim() == "race") {
+        let mut s = vec![On(Screen::Home), Field, Secs(4.0)];
+        s.extend(race_steps());
+        return s;
+    }
     let mut s = vec![On(Screen::Home), Field, Secs(4.0), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup"), Key(KeyCode::ArrowDown), Wait(6), Key(KeyCode::ArrowRight), Wait(10), Snap("play-focus")];
     // A match on every field: pick it in the setup (the field behind follows), play, shoot.
     let names = ["desk", "culdesac", "grass", "sand", "ice", "gravel", "minigolf"];
+    // RINGER_TOUR_ARENAS=5,6,7 plays only those fields (1-based), RINGER_TOUR_TAIL=0 skips the
+    // pause/settings/tower/race part: a driver that cannot hold the whole tour in one process
+    // (Dozen in WSL runs out of memory after about seven screens) takes it in parts.
+    let pick_only: Option<Vec<usize>> = std::env::var("RINGER_TOUR_ARENAS").ok().map(|v| v.split(',').filter_map(|x| x.trim().parse::<usize>().ok()).collect());
+    let tail = std::env::var("RINGER_TOUR_TAIL").map(|v| v.trim() != "0").unwrap_or(true);
+    let mut first = true;
     for (i, n) in names.iter().enumerate() {
-        if i > 0 {
+        if pick_only.as_ref().is_some_and(|p| !p.contains(&(i + 1))) {
+            continue;
+        }
+        if !std::mem::take(&mut first) {
             s.extend([Key(KeyCode::Escape), Wait(10), Click("pause.quit"), On(Screen::Home), Wait(5), Click("home:quick"), On(Screen::Play), Wait(5)]);
         }
         let pick: &'static str = Box::leak(format!("play.arena#{i}").into_boxed_str());
         let snap: &'static str = Box::leak(format!("arena-{}-{n}", i + 1).into_boxed_str());
         s.extend([Click(pick), Wait(5), Click("play.go"), On(Screen::Match), Field, Wait(30), Shoot, Snap(snap)]);
+    }
+    if !tail {
+        s.extend([Wait(20), Exit]);
+        return s;
     }
     s.extend([
         Key(KeyCode::Escape),
@@ -106,7 +126,15 @@ fn script() -> Vec<Step> {
         Click("pause.quit"),
         On(Screen::Home),
         Wait(5),
-        // Marble Mountain from Home, and back.
+    ]);
+    s.extend(race_steps());
+    s
+}
+
+/// Marble Mountain from Home, and back, then the end of the tour.
+fn race_steps() -> Vec<Step> {
+    use Step::*;
+    vec![
         Click("home:race"),
         On(crate::screens::race::RACE),
         RaceBot,
@@ -123,8 +151,7 @@ fn script() -> Vec<Step> {
         Snap("home-after-race"),
         Wait(20),
         Exit,
-    ]);
-    s
+    ]
 }
 
 #[derive(Resource)]

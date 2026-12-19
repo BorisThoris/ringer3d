@@ -160,15 +160,8 @@ pub fn in_ramp(id: ArenaId, c: Vec3, x: u32, y: u32) -> [u8; 3] {
 /// clumps, multiplied into each surface's colour (nearest-sampled, so the texels stay crisp while
 /// the shapes stay smooth).
 pub fn pixel_detail() -> Image {
-    const N: u32 = 16;
-    let mut data = Vec::with_capacity((N * N * 4) as usize);
-    for y in 0..N {
-        for x in 0..N {
-            let n = fbm(x as f32 / N as f32, y as f32 / N as f32, 4, 2, 91);
-            let s: u8 = if n < DETAIL_DARK { 196 } else if n < DETAIL_MID { 226 } else { 255 };
-            data.extend_from_slice(&[s, s, s, 255]);
-        }
-    }
+    const N: u32 = DETAIL_SIZE;
+    let data = detail_texels();
     let mut img = Image::new(Extent3d { width: N, height: N, depth_or_array_layers: 1 }, TextureDimension::D2, data, TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::RENDER_WORLD);
     img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
         address_mode_u: ImageAddressMode::Repeat,
@@ -178,6 +171,29 @@ pub fn pixel_detail() -> Image {
         ..default()
     });
     img
+}
+
+/// pixel_detail with a mip chain (finish_ground's: crisp up close, calm far away), for views that
+/// see the detail from a long way off (the race's mountains).
+pub fn pixel_detail_mipped() -> Image {
+    finish_ground(detail_texels(), DETAIL_SIZE)
+}
+
+/// The detail tile's side in texels.
+pub const DETAIL_SIZE: u32 = 16;
+
+/// The detail tile's RGBA texels.
+fn detail_texels() -> Vec<u8> {
+    const N: u32 = DETAIL_SIZE;
+    let mut data = Vec::with_capacity((N * N * 4) as usize);
+    for y in 0..N {
+        for x in 0..N {
+            let n = fbm(x as f32 / N as f32, y as f32 / N as f32, 4, 2, 91);
+            let s: u8 = if n < DETAIL_DARK { 196 } else if n < DETAIL_MID { 226 } else { 255 };
+            data.extend_from_slice(&[s, s, s, 255]);
+        }
+    }
+    data
 }
 
 /// pixel_detail's shade thresholds on its noise (below DARK: darkest, below MID: middle).
