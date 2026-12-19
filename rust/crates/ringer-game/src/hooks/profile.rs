@@ -64,7 +64,9 @@ fn build(
         ui.commands.entity(card).insert(sliced(gold));
     }
     ui.commands.entity(card).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(8.0), width: Val::Px(560.0), padding: UiRect::new(Val::Px(30.0), Val::Px(34.0), Val::Px(22.0), Val::Px(26.0)), ..default() });
-    ui.text(card, &format!("{}{}", if c.supporter { "♛ " } else { "" }, c.name), 40.0, true, ink());
+    // No crown glyph in either UI font: the gold card marks a supporter. A name in a script the
+    // title font lacks (Cyrillic, Greek) draws in the label font (crate::font_cover).
+    ui.text(card, &c.name, 40.0, crate::font_cover::face(&c.name) == crate::font_cover::Face::Title, ink());
     ui.text(card, &format!("Level {} · {}", c.level.level, c.title), 26.0, true, rgb(0x5a3cc8));
     let theme: crate::ui::UiTheme = (*ui.theme).clone();
     let bar = xp_bar(&mut ui.commands, &theme, c.xp_fraction(), &format!("{} / {} XP to level {}", c.level.into, c.level.need, c.level.level + 1), 490.0);

@@ -125,7 +125,9 @@ fn refresh_profile(
     mut now: ResMut<ProfileNow>,
 ) {
     let sup = supporter(&platform);
-    let name = platform.get().user().map(|u| u.name).filter(|n| !n.is_empty()).or_else(|| settings.as_ref().map(|s| s.s.player_name.clone())).unwrap_or_else(|| "Player".into());
+    // Steam names may use letters the UI fonts cannot draw (crate::font_cover); fold or drop them.
+    let drawable = |n: &str| crate::font_cover::display_name(n).map(|(s, _)| s);
+    let name = platform.get().user().and_then(|u| drawable(&u.name)).or_else(|| settings.as_ref().and_then(|s| drawable(&s.s.player_name))).unwrap_or_else(|| "Player".into());
     let (best, cleared) = tower.as_ref().map(|t| (t.progress.best.values().copied().max().unwrap_or(0), t.progress.cleared.len())).unwrap_or((0, 0));
     let key = (eco.version, best, cleared, race.best_time.map(f64::to_bits), sup, name.clone());
     if now.key.as_ref() == Some(&key) {

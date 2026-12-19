@@ -21,6 +21,7 @@ pub mod breakables;
 pub mod collection;
 pub mod controls;
 pub mod field;
+pub mod font_cover;
 pub mod hooks;
 pub mod hud;
 pub mod input;
