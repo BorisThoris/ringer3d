@@ -29,6 +29,7 @@ pub mod marble;
 pub mod online;
 pub mod outcome;
 pub mod persist;
+pub mod piece_look;
 pub mod pixel_view;
 pub mod platform;
 pub mod race_mode;

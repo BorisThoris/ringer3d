@@ -23,6 +23,7 @@ use ringer_core::{
 };
 
 use crate::field::*;
+use crate::piece_look::Finish;
 use crate::input::Gesture;
 use crate::marble::*;
 use crate::session::{Session, SessionSet, shooter_spot};
@@ -242,15 +243,36 @@ fn build_match_view(
     // ---- the map's pieces ---------------------------------------------------------------
     for (i, p) in s.map.pieces.iter().enumerate() {
         let skin = p.skin().unwrap_or(p.kind());
-        let col = srgb(skin_color(skin, i));
-        let mat = std_mats.add(StandardMaterial {
-            base_color: col,
-            base_color_texture: Some(detail.clone()),
-            uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(2.0)),
-            perceptual_roughness: 0.7,
-            reflectance: 0.2,
-            ..default()
-        });
+        // The piece's toy look on this field (piece_look.rs); the desk's own skins keep theirs.
+        let look = crate::piece_look::look(s.setup.arena, p, i);
+        let paint = |std_mats: &mut Assets<StandardMaterial>, hex: u32, finish: Finish| {
+            let (rough, refl, metal) = match finish {
+                Finish::Matte => (0.75, 0.2, 0.0),
+                Finish::Gloss => (0.35, 0.45, 0.0),
+                Finish::Metal => (0.3, 0.5, 0.85),
+                Finish::Glow | Finish::Glass(_) => (0.2, 0.5, 0.0),
+            };
+            std_mats.add(StandardMaterial {
+                base_color: match finish {
+                    Finish::Glass(a) => srgb(hex).with_alpha(a),
+                    _ => srgb(hex),
+                },
+                base_color_texture: matches!(finish, Finish::Matte | Finish::Gloss).then(|| detail.clone()),
+                uv_transform: bevy::math::Affine2::from_scale(Vec2::splat(2.0)),
+                perceptual_roughness: rough,
+                reflectance: refl,
+                metallic: metal,
+                unlit: finish == Finish::Glow,
+                alpha_mode: if matches!(finish, Finish::Glass(_)) { AlphaMode::Blend } else { AlphaMode::Opaque },
+                ..default()
+            })
+        };
+        let desk_skin = matches!(skin, "eraser" | "ruler" | "mug" | "pot" | "paper" | "coin" | "coin-silver" | "pencil" | "paperclip" | "coffee" | "book");
+        let body = match look.body {
+            Some((hex, finish)) => Some((if desk_skin && !matches!(skin, "book" | "mug") { skin_color(skin, i) } else { hex }, finish)),
+            None => None,
+        };
+        let mat = body.map(|(hex, finish)| paint(&mut std_mats, hex, finish));
         let (mesh, hull, tf): (Handle<Mesh>, Option<Handle<Mesh>>, Transform) = match p {
             Piece::Wall { x, z, len, thick, h, a, .. } => {
                 let (l, t, hh) = (*len as f32, *thick as f32, *h as f32);
@@ -286,15 +308,39 @@ fn build_match_view(
             }
             Piece::Hole { x, z, r, .. } => (meshes.add(Circle::new(*r as f32).mesh()), None, Transform::from_xyz(*x as f32, 0.006, *z as f32).with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2))),
         };
-        let mat = if matches!(p, Piece::Hole { .. }) { std_mats.add(StandardMaterial { base_color: srgb(INK), unlit: true, ..default() }) } else { mat };
-        let mut e = commands.spawn((Mesh3d(mesh), MeshMaterial3d(mat), tf, Visibility::default(), MatchEntity, PropView(i)));
-        if matches!(p, Piece::Zone { .. } | Piece::Hole { .. }) {
-            e.insert(NotShadowCaster);
+        let mat = if matches!(p, Piece::Hole { .. }) { Some(std_mats.add(StandardMaterial { base_color: srgb(INK), unlit: true, ..default() })) } else { mat };
+        let flat = matches!(p, Piece::Zone { .. } | Piece::Hole { .. });
+        let mut e = commands.spawn((tf, Visibility::default(), MatchEntity, PropView(i)));
+        if let Some(mat) = mat.clone() {
+            e.insert((Mesh3d(mesh), MeshMaterial3d(mat)));
+            if flat {
+                e.insert(NotShadowCaster);
+            }
         }
-        if let (Some(h), true) = (hull, opts.ink) {
-            e.with_children(|c| {
+        let pivot = e.id();
+        if let (Some(h), true, true) = (hull, opts.ink, mat.is_some()) {
+            commands.entity(pivot).with_children(|c| {
                 c.spawn((Mesh3d(h), MeshMaterial3d(ink_mat.clone()), NotShadowCaster));
             });
+        }
+        for d in look.decos {
+            let ink_scale = d.ink.then(|| crate::piece_look::half_extents(&d.mesh)).flatten().map(|he| {
+                let he = he.max(Vec3::splat(1e-4));
+                Vec3::ONE + Vec3::splat(0.018) / (he * d.tf.scale.abs().max(Vec3::splat(1e-4)))
+            });
+            let mesh = meshes.add(d.mesh);
+            let m = paint(&mut std_mats, d.color, d.finish);
+            let mut c = commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(m), d.tf, Visibility::default()));
+            if flat || !d.ink {
+                c.insert(NotShadowCaster);
+            }
+            if let (Some(k), true) = (ink_scale, opts.ink) {
+                c.with_children(|h| {
+                    h.spawn((Mesh3d(mesh), MeshMaterial3d(ink_mat.clone()), Transform::from_scale(k), NotShadowCaster));
+                });
+            }
+            let id = c.id();
+            commands.entity(pivot).add_child(id);
         }
     }
 

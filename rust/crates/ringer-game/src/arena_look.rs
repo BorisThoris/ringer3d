@@ -127,13 +127,14 @@ const DITHER_BAND: f32 = 0.12;
 /// Each field's pixel-art ramp, dark to light: the few shades a pixel artist would pick.
 pub fn ramp(id: ArenaId) -> &'static [u32] {
     match id {
-        ArenaId::Desk => &[0x4a2e1e, 0x5f3d27, 0x6f4c33, 0x7f5a3b, 0x926a47],
-        ArenaId::Culdesac => &[0x6c6760, 0x837e76, 0x938e85, 0xa39d93, 0xb5afa4],
-        ArenaId::Grass => &[0x2e6b2a, 0x3c8533, 0x4c9838, 0x5fad41, 0x76c24f],
-        ArenaId::Sand => &[0xb08c5a, 0xc29f6b, 0xcfae78, 0xdbbd88, 0xe8cf9f],
-        ArenaId::Ice => &[0x24536e, 0x2f6683, 0x3f7d99, 0x6ea5bf, 0xa9cfe0, 0xd6ecf5],
-        ArenaId::Gravel => &[0x5e564e, 0x766e65, 0x887f75, 0x998d7d, 0xaea290],
-        ArenaId::Minigolf => &[0x23753a, 0x2c8e45, 0x35a64f, 0x45b95d],
+        // Hue-shifted like a pixel artist's ramp: cool darks, warm lights, each field its own hue.
+        ArenaId::Desk => &[0x4a2418, 0x6e3a22, 0x8f522d, 0xb06c3a, 0xcf8b4e],
+        ArenaId::Culdesac => &[0x4c5060, 0x666a7b, 0x828493, 0x9e9ea6, 0xbebab3],
+        ArenaId::Grass => &[0x1f6e3c, 0x2e8c3c, 0x42a83f, 0x5fc246, 0x8bd957],
+        ArenaId::Sand => &[0xc08a52, 0xd6a364, 0xe5ba78, 0xf0cf90, 0xf9e4b0],
+        ArenaId::Ice => &[0x1f4f86, 0x2c6ba8, 0x4a8fca, 0x79b6e2, 0xb2dbf3, 0xe8f7ff],
+        ArenaId::Gravel => &[0x645d6a, 0x80787f, 0x9b928a, 0xb5aa98, 0xd1c5af],
+        ArenaId::Minigolf => &[0x15843a, 0x1e9e46, 0x2ab853, 0x46cd66],
     }
 }
 
@@ -146,8 +147,25 @@ fn lum(c: Vec3) -> f32 {
 pub fn in_ramp(id: ArenaId, c: Vec3, x: u32, y: u32) -> [u8; 3] {
     let r = ramp(id);
     let ls: Vec<f32> = r.iter().map(|h| lum(c3(*h))).collect();
+    in_ramp_over(id, c, x, y, (ls[0], ls[ls.len() - 1]))
+}
+
+/// The painted tile's brightness range (2nd to 98th percentile of a 64x64 sample), so the
+/// painter's few-percent variations spread over the whole ramp: every shade gets used, the
+/// motifs (mowing stripes, planks, slabs) read as bold blocks of colour.
+pub fn paint_range(id: ArenaId) -> (f32, f32) {
+    const N: u32 = 64;
+    let mut l: Vec<f32> = (0..N * N).map(|k| lum(paint(id, (k % N) as f32 / N as f32, (k / N) as f32 / N as f32))).collect();
+    l.sort_by(|a, b| a.total_cmp(b));
+    let (lo, hi) = (l[(l.len() as f32 * 0.02) as usize], l[(l.len() as f32 * 0.98) as usize]);
+    let k = (hi - lo) * ramp_slack(id);
+    (lo - k, hi + k)
+}
+
+/// in_ramp with the brightness range `(lo, hi)` that maps onto the ramp's ends.
+pub fn in_ramp_over(id: ArenaId, c: Vec3, x: u32, y: u32, (lo, hi): (f32, f32)) -> [u8; 3] {
+    let r = ramp(id);
     let l = lum(c);
-    let (lo, hi) = (ls[0], ls[ls.len() - 1]);
     let t = ((l - lo) / (hi - lo).max(1.0)).clamp(0.0, 1.0) * (r.len() - 1) as f32;
     let f = t.fract();
     let up = if (f - 0.5).abs() < DITHER_BAND { CHECKER[(y % 2) as usize][(x % 2) as usize] } else { f >= 0.5 };
@@ -362,11 +380,12 @@ pub fn ground_texture(id: ArenaId, size: u32) -> Image {
 
 /// Paint rows `rows` of a field's `size`² ground tile into `level` (RGBA8, the whole tile).
 pub fn paint_rows(id: ArenaId, size: u32, rows: std::ops::Range<u32>, level: &mut [u8]) {
+    let range = paint_range(id);
     for y in rows {
         for x in 0..size {
             let c = paint(id, x as f32 / size as f32, y as f32 / size as f32);
             let i = ((y * size + x) * 4) as usize;
-            let [r, g, b] = in_ramp(id, c, x, y);
+            let [r, g, b] = in_ramp_over(id, c, x, y, range);
             level[i] = r;
             level[i + 1] = g;
             level[i + 2] = b;
@@ -413,6 +432,26 @@ pub fn finish_ground(level: Vec<u8>, size: u32) -> Image {
     img
 }
 
+/// The fill light's share of the sun, and its height above the horizon (radians).
+pub const FILL_STRENGTH: f32 = 0.4;
+pub const FILL_ELEVATION: f32 = 0.6;
+
+/// How far past the painted tile's brightness range the ramp's ends sit, per field (a share of
+/// the range on each side): fine-grained painters (gravel, street) keep to the middle shades so
+/// they read as texture, not static; bold-motif painters (stripes, planks) use the whole ramp.
+fn ramp_slack(id: ArenaId) -> f32 {
+    match id {
+        ArenaId::Gravel | ArenaId::Culdesac | ArenaId::Minigolf => 0.45,
+        ArenaId::Grass => 0.2,
+        _ => 0.1,
+    }
+}
+
+/// The painted ring line's width (world units): a bold line, about a shooter across.
+pub const RING_LINE_W: f32 = 0.22;
+/// The ink edge showing either side of the ring line, in all.
+pub const RING_INK_W: f32 = 0.07;
+
 /// textures.ts ringTexture: a chalk line (dusty, broken edges) or an etched scratch (several
 /// thin strokes). White in rgb, coverage in alpha; tiles around the ring (u) across its width (v).
 pub fn ring_texture(style: RingStyle) -> Image {
@@ -431,9 +470,9 @@ pub fn ring_texture(style: RingStyle) -> Image {
                     a * (0.6 + 0.4 * vn(u, v, 64, 44))
                 }
                 _ => {
-                    let edge = smooth(0.0, 0.22, v) * smooth(0.0, 0.22, 1.0 - v);
-                    let dust = vn2(u, v, 128, 8, 31) * 0.6 + vn2(u, v, 32, 4, 32) * 0.4;
-                    (edge * (0.55 + dust * 0.6)).min(1.0) * if vn2(u, v, 160, 16, 33) > 0.82 { 0.4 } else { 1.0 }
+                    // A painted line in pixels: hard edges, a few worn texels, no halftone.
+                    let edge = if (0.06..0.94).contains(&v) { 1.0 } else { 0.0 };
+                    edge * if vn2(u, v, 160, 16, 33) > 0.86 { 0.7 } else { 1.0 }
                 }
             };
             let i = ((y * w + x) * 4) as usize;
@@ -790,12 +829,15 @@ fn ensure_field(
     let ground_mat = std_mats.add(StandardMaterial { base_color_texture: Some(ground.clone()), perceptual_roughness: rough, reflectance: 0.15, ..default() });
     fb.awaiting = placeholder.then(|| (want, size, ground_mat.clone()));
     commands.spawn((Mesh3d(meshes.add(ground_mesh(60.0, 128, 48, tile))), MeshMaterial3d(ground_mat), FieldEntity));
-    // The ring line.
-    match a.ring.1 {
+    // The ring line: bold, the field's graphic (the Roblox build paints a wide white or yellow
+    // line), with an ink edge under it like the title's letters. The lawn gets a painted line,
+    // not a string.
+    let ring_style = if want == ArenaId::Grass { RingStyle::Chalk } else { a.ring.1 };
+    match ring_style {
         RingStyle::String => {
-            let string = Color::from(LinearRgba::from(srgb(hex(a.ring.0))) * 0.7);
+            let string = Color::from(LinearRgba::from(srgb(hex(a.ring.0))) * 0.9);
             commands.spawn((
-                Mesh3d(meshes.add(Torus::new(ring_r - 0.045, ring_r + 0.045).mesh().minor_resolution(8).major_resolution(320))),
+                Mesh3d(meshes.add(Torus::new(ring_r - 0.07, ring_r + 0.07).mesh().minor_resolution(10).major_resolution(320))),
                 MeshMaterial3d(std_mats.add(StandardMaterial { base_color: string, perceptual_roughness: 0.9, reflectance: 0.1, ..default() })),
                 Transform::from_xyz(0.0, 0.04, 0.0),
                 FieldEntity,
@@ -804,9 +846,16 @@ fn ensure_field(
         style => {
             let w = match style {
                 RingStyle::Drawn => 0.3,
-                RingStyle::Chalk => 0.11,
-                _ => 0.08,
+                RingStyle::Chalk => RING_LINE_W,
+                _ => 0.14,
             };
+            commands.spawn((
+                Mesh3d(meshes.add(ring_mesh(ring_r, w + RING_INK_W, 256))),
+                MeshMaterial3d(std_mats.add(StandardMaterial { base_color: srgb(INK).with_alpha(0.55), alpha_mode: AlphaMode::Blend, unlit: true, ..default() })),
+                Transform::from_xyz(0.0, 0.006, 0.0),
+                NotShadowCaster,
+                FieldEntity,
+            ));
             let tex = images.add(ring_texture(if style == RingStyle::Drawn { RingStyle::Chalk } else { style }));
             commands.spawn((
                 Mesh3d(meshes.add(ring_mesh(ring_r, w, 256))),
@@ -847,6 +896,17 @@ fn ensure_field(
         Transform::from_translation(sun_dir(a)).looking_at(Vec3::ZERO, Vec3::Y),
         cascades(),
         FieldSun,
+        FieldEntity,
+    ));
+    // A soft fill from the far side of the sun (where the camera mostly looks from), tinted by
+    // the sky: the props' shaded faces read as their colours, not as dark silhouettes, the
+    // bright toy look of the Roblox build. No shadows.
+    let s_dir = sun_dir(a).normalize();
+    let flat = Vec2::new(-s_dir.x, -s_dir.z).try_normalize().unwrap_or(Vec2::Y);
+    let fill_dir = Vec3::new(flat.x * FILL_ELEVATION.cos(), FILL_ELEVATION.sin(), flat.y * FILL_ELEVATION.cos());
+    commands.spawn((
+        DirectionalLight { illuminance: lit.sun_strength * FILL_STRENGTH, color: srgb(hex(a.ambient.0)), shadow_maps_enabled: false, ..default() },
+        Transform::from_translation(fill_dir).looking_at(Vec3::ZERO, Vec3::Y),
         FieldEntity,
     ));
     let mut rng = Rng::new(a.id.id().len() as u32 * 1013 + 7);
