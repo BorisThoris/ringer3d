@@ -14,7 +14,7 @@ use ringer_core::Phase;
 
 use super::play::PadShot;
 use super::sim::{self, VirtualPad};
-use crate::session::{HUMAN, Session, autopilot_shot};
+use crate::session::{Session, autopilot_shot};
 
 #[derive(Resource)]
 struct PadPlay {
@@ -118,7 +118,7 @@ fn drive(
                 p.confirmed = Some((t, s.generation));
             }
         }
-        Phase::Aim if s.m.current == HUMAN => {
+        Phase::Aim if s.local_turn() => {
             let key = (s.m.current, s.m.shots_taken, s.m.first_shot_of_turn);
             if p.turn != Some(key) {
                 p.turn = Some(key);

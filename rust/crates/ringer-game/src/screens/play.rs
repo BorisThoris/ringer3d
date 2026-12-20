@@ -23,12 +23,14 @@ pub struct PlayChoice {
     pub arena: usize,
     pub difficulty: usize,
     pub seed: u32,
+    /// Pass and play: the opponent's marble is player 2's, on this device.
+    pub hotseat: bool,
 }
 
 impl Default for PlayChoice {
     /// screens.tsx: Tide, Casual, the Cul-de-sac, Medium.
     fn default() -> Self {
-        PlayChoice { fighter: 1, skill: 2, arena: 1, difficulty: 1, seed: 1 }
+        PlayChoice { fighter: 1, skill: 2, arena: 1, difficulty: 1, seed: 1, hotseat: false }
     }
 }
 
@@ -64,6 +66,7 @@ impl PlayChoice {
             bot_marble: f.marble.to_string(),
             bot_profile: prof.id,
             bot_name: Some(format!("{} · {}", f.name, prof.label)),
+            hotseat: self.hotseat,
         }
     }
 }
@@ -98,6 +101,7 @@ fn build(mut ui: UiKit, c: Res<PlayChoice>, gs: Res<GameSettings>, held: Res<cra
     // One card of five steppers (‹ Tide ›), not rows of chips: the field shows behind it.
     let card = ui.panel(body);
     ui.commands.entity(card).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), align_items: AlignItems::Stretch, padding: UiRect::new(Val::Px(34.0), Val::Px(34.0), Val::Px(22.0), Val::Px(26.0)), ..default() });
+    ui.stepper(card, "Mode", &["Vs a bot", "Pass and play"], c.hotseat as usize, "play.mode");
     let names: Vec<&str> = opponents().iter().map(|f| f.name).collect();
     ui.stepper(card, "Opponent", &names, c.fighter, "play.fighter");
     let skills: Vec<&str> = BOT_PROFILES.iter().map(|p| p.label).collect();
@@ -135,6 +139,7 @@ fn react(
             _ => continue,
         };
         match e.action.as_str() {
+            "play.mode" => c.hotseat = pick == 1,
             "play.fighter" => c.fighter = pick,
             "play.skill" => c.skill = pick,
             "play.arena" => {

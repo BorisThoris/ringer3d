@@ -29,6 +29,9 @@ pub struct MatchSetup {
     pub human_marble: String,
     pub bot_marble: String,
     pub bot_profile: &'static str,
+    /// Pass and play: seat 1 is a second person on this device (`bot_marble` is theirs, no bot
+    /// thinks, nothing is paid or awarded).
+    pub hotseat: bool,
     /// The bot's display name (a Tower fighter, the opponent picked in Quick match); None =
     /// "{profile label} Bot".
     pub bot_name: Option<String>,
@@ -44,6 +47,7 @@ impl Default for MatchSetup {
             bot_marble: "nova".into(),
             bot_profile: "casual",
             bot_name: None,
+            hotseat: false,
         }
     }
 }
@@ -59,7 +63,13 @@ pub fn build_match(setup: &MatchSetup) -> (Match, MapDef) {
     let map = generate_map(MapSpec { arena: setup.arena, difficulty: setup.difficulty, seed: setup.seed });
     let a = arena(setup.arena);
     let prof = setup.profile();
-    let players = vec![
+    let players = if setup.hotseat {
+        vec![
+            PlayerInfo { id: "p1".into(), name: "Player 1".into(), marble: setup.human_marble.clone(), kind: PlayerKind::Human, bot_profile: None },
+            PlayerInfo { id: "p2".into(), name: "Player 2".into(), marble: setup.bot_marble.clone(), kind: PlayerKind::Human, bot_profile: None },
+        ]
+    } else {
+        vec![
         PlayerInfo { id: "you".into(), name: "You".into(), marble: setup.human_marble.clone(), kind: PlayerKind::Human, bot_profile: None },
         PlayerInfo {
             id: "bot".into(),
@@ -68,7 +78,8 @@ pub fn build_match(setup: &MatchSetup) -> (Match, MapDef) {
             kind: PlayerKind::Bot,
             bot_profile: Some(prof.id.into()),
         },
-    ];
+        ]
+    };
     let mut m = Match::new(MatchConfig { players, seed: setup.seed, surface: a.surface, pieces: map.pieces.clone(), target_score: None });
     m.start();
     (m, map)
@@ -183,7 +194,12 @@ impl Session {
     }
 
     pub fn human_to_aim(&self) -> bool {
-        self.m.phase == Phase::Aim && self.m.current == HUMAN
+        self.m.phase == Phase::Aim && self.local_turn()
+    }
+
+    /// Whether the seat to play is a person on this device (seat 0; either seat in pass and play).
+    pub fn local_turn(&self) -> bool {
+        self.m.current == HUMAN || (self.setup.hotseat && self.m.current == BOT)
     }
 
     pub fn can_place(&self) -> bool {
@@ -207,7 +223,7 @@ impl Plugin for SessionPlugin {
             .add_message::<ShotIntent>()
             .add_message::<Restart>()
             .add_systems(FixedUpdate, step_sim)
-            .add_systems(PreUpdate, (restart, collect_events).chain())
+            .add_systems(PreUpdate, (restart, collect_events, hotseat_seat).chain())
             .add_systems(Update, (bot_think, apply_shots).chain().in_set(SessionSet));
     }
 }
@@ -229,6 +245,19 @@ fn restart(mut msgs: MessageReader<Restart>, mut s: ResMut<Session>) {
     s.steps_per_tick = steps;
     s.bot_budget_ms = budget;
     s.bot_min_think = think;
+}
+
+/// Pass and play hands the device to whoever is up: the controls, coach, rumble and prompts all
+/// follow `PlayContext::local_seat`. Offline matches otherwise play seat 0.
+fn hotseat_seat(s: Res<Session>, ctx: Option<ResMut<crate::platform::PlayContext>>) {
+    let Some(mut ctx) = ctx else { return };
+    if ctx.online {
+        return;
+    }
+    let want = if s.setup.hotseat { s.m.current } else { HUMAN };
+    if ctx.local_seat != want {
+        ctx.local_seat = want;
+    }
 }
 
 fn collect_events(mut s: ResMut<Session>) {
@@ -260,7 +289,7 @@ fn step_sim(mut s: ResMut<Session>) {
 /// ~150 ms web hitch). The slicing never changes the shot it picks.
 fn bot_think(mut s: ResMut<Session>, time: Res<Time>, mut out: MessageWriter<ShotIntent>) {
     let s = &mut *s;
-    if s.m.phase != Phase::Aim || s.m.current != BOT {
+    if s.m.phase != Phase::Aim || s.m.current != BOT || s.setup.hotseat {
         s.bot = None;
         return;
     }
@@ -327,4 +356,41 @@ pub fn replay_direct(setup: &MatchSetup, shots: &[(usize, Shot)]) -> Match {
         m.finish_shot();
     }
     m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pass_and_play_hands_both_seats_to_people() {
+        let setup = MatchSetup { hotseat: true, ..default() };
+        let mut s = Session::new(setup.clone());
+        assert!(s.m.config.players.iter().all(|p| p.kind == PlayerKind::Human));
+        assert_eq!(s.m.config.players[1].marble, setup.bot_marble);
+        // Play until seat 1 is up: it is a local turn too, so the person there can shoot.
+        let mut shots = Vec::new();
+        for _ in 0..40 {
+            if s.m.phase == Phase::GameOver {
+                break;
+            }
+            assert!(s.human_to_aim(), "seat {} should be a local turn", s.m.current);
+            let shot = autopilot_shot(&s.m);
+            let seat = s.m.current;
+            assert!(s.m.shoot(&shot));
+            s.m.finish_shot();
+            shots.push((seat, shot));
+        }
+        assert!(shots.iter().any(|(seat, _)| *seat == BOT), "seat 1 never played");
+        // And the same shots replay to the same result.
+        let again = replay_direct(&setup, &shots);
+        assert_eq!(again.scores, s.m.scores);
+    }
+
+    #[test]
+    fn against_a_bot_only_seat_zero_is_local() {
+        let s = Session::new(MatchSetup::default());
+        assert_eq!(s.m.config.players[1].kind, PlayerKind::Bot);
+        assert!(s.m.current != BOT || !s.local_turn());
+    }
 }

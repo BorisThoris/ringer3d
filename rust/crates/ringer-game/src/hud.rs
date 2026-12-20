@@ -185,7 +185,7 @@ pub fn setup_hud(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut 
         }
         let panel = commands.spawn((node, look(a.panel.clone(), Surface::Strip), SeatPanel(seat))).id();
         let who = commands
-            .spawn((Node { width: Val::Px(56.0), height: Val::Px(56.0), ..default() }, ImageNode::new(if left { a.person.clone() } else { a.bot.clone() })))
+            .spawn((Node { width: Val::Px(56.0), height: Val::Px(56.0), ..default() }, ImageNode::new(if left || s.setup.hotseat { a.person.clone() } else { a.bot.clone() })))
             .id();
         let col = commands
             .spawn(Node { flex_direction: FlexDirection::Column, align_items: if left { AlignItems::FlexStart } else { AlignItems::FlexEnd }, ..default() })
@@ -290,8 +290,13 @@ fn update_hud(
     let now = time.elapsed_secs_f64();
     let m = &s.m;
     let names: Vec<String> = m.config.players.iter().map(|p| p.name.clone()).collect();
+    // Pass and play talks to each player by name; against a bot, to "you".
+    let hot = s.setup.hotseat;
     for e in &s.events {
         let t = match e {
+            MatchEvent::Capture { player, .. } if hot => Some(format!("{} got one!", names[*player])),
+            MatchEvent::ShooterOut { player } if hot => Some(format!("{}'s shooter left the ring", names[*player])),
+            MatchEvent::ShootAgain { player } if hot => Some(format!("{}: shoot again from where you stopped!", names[*player])),
             MatchEvent::Capture { player, .. } if *player == HUMAN => Some("Got one! It's yours.".to_string()),
             MatchEvent::Capture { player, .. } => Some(format!("{} took one", names[*player])),
             MatchEvent::ShooterOut { player } if *player == HUMAN => Some("Your shooter left the ring".to_string()),
@@ -331,8 +336,10 @@ fn update_hud(
     } else if now < toast.until {
         toast.text.clone()
     } else if m.phase == Phase::Rolling {
-        if m.current == HUMAN { "Rolling...".into() } else { format!("{} shoots", names[BOT]) }
-    } else if m.current == HUMAN {
+        if m.current == HUMAN || hot { "Rolling...".into() } else { format!("{} shoots", names[BOT]) }
+    } else if hot && m.first_shot_of_turn && gesture.preview.is_none() {
+        format!("{}'s turn: drag your shooter along the line, then pull back to shoot", names[m.current])
+    } else if m.current == HUMAN || hot {
         if gesture.preview.is_some() {
             "Release to shoot".into()
         } else if m.first_shot_of_turn {
@@ -380,10 +387,18 @@ fn update_hud(
     }
     if over {
         let won = m.winners == vec![HUMAN];
-        let title = if won { "You win!" } else if m.winners.len() > 1 { "A draw" } else { "You lose" };
+        let title = if m.winners.len() > 1 {
+            "A draw".to_string()
+        } else if hot {
+            format!("{} wins!", names[m.winners.first().copied().unwrap_or(HUMAN)])
+        } else if won {
+            "You win!".into()
+        } else {
+            "You lose".into()
+        };
         for mut t in &mut texts.p3() {
             if t.0 != title {
-                t.0 = title.into();
+                t.0 = title.clone();
             }
         }
         let line = format!("{}  {} : {}  {}", names[HUMAN], m.scores[HUMAN], m.scores[BOT], names[BOT]);

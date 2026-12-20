@@ -319,6 +319,11 @@ fn watch_match(
         *w = MatchWatch { generation: Some(s.generation), ..default() };
         moments::record(p, &Moment::MatchStart { arena: s.setup.arena, online: ctx.online });
     }
+    // Pass and play is a friendly: no coins, aura, achievements or stats (one person could play
+    // both seats).
+    if s.setup.hotseat {
+        return;
+    }
     let mut flush = |w: &mut MatchWatch| {
         if let Some(seat) = w.shot_by.take() {
             shots.write(ShotResolved { seat, took: w.took, shooter_out: w.out });

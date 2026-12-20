@@ -140,7 +140,15 @@ fn quick_result(
     let m = &s.m;
     let names: Vec<String> = m.config.players.iter().map(|p| p.name.clone()).collect();
     let won = m.winners == vec![HUMAN];
-    let title = if m.winners.len() > 1 { "Draw".to_string() } else if won { "You win".to_string() } else { format!("{} wins", names[BOT]) };
+    let title = if m.winners.len() > 1 {
+        "Draw".to_string()
+    } else if s.setup.hotseat {
+        format!("{} wins", names[m.winners.first().copied().unwrap_or(HUMAN)])
+    } else if won {
+        "You win".to_string()
+    } else {
+        format!("{} wins", names[BOT])
+    };
     let card = ui.overlay(Screen::Match);
     ui.commands.entity(card).insert(ResultCard(g));
     let icon = if won { icons.trophy.clone() } else { icons.crack.clone() };

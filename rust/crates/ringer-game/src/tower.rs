@@ -39,6 +39,7 @@ pub struct TowerGame {
 pub fn stage_setup(me: &str, st: &TowerStage) -> MatchSetup {
     let opp = fighter(st.opponent);
     MatchSetup {
+        hotseat: false,
         seed: st.map_seed,
         arena: st.arena,
         difficulty: st.difficulty,
@@ -195,6 +196,12 @@ pub struct TowerPick(pub usize);
 
 #[derive(Component)]
 struct FighterInfo;
+/// The select screen's big marble (follows the pick; a mystery marble while locked).
+#[derive(Component)]
+struct FighterIcon;
+/// The select screen's climb button (its label follows the pick).
+#[derive(Component)]
+struct ClimbButton;
 
 pub struct TowerPlugin;
 
@@ -244,29 +251,40 @@ fn select_line(p: &Progress, i: usize) -> String {
         "???  ·  Beat them in the Tower to unlock".into()
     } else {
         let cleared = if p.cleared.iter().any(|c| c == f.id) { "  ·  Cleared" } else { "" };
-        format!("{}, {}{}\n{}", f.name, f.title, cleared, f.bio)
+        format!("{}{}\n{}", f.title, cleared, f.bio)
     }
 }
 
-fn build_select(mut ui: UiKit, w: Res<TowerRecords>, mut pick: ResMut<TowerPick>) {
+fn select_icon(p: &Progress, i: usize) -> &'static str {
+    let f = climbers()[i];
+    if p.unlocked.iter().any(|u| u == f.id) { f.marble } else { "mib" }
+}
+
+fn build_select(mut ui: UiKit, w: Res<TowerRecords>, mut pick: ResMut<TowerPick>, mut icons: ResMut<crate::screens::home::Icons>, mut images: ResMut<Assets<Image>>) {
     let p = &w.progress;
     let list = climbers();
     // The run's fighter, else the first unlocked one (story.tsx).
     pick.0 = p.run.as_ref().and_then(|r| list.iter().position(|f| f.id == r.fighter)).or_else(|| list.iter().position(|f| p.unlocked.iter().any(|u| u == f.id))).unwrap_or(0);
     let body = ui.screen_root(Screen::TowerSelect, "Choose your marble", true);
+    // One card: the marble, a stepper through the fighters, who they are.
     let panel = ui.panel(body);
-    ui.commands.entity(panel).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(14.0), width: Val::Px(820.0), padding: UiRect::new(Val::Px(30.0), Val::Px(30.0), Val::Px(20.0), Val::Px(26.0)), ..default() });
-    let names: Vec<String> = list.iter().map(|f| if p.unlocked.iter().any(|u| u == f.id) { f.name.to_string() } else { format!("{} (Locked)", f.name) }).collect();
+    ui.commands.entity(panel).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(14.0), align_items: AlignItems::Center, width: Val::Px(560.0), padding: UiRect::new(Val::Px(30.0), Val::Px(30.0), Val::Px(22.0), Val::Px(26.0)), ..default() });
+    let icon = icons.marble(select_icon(p, pick.0), &mut images);
+    let m = ui.image(panel, icon, 120.0);
+    ui.commands.entity(m).insert(FighterIcon);
+    let names: Vec<String> = list.iter().map(|f| if p.unlocked.iter().any(|u| u == f.id) { f.name.to_string() } else { format!("{} · locked", f.name) }).collect();
     let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
-    ui.chips(panel, &refs, pick.0, "tower.pick");
+    ui.stepper(panel, "", &refs, pick.0, "tower.pick");
     let info = ui.text(panel, &select_line(p, pick.0), 19.0, false, ink());
-    ui.commands.entity(info).insert((FighterInfo, Node { max_width: Val::Px(760.0), min_height: Val::Px(84.0), ..default() }));
-    ui.button(body, &climb_label(p, pick.0), "tower.climb");
+    ui.commands.entity(info).insert((FighterInfo, Node { max_width: Val::Px(500.0), min_height: Val::Px(84.0), ..default() }, TextLayout::justify(Justify::Center)));
+    let b = ui.button(body, &climb_label(p, pick.0), "tower.climb");
+    ui.commands.entity(b).insert(ClimbButton);
 }
 
 fn climb_label(p: &Progress, i: usize) -> String {
     let f = climbers()[i];
     match &p.run {
+        _ if !p.unlocked.iter().any(|u| u == f.id) => "Locked".into(),
         Some(r) if r.fighter == f.id => format!("Continue · stage {}", r.stage + 1),
         _ => format!("Climb as {}", f.name),
     }
@@ -302,7 +320,10 @@ fn build_ladder(mut ui: UiKit, w: Res<TowerRecords>, mut icons: ResMut<crate::sc
         ui.image(row, icon, 34.0);
         let col = ui.col(row, 0.0);
         ui.text(col, if hidden { "???" } else { opp.name }, 21.0, true, ink());
-        ui.text(col, &floor_line(st), 18.0, false, ink().with_alpha(0.8));
+        // Only the floor you fight next spells out its rules: the rest is a name and a marble.
+        if i == run.stage {
+            ui.text(col, &floor_line(st), 18.0, false, ink().with_alpha(0.8));
+        }
         let pill = if i < run.stage { "Beaten" } else if i == run.stage { "Next" } else { "" };
         if !pill.is_empty() {
             let spacer = ui.node(row, Node { flex_grow: 1.0, ..default() });
@@ -376,13 +397,34 @@ fn react(
     state: Res<State<Screen>>,
     mut commands: Commands,
     overlays: Query<Entity, With<OverlayRoot>>,
+    (mut icons, mut images, mut big, climb, children, mut texts): (
+        ResMut<crate::screens::home::Icons>,
+        ResMut<Assets<Image>>,
+        Query<&mut ImageNode, With<FighterIcon>>,
+        Query<&Children, With<ClimbButton>>,
+        Query<&Children>,
+        Query<&mut Text, Without<FighterInfo>>,
+    ),
 ) {
     for e in ev.read() {
         match (e.action.as_str(), &e.value) {
             ("tower.pick", UiValue::Choice(i)) => {
                 pick.0 = *i;
+                let p = &w.records.progress;
                 for mut t in &mut info {
-                    t.0 = select_line(&w.records.progress, *i);
+                    t.0 = select_line(p, *i);
+                }
+                for mut img in &mut big {
+                    img.image = icons.marble(select_icon(p, *i), &mut images);
+                }
+                // The button's label is a text under its title node.
+                let label = climb_label(p, *i);
+                for kids in &climb {
+                    for k in kids.iter().flat_map(|k| std::iter::once(k).chain(children.get(k).into_iter().flat_map(|c| c.iter()))) {
+                        if let Ok(mut t) = texts.get_mut(k) {
+                            t.0 = label.clone();
+                        }
+                    }
                 }
             }
             ("tower.climb", UiValue::Pressed) => {

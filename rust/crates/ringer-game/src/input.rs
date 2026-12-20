@@ -18,7 +18,7 @@ use bevy::{
 use ringer_core::world;
 
 use crate::hud::PlayAgainButton;
-use crate::session::{HUMAN, Restart, Session, SessionSet, ShotIntent, shooter_spot};
+use crate::session::{Restart, Session, SessionSet, ShotIntent, shooter_spot};
 use crate::view::MainCam;
 
 /// A drag this long (as a share of the view's short side) is full power.
@@ -187,7 +187,7 @@ fn pointer(
                         let shot = ground_point(cam, gt, p).and_then(|q| pull_to_shot(press_ground, q, press_px.distance(p), short));
                         if let Some((aim, power)) = shot {
                             if power >= MIN_POWER && s.human_to_aim() {
-                                shots.write(ShotIntent { seat: HUMAN, shot: s.human_shot(aim, power) });
+                                shots.write(ShotIntent { seat: s.m.current, shot: s.human_shot(aim, power) });
                             }
                         }
                     }
