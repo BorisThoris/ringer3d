@@ -313,8 +313,40 @@ fn c3(hx: u32) -> Vec3 {
     Vec3::new((hx >> 16 & 255) as f32, (hx >> 8 & 255) as f32, (hx & 255) as f32)
 }
 
-/// One texel of a field's tile (sRGB 0..255).
+/// One texel of a field's tile (sRGB 0..255): the painted motif with the field's photo detail
+/// multiplied in.
 pub fn paint(id: ArenaId, u: f32, v: f32) -> Vec3 {
+    let c = paint_motif(id, u, v);
+    match photo_detail(id) {
+        Some((map, weight)) => {
+            let n = PHOTO_SIZE as f32;
+            let (x, y) = ((modf(u, 1.0) * n) as usize % PHOTO_SIZE, (modf(v, 1.0) * n) as usize % PHOTO_SIZE);
+            let s = map[y * PHOTO_SIZE + x] as f32 / 255.0;
+            c * (1.0 + weight * (s - 0.5))
+        }
+        None => c,
+    }
+}
+
+/// The photo detail maps' side (scripts/ground-photos/bake.py), the ground tile's.
+const PHOTO_SIZE: usize = 128;
+
+/// A field's photo detail (CC0 photos baked by scripts/ground-photos/bake.py; sources in
+/// assets/ground/SOURCES.md) and how strongly it shows: cracks, grain, crackle and pebbles a
+/// script would not draw.
+pub fn photo_detail(id: ArenaId) -> Option<(&'static [u8], f32)> {
+    match id {
+        ArenaId::Desk => Some((include_bytes!("../assets/ground/desk.lum"), 0.18)), // a hint of grain: more turns the planks to noise
+        ArenaId::Culdesac => Some((include_bytes!("../assets/ground/culdesac.lum"), 0.3)),
+        ArenaId::Sand => Some((include_bytes!("../assets/ground/sand.lum"), 0.45)),
+        ArenaId::Ice => Some((include_bytes!("../assets/ground/ice.lum"), 0.5)),
+        // Their photos shrink to fine static at this size: the painted clumps read better.
+        ArenaId::Grass | ArenaId::Gravel | ArenaId::Minigolf => None,
+    }
+}
+
+/// The painted motif alone (planks, slabs, stripes, cells), sRGB 0..255.
+fn paint_motif(id: ArenaId, u: f32, v: f32) -> Vec3 {
     use std::f32::consts::{PI, TAU};
     match id {
         ArenaId::Desk => {
@@ -1125,11 +1157,49 @@ mod tests {
         assert_eq!(img.data.as_ref().unwrap().len(), (0..7).map(|l| (64usize >> l).pow(2) * 4).sum::<usize>());
     }
 
+    /// Writes each field's ground tile, 3x3 tiled, to $RINGER_SHEET_DIR (look check, not a gate).
+    #[test]
+    #[ignore]
+    fn dump_ground_sheets() {
+        let Ok(dir) = std::env::var("RINGER_SHEET_DIR") else { return };
+        for id in [ArenaId::Desk, ArenaId::Culdesac, ArenaId::Grass, ArenaId::Sand, ArenaId::Ice, ArenaId::Gravel, ArenaId::Minigolf] {
+            let n = 128u32;
+            let mut level = vec![0u8; (n * n * 4) as usize];
+            paint_rows(id, n, 0..n, &mut level);
+            let mut out = Vec::with_capacity((n * 3 * n * 3 * 3) as usize);
+            for y in 0..n * 3 {
+                for x in 0..n * 3 {
+                    let i = (((y % n) * n + x % n) * 4) as usize;
+                    out.extend_from_slice(&level[i..i + 3]);
+                }
+            }
+            let range = paint_range(id);
+            let mut motif = Vec::with_capacity(out.len());
+            for y in 0..n * 3 {
+                for x in 0..n * 3 {
+                    motif.extend_from_slice(&in_ramp_over(id, paint_motif(id, (x % n) as f32 / n as f32, (y % n) as f32 / n as f32), x % n, y % n, range));
+                }
+            }
+            std::fs::write(format!("{dir}/{id:?}-motif.ppm"), [format!("P6 {} {} 255\n", n * 3, n * 3).into_bytes(), motif].concat()).unwrap();
+            std::fs::write(format!("{dir}/{id:?}.ppm"), [format!("P6 {} {} 255\n", n * 3, n * 3).into_bytes(), out].concat()).unwrap();
+        }
+    }
+
+    #[test]
+    fn photo_details_are_whole_tiles() {
+        for id in [ArenaId::Desk, ArenaId::Culdesac, ArenaId::Grass, ArenaId::Sand, ArenaId::Ice, ArenaId::Gravel, ArenaId::Minigolf] {
+            if let Some((map, w)) = photo_detail(id) {
+                assert_eq!(map.len(), PHOTO_SIZE * PHOTO_SIZE, "{id:?}");
+                assert!(w > 0.0 && w < 1.0, "{id:?}");
+            }
+        }
+    }
+
     /// Every tile is seamless (groundArt's own test): the first column continues the last.
     #[test]
     fn ground_tiles_wrap() {
         for a in ringer_core::arenas::ARENAS {
-            let n = 256.0;
+            let n = ground_size(Quality::High) as f32; // the tile as the game paints it (photo detail is per texel)
             let mut worst = 0.0f32;
             for k in 0..32 {
                 let v = k as f32 / 32.0;
