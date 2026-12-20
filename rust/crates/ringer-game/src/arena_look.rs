@@ -3,11 +3,12 @@
 //! berm, a dune, a snowbank, a gravel bank, a painted mini-golf rail), the ring line in the
 //! field's style (cotton string, chalk, a finger-drawn groove, a skate scratch), the key light
 //! and fog, and the scenery standing out past the edge (book stacks, hedges, tufts and shrubs,
-//! marram grass and rocks, snowy pines, boulders, a turning windmill).
+//! marram grass and rocks, snowy pines, boulders, a mini-golf windmill, castle and side hole).
 //!
 //! The field follows `Session.setup.arena`: when it changes, the old field goes and the new one
 //! is built once its HDRI has loaded (`assets/<arena>/sky.hdr`; ground tiles and skies are
-//! cached per field). Everything is made in code, in the toon/ink look: flat materials and an
+//! cached per field). Everything is made in code (but the mini-golf scenery: CC0 Kenney models,
+//! `kit_model`), in the toon/ink look: flat materials and an
 //! inverted-hull ink line on solid things. Not ported: the normal maps of the ground tiles, the
 //! drifting mist sprites and the dust/snow particles.
 
@@ -753,6 +754,32 @@ impl Builder<'_, '_, '_> {
         let g = self.group(r, a, s * yk);
         self.part(g, mesh, mat, Transform::from_scale(Vec3::new(s * sx, s * sy, s * sz)), 0.05);
     }
+    /// A group at radius r, angle a, its +Z toward the ring (three's Object3D.lookAt).
+    fn facing(&mut self, r: f32, a: f32) -> Entity {
+        let g = self.group(r, a, 0.0);
+        let mut tf = Transform::from_xyz(a.cos() * r, 0.0, a.sin() * r).looking_at(Vec3::ZERO, Vec3::Y);
+        tf.rotate_y(std::f32::consts::PI);
+        self.commands.entity(g).insert(tf);
+        g
+    }
+    /// A Minigolf Kit model under `parent`, the pixel detail `k` repeats per model unit. Its
+    /// windmill sails turn.
+    fn kit(&mut self, parent: Entity, m: crate::kit_model::Minigolf, tf: Transform, k: f32) {
+        let holder = self.commands.spawn((tf, Visibility::default())).id();
+        self.commands.entity(parent).add_child(holder);
+        let mat = self.matte(0xffffff, 0.8);
+        for mut part in m.parts(minigolf_turf) {
+            let mut at = holder;
+            if part.name == "blades" {
+                let (lo, hi) = part.bounds();
+                let pivot = (lo + hi) / 2.0;
+                part.recentre(pivot);
+                at = self.commands.spawn((Transform::from_translation(pivot), Visibility::default(), Spin(0.9))).id();
+                self.commands.entity(holder).add_child(at);
+            }
+            self.part(at, part.mesh(k), mat.clone(), Transform::default(), 0.025);
+        }
+    }
     fn pine(&mut self, h: f32, snow: bool, r: f32, a: f32) {
         let g = self.group(r, a, 0.0);
         let trunk = self.matte(0x6b4a30, 0.9);
@@ -834,31 +861,46 @@ fn scenery(b: &mut Builder, id: ArenaId, rng: &mut Rng, low: bool) {
             }
         }
         ArenaId::Minigolf => {
+            use crate::kit_model::Minigolf as M;
+            use std::f32::consts::{FRAC_PI_2, PI};
             let a = rng.range(0.0, std::f64::consts::TAU) as f32;
-            let g = b.group(bd + 6.0, a, 0.0);
-            // Face the ring: the hub's +Z toward the centre (three's Object3D.lookAt).
-            let mut tf = Transform::from_xyz(a.cos() * (bd + 6.0), 0.0, a.sin() * (bd + 6.0)).looking_at(Vec3::ZERO, Vec3::Y);
-            tf.rotate_y(std::f32::consts::PI);
-            b.commands.entity(g).insert(tf);
-            let wall = b.matte(0xf2e6d0, 0.8);
-            b.part(g, ConicalFrustum { radius_top: 0.9, radius_bottom: 1.3, height: 3.2 }.mesh().resolution(12).build(), wall, Transform::from_xyz(0.0, 1.6, 0.0), 0.05);
-            let roof = b.matte(0xd1453b, 0.7);
-            b.part(g, Cone { radius: 1.25, height: 1.4 }.mesh().resolution(12).build(), roof, Transform::from_xyz(0.0, 3.9, 0.0), 0.05);
-            let hub = b.commands.spawn((Transform::from_xyz(0.0, 3.2, 1.05), Visibility::default(), Spin(0.9))).id();
-            b.commands.entity(g).add_child(hub);
-            for i in 0..4 {
-                let arm = b.commands.spawn((Transform::from_rotation(Quat::from_rotation_z(i as f32 / 4.0 * std::f32::consts::TAU)), Visibility::default())).id();
-                b.commands.entity(hub).add_child(arm);
-                let sail = b.matte(if i % 2 == 1 { 0xf6f2e8 } else { 0xe5323f }, 0.7);
-                b.part(arm, Cuboid::new(0.42, 2.1, 0.06).mesh().build(), sail, Transform::from_xyz(0.0, 1.05, 0.0), 0.05);
+            // Kenney's windmill (a course tile with the mill on it), its sails toward the ring.
+            let g = b.facing(bd + 6.0, a);
+            b.kit(g, M::Windmill, Transform::from_rotation(Quat::from_rotation_y(PI)).with_scale(Vec3::splat(3.4)), 1.5);
+            let (castle, course) = (a + 2.2, a - 2.1);
+            if !low {
+                let g = b.facing(bd + 6.5, castle);
+                b.kit(g, M::Castle, Transform::from_rotation(Quat::from_rotation_y(PI)).with_scale(Vec3::splat(3.6)), 1.5);
+                // A side hole along the rail: tee end, straight, tunnel, straight, cup with its flag.
+                let g = b.facing(bd + 5.0, course);
+                let s = 1.7;
+                let tiles = [(M::End, -FRAC_PI_2), (M::Straight, FRAC_PI_2), (M::TunnelWide, FRAC_PI_2), (M::Straight, FRAC_PI_2), (M::HoleRound, FRAC_PI_2)];
+                for (i, (m, yaw)) in tiles.into_iter().enumerate() {
+                    b.kit(g, m, Transform::from_xyz((i as f32 - 2.0) * s, 0.0, 0.0).with_rotation(Quat::from_rotation_y(yaw)).with_scale(Vec3::splat(s)), 2.5);
+                }
+                b.kit(g, M::FlagRed, Transform::from_xyz(2.0 * s, 0.0, 0.0).with_scale(Vec3::splat(s * 1.3)), 2.5);
+                // Two clubs dropped on the grass in front of the tee.
+                for (m, x, z, yaw) in [(M::ClubRed, -1.6, 1.25, 0.3), (M::ClubBlue, -0.9, 1.45, -0.5)] {
+                    let tf = Transform::from_xyz(x * s, 0.07 * s, z * s).with_rotation(Quat::from_rotation_y(yaw) * Quat::from_rotation_z(FRAC_PI_2)).with_scale(Vec3::splat(s));
+                    b.kit(g, m, tf, 4.0);
+                }
             }
-            for b2 in around(rng, 7, a + 0.45).into_iter().take(6) {
+            let clear = |t: f32| [a, castle, course].iter().all(|c| {
+                let d = (t - c).rem_euclid(std::f32::consts::TAU);
+                d.min(std::f32::consts::TAU - d) > 0.5
+            });
+            for b2 in around(rng, 9, a + 0.45).into_iter().filter(|t| clear(*t)).take(6) {
                 let s = rng.range(1.2, 1.8) as f32;
                 let r = bd + rng.range(4.0, 6.5) as f32;
                 b.bush(rng, s, &[0x2f8f3c, 0x3aa047], r, b2);
             }
         }
     }
+}
+
+/// The Minigolf Kit's colours on the mini-golf field: its mint turf becomes the field's greens.
+fn minigolf_turf(c: Vec3) -> Vec3 {
+    if c.y > c.x + 0.15 && c.y > c.z + 0.1 { c3(0x2ab853) / 255.0 * (c.y / 0.8) } else { c }
 }
 
 /// Build (or rebuild) the field when the session's arena changes.

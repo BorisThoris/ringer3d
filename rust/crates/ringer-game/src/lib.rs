@@ -24,6 +24,7 @@ pub mod field;
 pub mod font_cover;
 pub mod hooks;
 pub mod hud;
+pub mod kit_model;
 pub mod input;
 pub mod marble;
 pub mod online;

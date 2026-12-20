@@ -73,7 +73,10 @@ fn script() -> Vec<Step> {
         }
         let pick: &'static str = Box::leak(format!("play.arena#{i}").into_boxed_str());
         let snap: &'static str = Box::leak(format!("arena-{}-{n}", i + 1).into_boxed_str());
-        s.extend([Click(pick), Wait(5), Click("play.go"), On(Screen::Match), Field, Wait(30), Shoot, Snap(snap)]);
+        // The setup screen shows the picked field round its edge (its scenery), before a match
+        // that may stall the tour on a slow driver.
+        let setup: &'static str = Box::leak(format!("setup-{}-{n}", i + 1).into_boxed_str());
+        s.extend([Click(pick), Field, Wait(20), Snap(setup), Click("play.go"), On(Screen::Match), Field, Wait(30), Shoot, Snap(snap)]);
     }
     if !tail {
         s.extend([Wait(20), Exit]);
