@@ -68,6 +68,8 @@ pub struct UiTheme {
     pub chip_on: Handle<Image>,
     pub well: Handle<Image>,
     pub fill: Handle<Image>,
+    /// A stepper's pixel arrow (pointing right; flipped for left).
+    pub arrow: Handle<Image>,
     /// The skin, when loaded: every surface is drawn with it (chrome 2000s shells, gel
     /// buttons, LCD strips) and text on it is light.
     pub skin: Option<Skin>,
@@ -127,6 +129,21 @@ pub enum WidgetKind {
     Slider { value: f64, min: f64, max: f64, step: f64 },
     /// One chip of a row: `idx` of the row's options; the row's widget id is `group`.
     Chip { group: Entity, idx: usize },
+    /// "‹ Tide ›": one of `len` options (named in its [`StepperOptions`]); arrows, left/right
+    /// or a press step through them.
+    Stepper { idx: usize, len: usize },
+}
+
+/// A stepper's option names.
+#[derive(Component, Clone, Debug)]
+pub struct StepperOptions(pub Vec<String>);
+
+/// Select option `idx` of the stepper or chip row with `action` (the tour, scripted input), as
+/// if picked by hand.
+#[derive(Message, Clone, Debug)]
+pub struct UiSelect {
+    pub action: String,
+    pub idx: usize,
 }
 
 #[derive(Component, Clone, Debug)]
@@ -198,6 +215,7 @@ impl Plugin for UiKitPlugin {
         app.init_resource::<UiFocus>()
             .add_message::<UiEvent>()
             .add_message::<NavBack>()
+            .add_message::<UiSelect>()
             .add_systems(PreStartup, make_theme.after(crate::skin::load_skin))
             .add_systems(Update, (adopt_focus, ui_pointer, focus_events, ui_visuals).chain().in_set(UiSet).after(crate::controls::focus::FocusSet));
     }
@@ -216,6 +234,7 @@ fn make_theme(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fon
         chip_on: images.add(art::panel(SUN)),
         well: images.add(art::well()),
         fill: images.add(art::meter_fill()),
+        arrow: images.add(arrow_image()),
     };
     // Hooks and screens that draw with these handles directly wear the skin too.
     crate::skin::adopt::register(
@@ -233,6 +252,33 @@ fn make_theme(mut commands: Commands, mut images: ResMut<Assets<Image>>, mut fon
         ],
     );
     commands.insert_resource(t);
+}
+
+/// A chunky pixel arrow, 7x9 texels drawn nearest: ink outline, orange body, a sun highlight.
+fn arrow_image() -> Image {
+    use bevy::image::{ImageSampler, ImageSamplerDescriptor, ImageFilterMode};
+    const ROWS: [&str; 9] = ["#......", "##.....", "#o#....", "#so#...", "#soo#..", "#so#...", "#o#....", "##.....", "#......"];
+    let mut data = Vec::with_capacity(7 * 9 * 4);
+    for r in ROWS {
+        for ch in r.chars() {
+            let c: [u8; 4] = match ch {
+                '#' => [0x1d, 0x17, 0x2a, 255],
+                'o' => [0xff, 0x6a, 0x2a, 255],
+                's' => [0xff, 0xd2, 0x3f, 255],
+                _ => [0, 0, 0, 0],
+            };
+            data.extend_from_slice(&c);
+        }
+    }
+    let mut img = Image::new(
+        bevy::render::render_resource::Extent3d { width: 7, height: 9, depth_or_array_layers: 1 },
+        bevy::render::render_resource::TextureDimension::D2,
+        data,
+        bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    );
+    img.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor { mag_filter: ImageFilterMode::Nearest, min_filter: ImageFilterMode::Nearest, ..default() });
+    img
 }
 
 pub fn sliced(image: Handle<Image>) -> ImageNode {
@@ -479,10 +525,23 @@ impl UiKit<'_, '_> {
         s
     }
 
-    /// A labelled row of chips.
-    pub fn choice(&mut self, parent: Entity, label: &str, options: &[&str], selected: usize, action: &str) -> Entity {
-        let row = self.setting_row(parent, label);
-        self.chips(row, options, selected, action)
+    /// "Label ...... ‹ Tide ›": one of `options`, a single control in place of a chip row.
+    /// Sends `Choice(i)` with `action`, as chips do.
+    pub fn stepper(&mut self, parent: Entity, label: &str, options: &[&str], selected: usize, action: &str) -> Entity {
+        let row = if label.is_empty() { self.row(parent, 0.0) } else { self.setting_row(parent, label) };
+        let node = Node { width: Val::Px(300.0), min_height: Val::Px(if self.theme.skinned() { 48.0 } else { 0.0 }), padding: UiRect::axes(Val::Px(14.0), Val::Px(9.0)), column_gap: Val::Px(10.0), justify_content: JustifyContent::SpaceBetween, align_items: AlignItems::Center, flex_shrink: 0.0, ..default() };
+        let len = options.len().max(1);
+        let selected = selected.min(len - 1);
+        let w = self.widget(row, Surface::Chip, node, Widget { kind: WidgetKind::Stepper { idx: selected, len }, action: action.into() });
+        self.commands.entity(w).insert(StepperOptions(options.iter().map(|o| o.to_string()).collect()));
+        let arrow = self.theme.arrow.clone();
+        let l = self.commands.spawn((Node { width: Val::Px(14.0), height: Val::Px(18.0), flex_shrink: 0.0, ..default() }, ImageNode { image: arrow.clone(), flip_x: true, ..default() })).id();
+        self.commands.entity(w).add_child(l);
+        let v = self.text(w, options.get(selected).copied().unwrap_or(""), 22.0, true, ink());
+        self.commands.entity(v).insert((ValueText(w), Node { flex_grow: 1.0, ..default() }, TextLayout::justify(Justify::Center)));
+        let r = self.commands.spawn((Node { width: Val::Px(14.0), height: Val::Px(18.0), flex_shrink: 0.0, ..default() }, ImageNode::new(arrow))).id();
+        self.commands.entity(w).add_child(r);
+        w
     }
 
     fn setting_row(&mut self, parent: Entity, label: &str) -> Entity {
@@ -682,7 +741,11 @@ fn ui_pointer(
             P::Up(p) => {
                 if let Some(e) = f.pressed.take() {
                     if f.dragging.take().is_none() && hit(&live, p) == Some(e) {
-                        activate(e, &mut ws, &mut rows, &mut out);
+                        // A stepper's left part steps back, the rest forward.
+                        let back = live.iter().find(|l| l.0 == e).is_some_and(|(_, c, s)| p.x < c.x - s.x * 0.15);
+                        if !(back && nudge(e, -1, &mut ws, &mut rows, &mut out)) {
+                            activate(e, &mut ws, &mut rows, &mut out);
+                        }
                     }
                 }
                 f.block_game = modal;
@@ -727,6 +790,10 @@ fn activate(e: Entity, ws: &mut Query<&mut Widget>, rows: &mut Query<&mut ChipRo
             }
             UiValue::Choice(*idx)
         }
+        WidgetKind::Stepper { idx, len } => {
+            *idx = (*idx + 1) % *len;
+            UiValue::Choice(*idx)
+        }
     };
     out.write(UiEvent { action, value, entity: e });
 }
@@ -745,6 +812,11 @@ fn nudge(e: Entity, dir: i32, ws: &mut Query<&mut Widget>, rows: &mut Query<&mut
             }
             true
         }
+        WidgetKind::Stepper { idx, len } => {
+            *idx = (*idx as i32 + dir).rem_euclid(*len as i32) as usize;
+            out.write(UiEvent { action, value: UiValue::Choice(*idx), entity: e });
+            true
+        }
         _ => {
             let _ = rows;
             false
@@ -757,7 +829,7 @@ fn nudge(e: Entity, dir: i32, ws: &mut Query<&mut Widget>, rows: &mut Query<&mut
 fn adopt_focus(mut commands: Commands, q: Query<(Entity, &Widget), Without<crate::controls::Focusable>>, parents: Query<&ChildOf>, layers: Query<(&Layer, &InheritedVisibility)>) {
     for (e, w) in &q {
         let scope = layer_of(e, &parents, &layers);
-        let claims_left_right = matches!(w.kind, WidgetKind::Slider { .. });
+        let claims_left_right = matches!(w.kind, WidgetKind::Slider { .. } | WidgetKind::Stepper { .. });
         commands.entity(e).insert(crate::controls::Focusable { scope, claims_left_right, ..default() });
     }
 }
@@ -774,7 +846,30 @@ fn focus_events(
     mut rows: Query<&mut ChipRow>,
     mut out: MessageWriter<UiEvent>,
     mut back: MessageWriter<NavBack>,
+    mut selects: MessageReader<UiSelect>,
+    ents: Query<Entity, With<Widget>>,
 ) {
+    for sel in selects.read() {
+        for e in &ents {
+            let Ok(mut w) = ws.get_mut(e) else { continue };
+            if w.action != sel.action {
+                continue;
+            }
+            let action = w.action.clone();
+            let chip = match &mut w.kind {
+                WidgetKind::Stepper { idx, len } if sel.idx < *len => {
+                    *idx = sel.idx;
+                    out.write(UiEvent { action, value: UiValue::Choice(sel.idx), entity: e });
+                    false
+                }
+                WidgetKind::Chip { idx, .. } => *idx == sel.idx,
+                _ => false,
+            };
+            if chip {
+                activate(e, &mut ws, &mut rows, &mut out);
+            }
+        }
+    }
     let (Some(mut activated), Some(mut nudges), Some(mut backs)) = (activated, nudges, backs) else { return };
     if f.editing {
         activated.clear();
@@ -803,6 +898,7 @@ fn ui_visuals(
     all: Query<&Widget>,
     mut texts: Query<(&ValueText, &mut Text)>,
     mut fills: Query<(&SliderFill, &mut Node)>,
+    options: Query<&StepperOptions>,
 ) {
     let Some(theme) = theme else { return };
     for (e, w, mut img, mut si) in &mut looks {
@@ -831,6 +927,10 @@ fn ui_visuals(
         let s = match w.kind {
             WidgetKind::Toggle(on) => (if on { "On" } else { "Off" }).to_string(),
             WidgetKind::Slider { value, min, max, .. } => slider_text(value, min, max),
+            WidgetKind::Stepper { idx, .. } => match options.get(vt.0).ok().and_then(|o| o.0.get(idx)) {
+                Some(o) => o.clone(),
+                None => continue,
+            },
             _ => continue,
         };
         if t.0 != s {

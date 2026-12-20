@@ -79,9 +79,9 @@ impl Plugin for PlayPlugin {
     }
 }
 
+/// The field's one-line flavour under its stepper.
 fn arena_line(i: usize) -> String {
-    let a = &ARENAS[i];
-    format!("{} · {}", a.surface_label, a.tagline)
+    ARENAS[i].surface_label.to_string()
 }
 
 /// The field behind the setup screen shows the chosen arena (paused, never played).
@@ -95,34 +95,23 @@ fn preview(mut s: ResMut<Session>, c: Res<PlayChoice>, gs: Res<GameSettings>, he
 
 fn build(mut ui: UiKit, c: Res<PlayChoice>, gs: Res<GameSettings>, held: Res<crate::tower::Held>) {
     let body = ui.screen_root(Screen::Play, "Quick match", true);
-    let cols = ui.row(body, 18.0);
-    ui.commands.entity(cols).insert(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(18.0), align_items: AlignItems::FlexStart, ..default() });
-
-    let left = ui.panel(cols);
-    ui.commands.entity(left).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(10.0), width: Val::Px(520.0), padding: UiRect::new(Val::Px(28.0), Val::Px(30.0), Val::Px(18.0), Val::Px(24.0)), ..default() });
-    ui.heading(left, "Opponent");
+    // One card of five steppers (‹ Tide ›), not rows of chips: the field shows behind it.
+    let card = ui.panel(body);
+    ui.commands.entity(card).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), align_items: AlignItems::Stretch, padding: UiRect::new(Val::Px(34.0), Val::Px(34.0), Val::Px(22.0), Val::Px(26.0)), ..default() });
     let names: Vec<&str> = opponents().iter().map(|f| f.name).collect();
-    ui.chips(left, &names, c.fighter, "play.fighter");
-    ui.heading(left, "Skill");
+    ui.stepper(card, "Opponent", &names, c.fighter, "play.fighter");
     let skills: Vec<&str> = BOT_PROFILES.iter().map(|p| p.label).collect();
-    ui.chips(left, &skills, c.skill, "play.skill");
-    let note = ui.text(left, "Bots see only what you see and flick with a shaky thumb like anyone else. Higher skill means a steadier hand and better planning.", 18.0, false, crate::ui::ink().with_alpha(0.75));
-    ui.commands.entity(note).insert(Node { max_width: Val::Px(460.0), ..default() });
-
-    let right = ui.panel(cols);
-    ui.commands.entity(right).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(10.0), width: Val::Px(560.0), padding: UiRect::new(Val::Px(28.0), Val::Px(30.0), Val::Px(18.0), Val::Px(24.0)), ..default() });
-    ui.heading(right, "Field & map");
+    ui.stepper(card, "Skill", &skills, c.skill, "play.skill");
     let arenas: Vec<&str> = ARENAS.iter().map(|a| short_arena(a.name)).collect();
-    ui.chips(right, &arenas, c.arena, "play.arena");
-    let info = ui.text(right, &arena_line(c.arena), 18.0, false, crate::ui::ink());
-    ui.commands.entity(info).insert((ArenaInfo, Node { max_width: Val::Px(500.0), ..default() }));
-    ui.chips(right, &["Easy", "Medium", "Hard"], c.difficulty, "play.diff");
-    ui.heading(right, "Your shooter");
+    ui.stepper(card, "Field", &arenas, c.arena, "play.arena");
+    let info = ui.text(card, &arena_line(c.arena), 17.0, false, crate::ui::ink().with_alpha(0.7));
+    ui.commands.entity(info).insert((ArenaInfo, Node { max_width: Val::Px(506.0), margin: UiRect::top(Val::Px(-4.0)), ..default() }, TextLayout::justify(Justify::Right)));
+    ui.stepper(card, "Map", &["Easy", "Medium", "Hard"], c.difficulty, "play.diff");
     let looks = held.looks();
     let shown: Vec<String> = looks.iter().take(12).map(|id| marble_name(id)).collect();
     let refs: Vec<&str> = shown.iter().map(|s| s.as_str()).collect();
     let sel = looks.iter().position(|m| *m == gs.s.marble).unwrap_or(0);
-    ui.chips(right, &refs, sel, "play.marble");
+    ui.stepper(card, "Your shooter", &refs, sel, "play.marble");
 
     ui.button(body, "Play", "play.go");
 }

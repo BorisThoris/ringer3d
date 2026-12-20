@@ -45,16 +45,17 @@ impl Plugin for HomePlugin {
     }
 }
 
-/// The built-in cards (registered ones slot in by `order`).
+/// The built-in cards (registered ones slot in by `order`). Cards are titles only: the one
+/// sub-line left is a climb to continue.
 fn builtin(run: Option<(&str, usize)>) -> Vec<(HomeEntry, String)> {
     let tower_sub = match run {
         Some((f, stage)) => format!("Continue as {}, stage {} of {}", fighter(f).name, stage + 1, TOWER_FLOOR_COINS.len()),
-        None => "Eight rings. One Black Taw.".to_string(),
+        None => String::new(),
     };
     vec![
         (HomeEntry { id: "tower", title: "Tower", sub: "", icon: "obsidian", order: 0, target: Screen::TowerSelect }, tower_sub),
-        (HomeEntry { id: "quick", title: "Quick match", sub: "", icon: "ember", order: 10, target: Screen::Play }, "You against a bot, any field".into()),
-        (HomeEntry { id: "settings", title: "Settings", sub: "", icon: "jade", order: 100, target: Screen::Settings }, "Aim guide, graphics, sound".into()),
+        (HomeEntry { id: "quick", title: "Quick match", sub: "", icon: "ember", order: 10, target: Screen::Play }, String::new()),
+        (HomeEntry { id: "settings", title: "Settings", sub: "", icon: "jade", order: 100, target: Screen::Settings }, String::new()),
     ]
 }
 
@@ -86,7 +87,7 @@ fn build(mut ui: UiKit, entries: Res<HomeEntries>, tower: Res<crate::tower::Towe
     let run = tower.progress.run.as_ref().map(|r| (r.fighter.as_str(), r.stage));
     let mut cards = builtin(run);
     for e in &entries.0 {
-        cards.push((e.clone(), e.sub.to_string()));
+        cards.push((e.clone(), String::new()));
     }
     cards.sort_by_key(|(e, _)| e.order);
     let list = ui.col(root, 12.0);

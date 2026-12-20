@@ -55,13 +55,12 @@ fn build(mut ui: UiKit, gs: Res<GameSettings>, brk: Option<Res<crate::breakables
     let change = ui.button_quiet(row, "Change", "set.name");
     // Confirming it from a pad on a Deck brings up Steam's floating keyboard (controls/deck.rs).
     ui.commands.entity(change).insert(crate::controls::TextField { mode: ringer_steam::input::KeyboardMode::SingleLine });
-    ui.label(p, &format!("Shooter: {}", super::play::marble_name(&s.marble)));
-    ui.choice(p, "Aim guide", &["Full", "Short", "Off"], GUIDES.iter().position(|g| *g == s.guide).unwrap_or(0), "set.guide");
+    ui.stepper(p, "Aim guide", &["Full", "Short", "Off"], GUIDES.iter().position(|g| *g == s.guide).unwrap_or(0), "set.guide");
     ui.heading(p, "Graphics");
-    ui.choice(p, "Graphics quality", &["Battery saver", "Balanced", "Best"], QUALITIES.iter().position(|q| *q == s.quality).unwrap_or(2), "set.quality");
+    ui.stepper(p, "Quality", &["Battery saver", "Balanced", "Best"], QUALITIES.iter().position(|q| *q == s.quality).unwrap_or(2), "set.quality");
     if let Some(b) = &brk {
         let i = BREAK_LEVELS.iter().position(|l| *l == b.choice).unwrap_or(0);
-        ui.choice(p, "Breakables", &["Auto", "Off", "Low", "High"], i, "set.breakables");
+        ui.stepper(p, "Breakables", &["Auto", "Off", "Low", "High"], i, "set.breakables");
     }
     let p = ui.panel(cols);
     ui.commands.entity(p).insert(panel_node());

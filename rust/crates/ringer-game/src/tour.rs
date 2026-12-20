@@ -189,7 +189,7 @@ fn run_tour(
     state: Res<State<Screen>>,
     s: Res<Session>,
     (scene, table): (Option<Res<SceneAssets>>, Option<Res<crate::scene_ready::SceneReady>>),
-    widgets: Query<(&Widget, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>,
+    (widgets, mut select): (Query<(&Widget, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>, MessageWriter<crate::ui::UiSelect>),
     mut cursor: MessageWriter<CursorMoved>,
     mut mouse: MessageWriter<MouseButtonInput>,
     mut keys: MessageWriter<KeyboardInput>,
@@ -244,23 +244,31 @@ fn run_tour(
                 Some((a, i)) => (a, i.parse::<usize>().ok()),
                 None => (spec, None),
             };
-            let hit = widgets.iter().find(|(w, _, _, vis)| {
-                vis.get() && w.action == action && match (idx, &w.kind) {
-                    (Some(i), WidgetKind::Chip { idx, .. }) => *idx == i,
-                    (None, _) => true,
-                    _ => false,
+            // An indexed pick on a stepper (no chip to click): select it as a hand would.
+            let stepper = widgets.iter().any(|(w, _, _, vis)| vis.get() && w.action == action && matches!(w.kind, WidgetKind::Stepper { .. }));
+            if let (Some(i), true) = (idx, stepper) {
+                select.write(crate::ui::UiSelect { action: action.to_string(), idx: i });
+                info!("ringer: tour picks {spec}");
+                true
+            } else {
+                let hit = widgets.iter().find(|(w, _, _, vis)| {
+                    vis.get() && w.action == action && match (idx, &w.kind) {
+                        (Some(i), WidgetKind::Chip { idx, .. }) => *idx == i,
+                        (None, _) => true,
+                        _ => false,
+                    }
+                });
+                match hit {
+                    Some((_, node, gt, _)) => {
+                        let p = gt.translation * node.inverse_scale_factor();
+                        cursor.write(CursorMoved { window, position: p, delta: None });
+                        mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Pressed, window });
+                        mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Released, window });
+                        info!("ringer: tour clicks {spec} at {p:?}");
+                        true
+                    }
+                    None => false,
                 }
-            });
-            match hit {
-                Some((_, node, gt, _)) => {
-                    let p = gt.translation * node.inverse_scale_factor();
-                    cursor.write(CursorMoved { window, position: p, delta: None });
-                    mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Pressed, window });
-                    mouse.write(MouseButtonInput { button: MouseButton::Left, state: ButtonState::Released, window });
-                    info!("ringer: tour clicks {spec} at {p:?}");
-                    true
-                }
-                None => false,
             }
         }
         Step::Key(k) => {
