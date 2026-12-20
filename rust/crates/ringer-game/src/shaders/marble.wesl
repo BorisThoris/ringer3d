@@ -51,8 +51,8 @@ struct Marble {
 @group(constants::MATERIAL_BIND_GROUP) @binding(4) var ground_smp: sampler;
 
 const PI: f32 = 3.14159265;
-// Pixel art: the view ray snaps to a grid this many cells across the marble's disc, so each
-// cell shades as one flat pixel while the silhouette stays round.
+// Pixel art: the walk through the marble's inside snaps to a grid this many cells across its
+// disc, so the pattern is flat pixels while the glass, its glint and what shows through stay smooth.
 const PIXEL_CELLS: f32 = 14.0;
 const STEPS: i32 = 56;
 
@@ -213,24 +213,29 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let b0 = dot(oc, rd0);
     let h0 = b0 * b0 - (dot(oc, oc) - r * r);
     if (h0 < 0.0) { discard; }
-    // Snap its hit point to the pixel grid on the disc facing the camera, and shade that cell.
+    // The glass itself (its surface, reflections, glint and the ground seen through it) follows
+    // the true ray, so the marble stays clear and smooth.
+    let rd = rd0;
+    let p = ro + rd * (-b0 - sqrt(h0));
+    let n = normalize(p - c);
+    let cosi = clamp(-dot(rd, n), 0.0, 1.0);
+    // The pixel-art look lives inside: the swirls, clouds and cores are walked along a ray snapped
+    // to a grid on the disc facing the camera, so each cell of the pattern is one flat pixel.
     let px_fwd = normalize(c - ro);
     var px_side = cross(px_fwd, vec3(0.0, 1.0, 0.0));
     if (dot(px_side, px_side) < 1e-6) { px_side = vec3(1.0, 0.0, 0.0); }
     px_side = normalize(px_side);
     let px_up = cross(px_side, px_fwd);
-    let d0 = (ro + rd0 * (-b0 - sqrt(h0)) - c) / r;
+    let d0 = (p - c) / r;
     let half_cells = PIXEL_CELLS * 0.5;
     var px_g = (floor(vec2(dot(d0, px_side), dot(d0, px_up)) * half_cells) + 0.5) / half_cells;
     let px_len = length(px_g);
     if (px_len > 0.97) { px_g = px_g * (0.97 / px_len); }
     let px_hit = c + r * (px_g.x * px_side + px_g.y * px_up - sqrt(max(1.0 - dot(px_g, px_g), 0.0)) * px_fwd);
-    let rd = normalize(px_hit - ro);
-    let b = dot(oc, rd);
-    let h = max(b * b - (dot(oc, oc) - r * r), 0.0);
-    let p = ro + rd * (-b - sqrt(h));
-    let n = normalize(p - c);
-    let cosi = clamp(-dot(rd, n), 0.0, 1.0);
+    let rds = normalize(px_hit - ro);
+    let bs = dot(oc, rds);
+    let ps = ro + rds * (-bs - sqrt(max(bs * bs - (dot(oc, oc) - r * r), 0.0)));
+    let ns = normalize(ps - c);
     let ior = m.absorb.w;
     let f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
     let F = f0 + (1.0 - f0) * pow(1.0 - cosi, 5.0);
@@ -247,9 +252,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // ---- into the glass ---------------------------------------------------------------------
     let R = mat3x3<f32>(m.rot_x.xyz, m.rot_y.xyz, m.rot_z.xyz);
     let Rt = transpose(R);
-    let rt = refract(rd, n, 1.0 / ior);
-    let qo = Rt * (p - c) / r;
-    let qd = normalize(Rt * rt);
+    // The true path through the glass (for the ground behind) ...
+    let qo_t = Rt * (p - c) / r;
+    let qd_t = normalize(Rt * refract(rd, n, 1.0 / ior));
+    let t_exit_t = max(-2.0 * dot(qo_t, qd_t), 0.0);
+    // ... and the snapped one, for the pattern inside.
+    let qo = Rt * (ps - c) / r;
+    let qd = normalize(Rt * refract(rds, ns, 1.0 / ior));
     let ql = Rt * l;
     var t_exit = max(-2.0 * dot(qo, qd), 0.0);
 
@@ -381,9 +390,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // ---- out the back: the ground through the lens ------------------------------------------
     var bg = vec3(0.0);
     if (a < 0.999) {
-        let qe = qo + qd * t_exit;
-        var od = refract(qd, -normalize(qe), ior);
-        if (dot(od, od) < 1e-6) { od = reflect(qd, -normalize(qe)); }
+        let qe = qo_t + qd_t * t_exit_t;
+        var od = refract(qd_t, -normalize(qe), ior);
+        if (dot(od, od) < 1e-6) { od = reflect(qd_t, -normalize(qe)); }
         let pe = c + R * qe * r;
         let wd = normalize(R * od);
         let gy = m.ground_light.w;
@@ -393,7 +402,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             bg = sky(wd);
         }
     }
-    let T = exp(-m.absorb.rgb * t_exit * r);
+    let T = exp(-m.absorb.rgb * t_exit_t * r);
     let transmitted = (bg * (1.0 - a) + acc) * T * m.base.rgb;
 
     // The part of the glass that is not transmitted shows the shell colour, lit.

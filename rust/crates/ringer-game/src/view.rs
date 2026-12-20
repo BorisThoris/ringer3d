@@ -318,20 +318,24 @@ fn build_match_view(
             }
         }
         let pivot = e.id();
-        if let (Some(h), true, true) = (hull, opts.ink, mat.is_some()) {
+        // A see-through body skips the ink hull: its inside would show through the glass as a
+        // dark box (the glass's edges read on their own).
+        let glass_body = matches!(body, Some((_, Finish::Glass(_))));
+        if let (Some(h), true, true, false) = (hull, opts.ink, mat.is_some(), glass_body) {
             commands.entity(pivot).with_children(|c| {
                 c.spawn((Mesh3d(h), MeshMaterial3d(ink_mat.clone()), NotShadowCaster));
             });
         }
         for d in look.decos {
-            let ink_scale = d.ink.then(|| crate::piece_look::half_extents(&d.mesh)).flatten().map(|he| {
+            let inked = d.ink && !matches!(d.finish, Finish::Glass(_));
+            let ink_scale = inked.then(|| crate::piece_look::half_extents(&d.mesh)).flatten().map(|he| {
                 let he = he.max(Vec3::splat(1e-4));
                 Vec3::ONE + Vec3::splat(0.018) / (he * d.tf.scale.abs().max(Vec3::splat(1e-4)))
             });
             let mesh = meshes.add(d.mesh);
             let m = paint(&mut std_mats, d.color, d.finish);
             let mut c = commands.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(m), d.tf, Visibility::default()));
-            if flat || !d.ink {
+            if flat || !inked {
                 c.insert(NotShadowCaster);
             }
             if let (Some(k), true) = (ink_scale, opts.ink) {
