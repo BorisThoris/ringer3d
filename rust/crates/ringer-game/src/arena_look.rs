@@ -221,7 +221,7 @@ pub const DETAIL_MID: f32 = 0.53;
 /// groundArt.ts recipes: tile size (world units) and roughness.
 pub fn ground_recipe(id: ArenaId) -> (f32, f32) {
     match id {
-        ArenaId::Desk => (30.0, 0.65),
+        ArenaId::Desk => (12.0, 0.65),
         ArenaId::Culdesac => (12.0, 0.95),
         ArenaId::Grass => (10.0, 0.95),
         ArenaId::Sand => (12.0, 0.98),
@@ -318,11 +318,22 @@ pub fn paint(id: ArenaId, u: f32, v: f32) -> Vec3 {
     use std::f32::consts::{PI, TAU};
     match id {
         ArenaId::Desk => {
-            let warp = fbm(u, v, 2, 3, 1) * 0.08;
-            let grain = ((v + warp) * TAU * 46.0 + fbm(u, v, 3, 3, 5) * 9.0).sin();
-            let streak = vn2(u, v, 45, 180, 9);
-            let t = 0.5 + grain * 0.5;
-            c3(0x6f4c33).lerp(c3(0x86603f), t * 0.6 + streak * 0.4)
+            // Planks: DESK_PLANKS boards across the tile, each its own tone, a dark seam between
+            // them and a staggered butt joint, slow grain bands and the odd knot.
+            let pv = v * DESK_PLANKS;
+            let board = pv.floor();
+            let across = pv - board;
+            let shift = h(board as i32, 0, 21);
+            let pu = modf(u + shift, 1.0);
+            let tone = h(board as i32, (u + shift).floor() as i32, 22);
+            let warp = fbm(u, v, 2, 3, 1) * 0.6;
+            let grain = 0.5 + 0.5 * ((across + warp) * TAU * 2.0 + fbm(u, v, 4, 3, 5) * 3.0).sin();
+            let (kd, _, _) = worley(u, v, 3, 23);
+            let knot = 1.0 - smooth(0.02, 0.05, kd);
+            let seam = 1.0 - smooth(0.0, 0.035, across.min(1.0 - across));
+            let joint = 1.0 - smooth(0.0, 0.006, pu.min(1.0 - pu));
+            let wood = c3(0x7a5034).lerp(c3(0xa5713f), tone * 0.55 + grain * 0.45);
+            wood * (1.0 - 0.35 * knot) * (1.0 - 0.6 * seam.max(joint))
         }
         ArenaId::Culdesac => {
             let blot = fbm(u, v, 4, 4, 2);
@@ -431,6 +442,90 @@ pub fn finish_ground(level: Vec<u8>, size: u32) -> Image {
     });
     img
 }
+
+/// Each field's wear (where play happens) and marks (one-off stains, wet or frosted spots), as
+/// multipliers on the ground's colour.
+fn floor_tints(id: ArenaId) -> (Vec3, Vec3) {
+    match id {
+        ArenaId::Desk => (Vec3::new(1.1, 1.05, 0.97), Vec3::new(0.72, 0.66, 0.6)),
+        ArenaId::Culdesac => (Vec3::new(0.8, 0.8, 0.86), Vec3::new(0.6, 0.6, 0.66)),
+        ArenaId::Grass => (Vec3::new(1.12, 0.94, 0.68), Vec3::new(0.78, 0.92, 0.76)),
+        ArenaId::Sand => (Vec3::new(0.9, 0.85, 0.78), Vec3::new(0.8, 0.77, 0.74)),
+        ArenaId::Ice => (Vec3::new(1.18, 1.16, 1.1), Vec3::new(0.74, 0.8, 0.95)),
+        ArenaId::Gravel => (Vec3::new(0.88, 0.86, 0.84), Vec3::new(0.78, 0.76, 0.74)),
+        ArenaId::Minigolf => (Vec3::new(1.06, 1.05, 0.9), Vec3::new(0.86, 0.92, 0.86)),
+    }
+}
+
+/// The floor's colour across the whole field, so it never reads as one tile repeated: broad
+/// patches of light and shade (noise ten to thirty units across, from a period far wider than
+/// the visible floor), wear in the middle and along the ring where play happens, and a few
+/// one-off marks placed per field. Stored as vertex colours (multiplied into the tiled pixel art).
+pub fn floor_variation(id: ArenaId, mesh: &mut Mesh) {
+    let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { return };
+    let (wear_tint, mark_tint) = floor_tints(id);
+    let seed = id as i32 * 31 + 5;
+    let mut rng = Rng::new(seed as u32 * 7919 + 3);
+    let ring = world::RING_RADIUS as f32;
+    let marks: Vec<(Vec2, f32)> = (0..FLOOR_MARKS)
+        .map(|_| {
+            let a = rng.range(0.0, std::f64::consts::TAU) as f32;
+            let r = rng.range(1.0, world::BOUNDARY_RADIUS - 1.0) as f32;
+            (Vec2::new(a.cos(), a.sin()) * r, rng.range(0.5, 1.4) as f32)
+        })
+        .collect();
+    let cols: Vec<[f32; 4]> = pos
+        .iter()
+        .map(|p| {
+            let (x, z) = (p[0], p[2]);
+            let (u, v) = (x / FLOOR_SPAN + 0.5, z / FLOOR_SPAN + 0.5);
+            let broad = fbm(u, v, 5, 3, seed) - 0.5;
+            let fine = fbm(u, v, 14, 2, seed + 1) - 0.5;
+            let k = floor_strength(id);
+            let hue = (fbm(u, v, 9, 2, seed + 4) - 0.5) * 0.12 * k;
+            let mid = fbm(u, v, 40, 2, seed + 5) - 0.5;
+            let mut c = Vec3::splat(1.0 + (broad * 0.32 + fine * 0.26 + mid * 0.22) * k) * Vec3::new(1.0 + hue, 1.0, 1.0 - hue);
+            if matches!(id, ArenaId::Grass | ArenaId::Minigolf) {
+                // Mown stripes: bands a couple of shooters wide, edges softened, a little wobble.
+                let w = x * 0.94 + z * 0.34 + (fbm(u, v, 12, 2, seed + 6) - 0.5) * 1.2;
+                let band = (w / MOW_STRIPE * std::f32::consts::PI).sin();
+                let depth = if id == ArenaId::Minigolf { 0.34 } else { 0.16 }; // short turf hides faint stripes
+                c *= 1.0 + band.clamp(-0.5, 0.5) * depth;
+            }
+            let r = (x * x + z * z).sqrt();
+            let lumpy = 0.6 + 0.8 * fbm(u, v, 20, 2, seed + 2);
+            let wear = ((1.0 - smooth(1.2, 3.2, r)) * 0.7 + (1.0 - smooth(0.25, 1.1, (r - ring).abs())) * 0.45) * lumpy;
+            c *= Vec3::ONE.lerp(wear_tint, wear.clamp(0.0, 1.0));
+            for (at, size) in &marks {
+                let d = (Vec2::new(x, z) - *at).length() / size;
+                let m = (1.0 - smooth(0.6, 1.0, d + (fbm(u, v, 24, 2, seed + 3) - 0.5) * 0.5)).clamp(0.0, 1.0);
+                c *= Vec3::ONE.lerp(mark_tint, m * 0.8);
+            }
+            [c.x, c.y, c.z, 1.0]
+        })
+        .collect();
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, cols);
+}
+
+/// How strongly the floor's broad patches show: fine-grained floors (street, gravel, sand, ice)
+/// show their tile most, so they get more; the desk's planks already break it up.
+fn floor_strength(id: ArenaId) -> f32 {
+    match id {
+        ArenaId::Desk => 1.0,
+        ArenaId::Grass | ArenaId::Minigolf => 1.25,
+        _ => 1.5,
+    }
+}
+
+/// World units across the floor-variation noise (wider than the fog's reach: no repeat in view).
+const FLOOR_SPAN: f32 = 140.0;
+/// Width of one mown stripe on the grass fields (world units).
+const MOW_STRIPE: f32 = 2.2;
+/// One-off marks on each field.
+const FLOOR_MARKS: usize = 6;
+
+/// Boards across the desk's tile (12 units), a board about 2 shooters wide.
+const DESK_PLANKS: f32 = 6.0;
 
 /// The fill light's share of the sun, and its height above the horizon (radians).
 pub const FILL_STRENGTH: f32 = 0.4;
@@ -828,7 +923,9 @@ fn ensure_field(
 
     let ground_mat = std_mats.add(StandardMaterial { base_color_texture: Some(ground.clone()), perceptual_roughness: rough, reflectance: 0.15, ..default() });
     fb.awaiting = placeholder.then(|| (want, size, ground_mat.clone()));
-    commands.spawn((Mesh3d(meshes.add(ground_mesh(60.0, 128, 48, tile))), MeshMaterial3d(ground_mat), FieldEntity));
+    let mut floor = ground_mesh(60.0, 128, 48, tile);
+    floor_variation(want, &mut floor);
+    commands.spawn((Mesh3d(meshes.add(floor)), MeshMaterial3d(ground_mat), FieldEntity));
     // The ring line: bold, the field's graphic (the Roblox build paints a wide white or yellow
     // line), with an ink edge under it like the title's letters. The lawn gets a painted line,
     // not a string.
@@ -1005,6 +1102,20 @@ fn apply_quality(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every field's floor shading varies widely across the floor (broad patches, wear, marks),
+    /// so the tiled pixel art never shows as one tile repeated.
+    #[test]
+    fn floors_do_not_repeat_with_the_tile() {
+        for id in ArenaId::ALL {
+            let mut m = crate::field::ground_mesh(60.0, 128, 48, ground_recipe(id).0);
+            floor_variation(id, &mut m);
+            let Some(bevy::mesh::VertexAttributeValues::Float32x4(c)) = m.attribute(Mesh::ATTRIBUTE_COLOR) else { panic!("no floor colours") };
+            let lum: Vec<f32> = c.iter().map(|q| q[0] + q[1] + q[2]).collect();
+            let (lo, hi) = lum.iter().fold((f32::MAX, f32::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+            assert!(hi - lo > 0.3, "{id:?}: floor shading spans {}", hi - lo);
+        }
+    }
 
     /// A ground tile carries its whole mip chain (64 -> 1 is 7 levels).
     #[test]
