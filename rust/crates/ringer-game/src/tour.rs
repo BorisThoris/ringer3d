@@ -34,6 +34,8 @@ enum Step {
     Key(KeyCode),
     /// Hold a key down for this many frames.
     Hold(KeyCode, u32),
+    /// Start / stop saving every frame to `OUT/frames/NNNNNN.png` (RINGER_TOUR_RECORD).
+    Rec(bool),
     /// The person shoots (the autopilot's shot), then frames pass.
     Shoot,
     /// Until a person on this device is to aim (pass and play: either seat).
@@ -57,6 +59,25 @@ fn script() -> Vec<Step> {
     if std::env::var("RINGER_TOUR_TAIL").is_ok_and(|v| v.trim() == "race") {
         let mut s = vec![On(Screen::Home), Field, Secs(4.0)];
         s.extend(race_steps());
+        return s;
+    }
+    // RINGER_TOUR_RECORD=1: a trailer take, every frame saved on a fixed 30 fps game clock
+    // (capture.sh record-* jobs; scripts/store-shots/trailer.sh joins and encodes them).
+    if record() {
+        // One take per process (RINGER_TOUR_RECORD_TAKE=home, a field number 1-7, or race):
+        // Dozen in WSL runs out of descriptor memory after a few screens in one run.
+        let take = std::env::var("RINGER_TOUR_RECORD_TAKE").unwrap_or_else(|_| "home".into());
+        let mut s = vec![On(Screen::Home), Field, Secs(4.0)];
+        match take.trim() {
+            "home" => s.extend([Rec(true), Wait(75), Rec(false)]),
+            "race" => s.extend([Click("home:race"), On(crate::screens::race::RACE), RaceBot, RaceAt(4.0), Rec(true), RaceAt(14.0), Rec(false)]),
+            n => {
+                let f = n.parse::<usize>().unwrap_or(1).clamp(1, 7) - 1;
+                let pick: &'static str = Box::leak(format!("play.arena#{f}").into_boxed_str());
+                s.extend([Click("home:quick"), On(Screen::Play), Wait(5), Click(pick), Field, Wait(10), Click("play.go"), On(Screen::Match), Field, Wait(20), Aim, Rec(true), Wait(40), Shoot, Wait(130), Rec(false)]);
+            }
+        }
+        s.extend([Wait(10), Exit]);
         return s;
     }
     // RINGER_TOUR_PHOTO=1: a quick match, the pause menu, photo mode (the camera turned, tilted
@@ -159,6 +180,11 @@ fn script() -> Vec<Step> {
 }
 
 /// Marble Mountain from Home, and back, then the end of the tour.
+/// RINGER_TOUR_RECORD=1: the trailer's takes on a fixed clock.
+fn record() -> bool {
+    std::env::var("RINGER_TOUR_RECORD").is_ok_and(|v| v.trim() == "1")
+}
+
 fn race_steps() -> Vec<Step> {
     use Step::*;
     vec![
@@ -193,13 +219,20 @@ struct Tour {
     /// Pipelines compiling and when that count last changed (Field steps wait while it moves).
     pipes: usize,
     pipes_t: f32,
+    /// Recording (every frame saved) and the next frame's number.
+    rec: bool,
+    frame: u32,
 }
 
 pub struct TourPlugin;
 
 impl Plugin for TourPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0, waited: 0.0, step_t: 0.0, pipes: 0, pipes_t: 0.0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
+        if record() {
+            // The game clock steps 1/30 s a frame however slow the capture: smooth video.
+            app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 30.0)));
+        }
+        app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0, waited: 0.0, step_t: 0.0, pipes: 0, pipes_t: 0.0, rec: false, frame: 0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
     }
 }
 
@@ -221,6 +254,17 @@ fn run_tour(
     mut exit: MessageWriter<AppExit>,
     (mut race, race_buttons): (Option<ResMut<crate::race_mode::RaceRun>>, Query<(&crate::race_mode::controls::RaceButton, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>),
 ) {
+    // Recording: this frame, whatever the step.
+    if tour.rec {
+        if let (Some(out), Some(target)) = (&cfg.out, &stats.target) {
+            let path = format!("{out}/frames/{:06}.png", tour.frame);
+            if tour.frame == 0 {
+                let _ = std::fs::create_dir_all(format!("{out}/frames"));
+            }
+            commands.spawn(Screenshot::image(target.clone())).observe(save_to_disk(path));
+            tour.frame += 1;
+        }
+    }
     let Some(step) = tour.steps.get(tour.at).cloned() else { return };
     tour.since += 1;
     tour.step_t += time.delta_secs();
@@ -294,6 +338,11 @@ fn run_tour(
                     None => false,
                 }
             }
+        }
+        Step::Rec(on) => {
+            tour.rec = on;
+            info!("ringer: tour recording {on} at frame {}", tour.frame);
+            true
         }
         Step::Hold(k, n) => {
             let first = tour.wait == 0;
