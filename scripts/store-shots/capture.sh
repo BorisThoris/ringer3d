@@ -31,7 +31,7 @@ run() { # name size env... -- args...
   ( cd "$REPO/rust/crates/ringer-game" && unset DISPLAY WAYLAND_DISPLAY PULSE_SERVER &&
     env RINGER_ASSETS="$ASSETS" WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1 XDG_RUNTIME_DIR=/run/user/$(id -u) \
       GPUQ_JOB_MB=3072 WGPU_BACKEND=vulkan RAYON_NUM_THREADS=4 RUST_LOG=info,wgpu_hal=warn,wgpu_core=warn,naga=warn \
-      "${envs[@]}" timeout "${TIMEOUT:-900}" gpuq gpu-vulkan nice "$BIN" "$@" --out "$dir" --size "$size" --data "$dir/data" --mute > "$dir/run.log" 2>&1 )
+      "${envs[@]}" gpuq timeout "${TIMEOUT:-900}" gpu-vulkan nice "$BIN" "$@" --out "$dir" --size "$size" --data "$dir/data" --mute > "$dir/run.log" 2>&1 )
   local log; log=$(sed 's/\x1b\[[0-9;]*m//g' "$dir/run.log")
   # Fail closed on a software adapter (lavapipe, llvmpipe): the shots would not be the game's.
   # (Bevy's AdapterInfo line; the match and race modes also log their own "adapter" line.)
@@ -51,7 +51,7 @@ for j in "${JOBS[@]}"; do
     gravel)       run "$j" 1920x1080 RINGER_TOUR_ARENAS=6 RINGER_TOUR_TAIL=0 -- --tour ;;
     hotseat)      run "$j" 1920x1080 RINGER_TOUR_HOTSEAT=1 -- --tour ;;
     photo)        run "$j" 1920x1080 RINGER_TOUR_PHOTO=1 -- --tour ;;
-    record)       for t in home 7 1 4 2 race; do TIMEOUT=1500 run "record-$t" 1920x1080 RINGER_TOUR_RECORD=1 RINGER_TOUR_RECORD_TAKE=$t -- --tour --audio-out "$OUT/record-$t/take.wav"; done ;;
+    record)       for t in home 7 1 4 2 race; do TIMEOUT=${TIMEOUT:-5400} run "record-$t" 1920x1080 RINGER_TOUR_RECORD=1 RINGER_TOUR_RECORD_TAKE=$t -- --tour --audio-out "$OUT/record-$t/take.wav"; done ;;
     lawn-tail)    run "$j" 1920x1080 RINGER_TOUR_ARENAS=3 -- --tour ;;
     race)         run "$j" 1920x1080 -- --mode race --autoplay ;;
     screens)      run "$j" 1920x1080 -- --mode screens --tour ;;
