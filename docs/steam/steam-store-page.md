@@ -308,3 +308,17 @@ records the Rust game to video. The description clips are missing for the same r
 - System requirements: everything except the RTX 3090 numbers is an estimate.
 - AI disclosure: who wrote the Tower and coach text.
 - Steam's category list (whether "Steam Timeline" is offered as a category) was not looked up.
+
+## Store page state, 2026-12-21
+
+- **Screenshots** replaced with ten 1920x1080 captures of the pixel-art build (RTX 3090), taken by
+  `scripts/store-shots/capture.sh` and picked by `scripts/store-shots/assemble.py` (copies in
+  `project-media/steam-store/`, captions in the upload's `captions.json`). Eight are Gameplay, the
+  bag reveal and quick match are In-Game Menu; all marked suitable for all ages.
+- **Support email**, **planned release date** (shown as "Q1 2027"; internal date 31 March 2027,
+  changeable), **content survey** (published: online interactivity, simulated chance-based
+  mechanics for the coin-bought bags and the daily wheel, AI disclosure for code and store text),
+  **library logo placement** (bottom left) set in Steamworks.
+- Not on the page yet: pass and play / Local Multiplayer (unit-tested only), Remote Play Together
+  (untested), a trailer (the build checklist wants one), capsule art rebuilt in the pixel look.
+- The package price in Steamworks is **$7.99**; this doc's plan above says $4.99. Owner to decide.
