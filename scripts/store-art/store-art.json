@@ -128,17 +128,17 @@
     "none": []
   },
   "shots": {
-    "_note": "Rust game captures, Windows Vulkan on the RTX 3090, 2026-12-18 (D:/agent-work/ringer3d/2026-12-18-store/shots). closeup-4k is the 3840x2160 marble render bench (--scene closeup), no HUD.",
+    "_note": "Pixel-art build captures, WSL Dozen Vulkan on the RTX 3090, 2026-12-21 (scripts/store-shots/capture.sh + assemble.py); gravel and tunnel are still the 2026-12-18 captures. closeup-4k is the 2026-12-18 3840x2160 marble render bench (--scene closeup), no HUD.",
     "desk": {
-      "file": "project-media/steam-2026-12-18/art-src/desk.jpg",
+      "file": "project-media/steam-store/art-src/desk.jpg",
       "hud": "rust-match"
     },
     "culdesac": {
-      "file": "project-media/steam-2026-12-18/art-src/culdesac.jpg",
+      "file": "project-media/steam-store/art-src/culdesac.jpg",
       "hud": "rust-match"
     },
     "beach": {
-      "file": "project-media/steam-2026-12-18/art-src/beach.jpg",
+      "file": "project-media/steam-store/art-src/beach.jpg",
       "hud": "rust-match"
     },
     "gravel": {
@@ -152,6 +152,18 @@
     "closeup": {
       "file": "project-media/steam-2026-12-18/art-src/closeup-4k.jpg",
       "hud": "none"
+    },
+    "golf": {
+      "file": "project-media/steam-store/art-src/golf.jpg",
+      "hud": "rust-match"
+    },
+    "grass": {
+      "file": "project-media/steam-store/art-src/grass.jpg",
+      "hud": "rust-match"
+    },
+    "ice": {
+      "file": "project-media/steam-store/art-src/ice.jpg",
+      "hud": "rust-match"
     }
   },
   "icon": "project-media/steam-art/icon-512.png",
@@ -314,7 +326,7 @@
         1438,
         810
       ],
-      "shot": "gravel",
+      "shot": "grass",
       "crop": [
         180,
         140,

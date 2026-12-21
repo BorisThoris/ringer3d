@@ -78,7 +78,26 @@ pub struct PlayPlugin;
 
 impl Plugin for PlayPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<PlayChoice>().add_systems(OnEnter(Screen::Play), (preview, build).chain()).add_systems(Update, react.run_if(in_state(Screen::Play)));
+        app.init_resource::<PlayChoice>().add_systems(OnEnter(Screen::Play), (preview, build).chain()).add_systems(Update, (react, bot_rows).chain().run_if(in_state(Screen::Play)));
+    }
+}
+
+/// A stepper that only matters against a bot (its row hides in pass and play).
+#[derive(Component)]
+struct BotRow;
+
+/// Shows or hides the bot's rows (the stepper's parent row) for the mode picked.
+fn bot_rows(c: Res<PlayChoice>, rows: Query<&ChildOf, With<BotRow>>, mut nodes: Query<(&mut Node, &mut Visibility)>) {
+    for parent in &rows {
+        if let Ok((mut node, mut vis)) = nodes.get_mut(parent.parent()) {
+            let (d, v) = if c.hotseat { (Display::None, Visibility::Hidden) } else { (Display::Flex, Visibility::Inherited) };
+            if node.display != d {
+                node.display = d;
+            }
+            if *vis != v {
+                *vis = v;
+            }
+        }
     }
 }
 
@@ -103,9 +122,12 @@ fn build(mut ui: UiKit, c: Res<PlayChoice>, gs: Res<GameSettings>, held: Res<cra
     ui.commands.entity(card).insert(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(12.0), align_items: AlignItems::Stretch, padding: UiRect::new(Val::Px(34.0), Val::Px(34.0), Val::Px(22.0), Val::Px(26.0)), ..default() });
     ui.stepper(card, "Mode", &["Vs a bot", "Pass and play"], c.hotseat as usize, "play.mode");
     let names: Vec<&str> = opponents().iter().map(|f| f.name).collect();
-    ui.stepper(card, "Opponent", &names, c.fighter, "play.fighter");
+    let opp = ui.stepper(card, "Opponent", &names, c.fighter, "play.fighter");
     let skills: Vec<&str> = BOT_PROFILES.iter().map(|p| p.label).collect();
-    ui.stepper(card, "Skill", &skills, c.skill, "play.skill");
+    let skill = ui.stepper(card, "Skill", &skills, c.skill, "play.skill");
+    // The bot's rows mean nothing in pass and play: hidden while it is picked.
+    ui.commands.entity(opp).insert(BotRow);
+    ui.commands.entity(skill).insert(BotRow);
     let arenas: Vec<&str> = ARENAS.iter().map(|a| short_arena(a.name)).collect();
     ui.stepper(card, "Field", &arenas, c.arena, "play.arena");
     let info = ui.text(card, &arena_line(c.arena), 17.0, false, crate::ui::ink().with_alpha(0.7));

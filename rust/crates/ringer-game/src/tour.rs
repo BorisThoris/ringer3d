@@ -15,7 +15,7 @@ use bevy::{
 use ringer_core::Phase;
 
 use crate::screens::Screen;
-use crate::session::{HUMAN, Session, ShotIntent, autopilot_shot};
+use crate::session::{Session, ShotIntent, autopilot_shot};
 use crate::ui::{Widget, WidgetKind};
 use crate::view::SceneAssets;
 
@@ -34,6 +34,8 @@ enum Step {
     Key(KeyCode),
     /// The person shoots (the autopilot's shot), then frames pass.
     Shoot,
+    /// Until a person on this device is to aim (pass and play: either seat).
+    Aim,
     Snap(&'static str),
     /// Hand the shell's race to ringer-core's bot (during the countdown: the run is the bot's).
     RaceBot,
@@ -53,6 +55,16 @@ fn script() -> Vec<Step> {
     if std::env::var("RINGER_TOUR_TAIL").is_ok_and(|v| v.trim() == "race") {
         let mut s = vec![On(Screen::Home), Field, Secs(4.0)];
         s.extend(race_steps());
+        return s;
+    }
+    // RINGER_TOUR_HOTSEAT=1: a pass-and-play match on the Back Lawn, both seats shooting in
+    // turn, the aim screen of each turn and the result screenshotted.
+    if std::env::var("RINGER_TOUR_HOTSEAT").is_ok_and(|v| v.trim() == "1") {
+        let mut s = vec![On(Screen::Home), Field, Secs(4.0), Click("home:quick"), On(Screen::Play), Wait(10), Click("play.mode#1"), Wait(10), Click("play.arena#2"), Field, Wait(20), Snap("hotseat-setup"), Click("play.go"), On(Screen::Match), Field, Wait(30)];
+        for name in ["hotseat-turn-1", "hotseat-turn-2", "hotseat-turn-3", "hotseat-turn-4"] {
+            s.extend([Aim, Wait(20), Snap(name), Shoot]);
+        }
+        s.extend([Wait(20), Exit]);
         return s;
     }
     let mut s = vec![On(Screen::Home), Field, Secs(4.0), Snap("home"), Click("home:quick"), On(Screen::Play), Wait(20), Snap("play-setup"), Key(KeyCode::ArrowDown), Wait(6), Key(KeyCode::ArrowRight), Wait(10), Snap("play-focus")];
@@ -218,7 +230,7 @@ fn run_tour(
     if matches!(step, Step::Field) && tour.since % 600 == 0 && gate_shut {
         info!("ringer: tour waiting for the table, {:.0} s, {} pipelines compiling (count last changed at {:.0} s)", tour.step_t, pipes, tour.pipes_t);
     }
-    let limit = if matches!(step, Step::Shoot | Step::RaceDone) { 240.0 } else { 60.0 };
+    let limit = if matches!(step, Step::Shoot | Step::Aim | Step::RaceDone) { 240.0 } else { 60.0 };
     if (tour.step_t > limit && !compiling) || (tour.since > 20_000 && !compiling) {
         error!("ringer: tour stuck at step {} {:?} (screen {:?})", tour.at, step, state.get());
         exit.write(AppExit::error());
@@ -280,7 +292,8 @@ fn run_tour(
         Step::Shoot => {
             if tour.shot_frames == 0 {
                 if s.human_to_aim() {
-                    shots.write(ShotIntent { seat: HUMAN, shot: autopilot_shot(&s.m) });
+                    // Whoever is up (in pass and play that is either seat).
+                    shots.write(ShotIntent { seat: s.m.current, shot: autopilot_shot(&s.m) });
                     tour.shot_frames = 1;
                 }
                 // The bot opens on some fields: wait for the person's turn.
@@ -291,6 +304,7 @@ fn run_tour(
                 tour.shot_frames > 30
             }
         }
+        Step::Aim => s.human_to_aim() || s.m.phase == Phase::GameOver,
         Step::Snap(name) => {
             if let (Some(out), Some(target)) = (&cfg.out, &stats.target) {
                 let path = format!("{out}/{name}.png");

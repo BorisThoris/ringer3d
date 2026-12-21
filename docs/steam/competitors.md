@@ -52,7 +52,7 @@ par times.
 | Gripe or must-have | Ringer 3D | Where |
 |---|---|---|
 | Money | Paid once. No money spent inside the game: bags take earned coins only, odds on the bag, every marble plays the same. | `premium.rs`, `forge/generate.rs` |
-| Local play | **Pass and play for two** (Quick match, Mode: Pass and play), a friendly with no coins or awards so nobody farms. Unit-tested only; Remote Play Together on top of it is untested, so neither is on the store page yet. | `session.rs` `hotseat` |
+| Local play | **Pass and play for two** (Quick match, Mode: Pass and play), a friendly with no coins or awards so nobody farms. Unit-tested, and played on the GPU by `capture.sh hotseat` (four turns alternate seats and sides; the bot rows hide). Remote Play Together on top of it is untested; neither is on the store page yet. | `session.rs` `hotseat` |
 | Dead online | Online is 1 on 1 with Steam friends, never an empty matchmaking queue; bots in every offline mode; a bot takes a dropped seat. | `online/` |
 | Fair, tunable bots | 8 levels; bots see only the table and shoot with the same aim, power and spin, with a shaky hand by level. | `ringer-core/src/bot.rs` |
 | Physics feel | Deterministic fixed-step physics; the same shot rolls the same way; instant replay re-runs a shot bit for bit. | `ringer-core`, `hooks/replay.rs` |

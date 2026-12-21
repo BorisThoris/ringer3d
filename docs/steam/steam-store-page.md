@@ -319,6 +319,9 @@ records the Rust game to video. The description clips are missing for the same r
   changeable), **content survey** (published: online interactivity, simulated chance-based
   mechanics for the coin-bought bags and the daily wheel, AI disclosure for code and store text),
   **library logo placement** (bottom left) set in Steamworks.
-- Not on the page yet: pass and play / Local Multiplayer (unit-tested only), Remote Play Together
-  (untested), a trailer (the build checklist wants one), capsule art rebuilt in the pixel look.
+- Not on the page yet: pass and play / Local Multiplayer (works in a GPU tour, not yet tried by a person), Remote Play Together
+  (untested), a trailer (the build checklist wants one),  (capsule art is now rebuilt from the pixel captures, see below).
 - The package price in Steamworks is **$7.99**; this doc's plan above says $4.99. Owner to decide.
+- Capsules and library header rebuilt from the 2026-12-21 pixel captures (`build.py capsules`,
+  `verify: OK`) into `project-media/steam-art-v2/`; not uploaded to Steamworks while the page is
+  in review. The library hero and capsule still use the 4K marble close-up.

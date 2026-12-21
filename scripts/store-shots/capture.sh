@@ -6,7 +6,8 @@
 #   scripts/store-shots/capture.sh [OUT] [job ...]     (default OUT: /mnt/d/agent-work/ringer3d/store-shots)
 #
 # Jobs (all by default): desk-golf street-beach ice-gravel lawn-tail race screens padplay closeup.
-# Extra jobs: golf, gravel (one field each, to retake a field whose match step stuck).
+# Extra jobs: golf, gravel (one field each, to retake a field whose match step stuck), hotseat
+# (a pass-and-play match, both seats shooting).
 # Each job is its own process: Dozen runs out of memory after about seven screens in one run.
 # BIN overrides the game binary (default: the shared dev build). Logs: OUT/<job>/run.log.
 set -u
@@ -46,6 +47,7 @@ for j in "${JOBS[@]}"; do
     ice-gravel)   run "$j" 1920x1080 RINGER_TOUR_ARENAS=5,6 RINGER_TOUR_TAIL=0 -- --tour ;;
     golf)         run "$j" 1920x1080 RINGER_TOUR_ARENAS=7 RINGER_TOUR_TAIL=0 -- --tour ;;
     gravel)       run "$j" 1920x1080 RINGER_TOUR_ARENAS=6 RINGER_TOUR_TAIL=0 -- --tour ;;
+    hotseat)      run "$j" 1920x1080 RINGER_TOUR_HOTSEAT=1 -- --tour ;;
     lawn-tail)    run "$j" 1920x1080 RINGER_TOUR_ARENAS=3 -- --tour ;;
     race)         run "$j" 1920x1080 -- --mode race --autoplay ;;
     screens)      run "$j" 1920x1080 -- --mode screens --tour ;;
