@@ -15,8 +15,8 @@ The App ID is **5915990** (created 2026-12-18): `ringer_steam::APP_ID`, `steam/s
 5. Upload a build with the depot script, set it live on a beta branch, test it, then mark the
    store page and the build ready for review. Valve reviews both (a few business days each).
 
-Decisions still open for the owner: price (the page says pay-once; $4.99 was the earlier
-recommendation), and whether to keep the Android/iOS builds (the Rust build covers Steam and the
+Price: $7.99, pay-once (decided 2026-12-21; reasons in `steam-store-page.md`). Still open for the
+owner: whether to keep the Android/iOS builds (the Rust build covers Steam and the
 web; phones would need Bevy's mobile targets, extra work).
 
 ## Basic info

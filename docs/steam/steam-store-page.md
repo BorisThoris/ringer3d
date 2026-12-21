@@ -207,8 +207,12 @@ build has never been started. A release depot must be built with `--sniper` (see
   Remote Play Together, In-App Purchases, Steam Trading Cards and Steam Workshop unticked.
 - **Languages:** English, interface only. The game has no voice acting and no other language.
 - **Website:** leave empty (no link to another store).
-- **Price:** paid, **$4.99**, coins earned in play only and no coin packs. Optional 20% launch
-  discount ($3.99); see `steam-launch-plan.md`.
+- **Price:** paid, **$7.99** (owner's call, 2026-12-21: "whatever price is best given competitors"),
+  coins earned in play only and no coin packs. The closest games are $5.99-$9.99 (Carrom Slam
+  $5.99, Crokinole and Pool Nation $6.99, Marble's Marbles $7.99, Cozy Marbles and the other
+  "Ringer" $9.99; `competitors.md`); $7.99 is the middle, and the money gripes there are about
+  subscriptions, paid editors and DLC, not a one-time price. Optional 20% launch discount ($6.39);
+  see `steam-launch-plan.md`.
 
 ## Controller support
 
@@ -330,7 +334,7 @@ then use Replace on the Steam trailer.
   **library logo placement** (bottom left) set in Steamworks.
 - Not on the page yet: pass and play / Local Multiplayer (works in a GPU tour, not yet tried by a person), Remote Play Together
   (untested), sound on the trailer (see Trailer),  (capsule art is now rebuilt from the pixel captures, see below).
-- The package price in Steamworks is **$7.99**; this doc's plan above says $4.99. Owner to decide.
+- The package price in Steamworks is **$7.99**, decided 2026-12-21 (see Price above).
 - Capsules and library header rebuilt from the 2026-12-21 pixel captures (`build.py capsules`,
   `verify: OK`) into `project-media/steam-art-v2/`; not uploaded to Steamworks while the page is
   in review. The library hero and capsule still use the 4K marble close-up.
