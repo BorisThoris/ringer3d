@@ -61,6 +61,8 @@ par times.
 | Content | 7 fields, generated maps on 3 difficulties, the Tower, Marble Mountain with ghosts and 24 stars, the Marble Book. | |
 | Steam integration that works | Achievements, stats, boards, Cloud created on the partner site; **never run against App 5915990** yet. Test before launch. | `steamworks-setup.md` |
 | Nobody else has | Instant replay; generated maps; a story ladder. | |
+| Dark scenes | Settings, Graphics, **Brightness** (-1 to +1 stops) on every camera, the arena and race mode. | `persist.rs` `apply_brightness` |
+| Forced countdown before a retry | **Race again** counts one "go" beat (1 s); only a fresh race counts 3, 2, 1. | `race_mode/core.rs` `retry_setup` |
 | Photo mode | Pause menu, **Photo mode** (offline): the match holds, HUD and prompts hide, a free camera (arrows / sticks / mouse drag, R F / wheel zoom), Space or A saves a clean PNG to the save folder's `photos/`. Played on the GPU by `capture.sh photo`. | `photo.rs` |
 
 Still missing against the field: a level editor or Workshop, more than English, online

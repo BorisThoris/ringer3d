@@ -1,6 +1,6 @@
 //! Settings (screens.tsx `settings`), bound to `save::Settings` and saved on every change:
 //! your name (typed: up to 14 characters, Enter or the pad's A to finish, Esc or B to undo),
-//! aim guide, graphics quality, effects and music volume, aim sensitivity, vibration, and
+//! aim guide, brightness, graphics quality, effects and music volume, aim sensitivity, vibration, and
 //! "Reset Tower progress" behind a confirm. (The online connection choice is the online
 //! screen's: it can add its own row with the kit.)
 
@@ -57,6 +57,7 @@ fn build(mut ui: UiKit, gs: Res<GameSettings>, brk: Option<Res<crate::breakables
     ui.commands.entity(change).insert(crate::controls::TextField { mode: ringer_steam::input::KeyboardMode::SingleLine });
     ui.stepper(p, "Aim guide", &["Full", "Short", "Off"], GUIDES.iter().position(|g| *g == s.guide).unwrap_or(0), "set.guide");
     ui.heading(p, "Graphics");
+    ui.slider(p, "Brightness", s.brightness, -1.0, 1.0, 0.1, "set.bright");
     ui.stepper(p, "Quality", &["Battery saver", "Balanced", "Best"], QUALITIES.iter().position(|q| *q == s.quality).unwrap_or(2), "set.quality");
     if let Some(b) = &brk {
         let i = BREAK_LEVELS.iter().position(|l| *l == b.choice).unwrap_or(0);
@@ -100,6 +101,7 @@ fn react(
             ("set.sfx", UiValue::Slider(v)) => s.sfx = *v,
             ("set.music", UiValue::Slider(v)) => s.music = *v,
             ("set.aim", UiValue::Slider(v)) => s.aim_sensitivity = *v,
+            ("set.bright", UiValue::Slider(v)) => s.brightness = *v,
             ("set.haptics", UiValue::Toggle(on)) => s.haptics = *on,
             ("set.name", UiValue::Pressed) => {
                 // Handled by `typing` (start, or finish when already typing).

@@ -42,6 +42,8 @@ pub struct Settings {
     pub guide: GuideMode,
     pub haptics: bool,
     pub aim_sensitivity: f64,
+    /// Picture brightness in exposure stops, -1 (darker) to +1 (brighter); 0 is the look as made.
+    pub brightness: f64,
     pub lobby_url: String,
     pub net_mode: NetMode,
 }
@@ -57,6 +59,7 @@ impl Default for Settings {
             guide: GuideMode::Full,
             haptics: true,
             aim_sensitivity: 1.0,
+            brightness: 0.0,
             lobby_url: "wss://localhost:8787".into(),
             net_mode: NetMode::P2p,
         }

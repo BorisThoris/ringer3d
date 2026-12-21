@@ -372,6 +372,30 @@ impl Plugin for RaceCorePlugin {
     }
 }
 
+/// A retry's countdown, seconds: one "go" beat instead of the full count (players asked other
+/// racers for no forced countdown before a retry).
+pub const RETRY_COUNTDOWN: f64 = 1.0;
+
+/// The setup for "Race again": the same race, with the countdown cut to [`RETRY_COUNTDOWN`].
+pub fn retry_setup(s: &RaceSetup) -> RaceSetup {
+    RaceSetup { countdown: s.countdown.min(RETRY_COUNTDOWN), ..s.clone() }
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+
+    #[test]
+    fn retry_cuts_the_countdown_only() {
+        let first = RaceSetup::default();
+        assert_eq!(first.countdown, 3.0);
+        let again = retry_setup(&first);
+        assert_eq!(again.countdown, RETRY_COUNTDOWN);
+        assert_eq!(again.marble, first.marble);
+        assert_eq!(retry_setup(&RaceSetup { countdown: 0.0, ..first }).countdown, 0.0);
+    }
+}
+
 /// Open race mode from a `&mut World` (a menu's button handler, a test).
 pub fn enter_race(world: &mut World, setup: RaceSetup) {
     world.write_message(EnterRace(setup));
@@ -400,7 +424,7 @@ fn control(
     }
     let setup = match (entered, &run) {
         (Some(EnterRace(s)), _) => s,
-        (None, Some(r)) if again => r.setup.clone(),
+        (None, Some(r)) if again => retry_setup(&r.setup),
         _ => return,
     };
     *gen_counter += 1;

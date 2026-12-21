@@ -151,7 +151,25 @@ impl Plugin for PersistPlugin {
             app.insert_resource(Saves::new(Box::new(MemStore::default())));
         }
         let s: Settings = read_record(app.world().resource::<Saves>(), SETTINGS_KEY);
-        app.insert_resource(GameSettings { s, dirty: false }).add_systems(Last, write_settings);
+        app.insert_resource(GameSettings { s, dirty: false }).add_systems(Last, write_settings).add_systems(PostUpdate, apply_brightness);
+    }
+}
+
+/// Every camera's exposure as made (`view.rs`, `race_mode/view.rs`), in EV100.
+pub const BASE_EV100: f32 = -1.0;
+
+/// The settings' brightness, -1..1 stops (0 when unset or not finite).
+pub fn brightness(s: &Settings) -> f32 {
+    if s.brightness.is_finite() { s.brightness.clamp(-1.0, 1.0) as f32 } else { 0.0 }
+}
+
+/// The brightness setting on every 3D camera: one stop brighter is one EV lower.
+fn apply_brightness(g: Res<GameSettings>, mut cams: Query<&mut bevy::camera::Exposure>) {
+    let ev = BASE_EV100 - brightness(&g.s);
+    for mut e in &mut cams {
+        if (e.ev100 - ev).abs() > 1e-4 {
+            e.ev100 = ev;
+        }
     }
 }
 
@@ -177,5 +195,25 @@ mod tests {
         assert_eq!(saves.read(SETTINGS_KEY).unwrap().at, 42);
         assert_eq!(std::fs::read_to_string(dir.join(format!("{SETTINGS_KEY}.json"))).unwrap(), r#"{"playerName":"Vee","guide":"short","sfx":0.5}"#);
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod brightness_tests {
+    use super::*;
+
+    #[test]
+    fn brightness_is_clamped_and_safe() {
+        let mut s = Settings::default();
+        assert_eq!(brightness(&s), 0.0);
+        s.brightness = 3.0;
+        assert_eq!(brightness(&s), 1.0);
+        s.brightness = -0.5;
+        assert_eq!(brightness(&s), -0.5);
+        s.brightness = f64::NAN;
+        assert_eq!(brightness(&s), 0.0);
+        // Old saves without the field load as 0.
+        let old: Settings = serde_json::from_str(r#"{"playerName":"A"}"#).unwrap();
+        assert_eq!(old.brightness, 0.0);
     }
 }
