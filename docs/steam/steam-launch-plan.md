@@ -42,7 +42,7 @@ What it shows:
 
 ## Price (owner decides)
 
-**Recommended: paid, $4.99, with a 20% launch discount ($3.99) for the first week; coins earned by playing only.**
+**Decided (2026-12-21): paid, $7.99, with a 20% launch discount ($6.39) for the first week; coins earned by playing only.** (Earlier recommendation was $4.99; the closest competitors sit at $5.99-$9.99, see `competitors.md`.)
 The comparable flick and table games sell at $5-7, the name-alike "Ringer" is $9.99 with few reviews, and the
 same game is free on the web and itch.io, so the Steam version has to be an impulse buy whose extras are the
 Steam ones (achievements, cloud saves, invites, items). 20% is the smallest discount that emails every
@@ -97,7 +97,7 @@ before release; Valve reviews the store page and the build separately, **about 3
 ## Owner decisions
 
 1. **The $100 Steam Direct fee**: pay it and create the app (recouped after $1,000 gross).
-2. **Paid or free-to-play on Steam.** Paid ($4.99 recommended) with coins earned only, or free with coin packs
+2. **Paid or free-to-play on Steam.** Paid ($7.99, decided 2026-12-21) with coins earned only, or free with coin packs
    through Steam's in-game purchase API and our server holding the publisher key (built, never run against
    Steam's sandbox). Play Store coin packs and Play billing don't carry over to Steam.
 3. **Loot-box exposure.** Marble Bags are random items with published odds. Bought with earned coins they are
