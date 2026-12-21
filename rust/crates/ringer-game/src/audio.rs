@@ -460,7 +460,7 @@ fn continuous(
     if let Some(r) = rec.as_deref_mut() {
         // The recording gets the rumble and the pad too, frame by frame.
         let now = time.elapsed_secs_f64();
-        let t0 = *r.t0.get_or_insert(now);
+        let t0 = rec_t0(r, now);
         let end = ((now - t0) * SAMPLE_RATE as f64) as usize;
         let start = r.mix.len().min(end);
         let n = end - start;
@@ -486,9 +486,17 @@ fn continuous(
     }
 }
 
+/// The recording's start on the game clock (logged once: the trailer script lines takes up by it).
+fn rec_t0(r: &mut Recorder, now: f64) -> f64 {
+    *r.t0.get_or_insert_with(|| {
+        info!("ringer: audio recording starts at game time {now:.4}");
+        now
+    })
+}
+
 /// Mix a cue into the recording at `now` (recordings decoded with bevy_audio's decoder).
 fn record(r: &mut Recorder, cue: &Cue, gain: f32, now: f64) {
-    let t0 = *r.t0.get_or_insert(now);
+    let t0 = rec_t0(r, now);
     let at = ((now - t0) * SAMPLE_RATE as f64) as usize;
     let (samples, g): (Vec<f32>, f32) = match &cue.sample {
         Some(sp) => match decode(&format!("{}/{}", r.sample_dir, sp.file), sp.rate) {

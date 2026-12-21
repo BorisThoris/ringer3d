@@ -341,7 +341,8 @@ fn run_tour(
         }
         Step::Rec(on) => {
             tour.rec = on;
-            info!("ringer: tour recording {on} at frame {}", tour.frame);
+            // The game time too (the fixed clock: Real and Virtual agree), for the audio cut.
+            info!("ringer: tour recording {on} at frame {} game time {:.4}", tour.frame, time.elapsed_secs_f64());
             true
         }
         Step::Hold(k, n) => {

@@ -293,12 +293,17 @@ renderer test scene, not a screen in the game.
 
 ## Trailer
 
-A 42 s draft (2026-12-21), not uploaded: `scripts/store-shots/capture.sh OUT record` records
-seven takes (Home, mini-golf, desk, beach, street, Marble Mountain; one process each, every frame on
-a fixed 30 fps game clock, RTX 3090), then `scripts/store-shots/trailer.sh OUT` joins them with an
-end card and encodes 1920x1080 H.264 with NVENC. Its audio track is silent: the recorded run is
-muted, and recording the game's own sound is not built. The ice take is left out (the bot cleared
-the ring before the player's turn).
+**Uploaded 2026-12-21** as "Gameplay Trailer" (category Gameplay, visible, before the screenshots, all
+ages): 42 s, 1920x1080 H.264, **silent** audio track. `scripts/store-shots/capture.sh OUT record`
+records the takes (Home, mini-golf, desk, beach, street, Marble Mountain; one process each, every
+frame on a fixed 30 fps game clock, RTX 3090), then `scripts/store-shots/trailer.sh OUT` joins them
+with an end card and encodes with NVENC. The ice take is left out (the bot cleared the ring before
+the player's turn).
+
+Sound: the record job now also writes each take's `--audio-out` mix (music pad, rolling, clacks,
+chimes, UI), and trailer.sh cuts it to the frames by the logged game times. That path compiles but
+has **not run end to end**: the VM went down during the first sound capture. Re-run both scripts,
+then use Replace on the Steam trailer.
 
 ## Unverified
 
@@ -324,7 +329,7 @@ the ring before the player's turn).
   mechanics for the coin-bought bags and the daily wheel, AI disclosure for code and store text),
   **library logo placement** (bottom left) set in Steamworks.
 - Not on the page yet: pass and play / Local Multiplayer (works in a GPU tour, not yet tried by a person), Remote Play Together
-  (untested), a trailer (a silent draft exists, see Trailer; not uploaded),  (capsule art is now rebuilt from the pixel captures, see below).
+  (untested), sound on the trailer (see Trailer),  (capsule art is now rebuilt from the pixel captures, see below).
 - The package price in Steamworks is **$7.99**; this doc's plan above says $4.99. Owner to decide.
 - Capsules and library header rebuilt from the 2026-12-21 pixel captures (`build.py capsules`,
   `verify: OK`) into `project-media/steam-art-v2/`; not uploaded to Steamworks while the page is
