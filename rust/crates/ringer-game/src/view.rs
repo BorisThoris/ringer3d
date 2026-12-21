@@ -547,7 +547,12 @@ fn camera_rig(
     actions: Option<Res<crate::controls::ActionState>>,
     set: Option<Res<crate::controls::ActiveActionSet>>,
     mut turn: Local<Option<(usize, u32)>>,
+    photo: Query<(), With<crate::photo::PhotoOverlay>>,
 ) {
+    // Photo mode drives the camera itself (photo.rs).
+    if !photo.is_empty() {
+        return;
+    }
     let Ok(mut cam) = cams.single_mut() else { return };
     // The player's camera: the right stick orbits and tilts, Zoom (d-pad up/down, R/F) zooms.
     // The orbit goes back to the game's view on every new turn.

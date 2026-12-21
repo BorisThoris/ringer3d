@@ -32,6 +32,8 @@ enum Step {
     /// Click the widget with this action (`action#i` = the i-th chip of a row).
     Click(&'static str),
     Key(KeyCode),
+    /// Hold a key down for this many frames.
+    Hold(KeyCode, u32),
     /// The person shoots (the autopilot's shot), then frames pass.
     Shoot,
     /// Until a person on this device is to aim (pass and play: either seat).
@@ -56,6 +58,16 @@ fn script() -> Vec<Step> {
         let mut s = vec![On(Screen::Home), Field, Secs(4.0)];
         s.extend(race_steps());
         return s;
+    }
+    // RINGER_TOUR_PHOTO=1: a quick match, the pause menu, photo mode (the camera turned, tilted
+    // and zoomed by held keys), a saved photo and back to the pause menu.
+    if std::env::var("RINGER_TOUR_PHOTO").is_ok_and(|v| v.trim() == "1") {
+        return vec![
+            On(Screen::Home), Field, Secs(4.0), Click("home:quick"), On(Screen::Play), Wait(10), Click("play.arena#6"), Field, Wait(10), Click("play.go"), On(Screen::Match), Field, Wait(30),
+            Snap("photo-0-match"), Key(KeyCode::Escape), Wait(15), Snap("photo-1-pause"), Click("pause.photo"), Wait(15), Snap("photo-2-enter"),
+            Hold(KeyCode::ArrowLeft, 45), Hold(KeyCode::ArrowDown, 20), Hold(KeyCode::KeyR, 40), Wait(10), Snap("photo-3-moved"),
+            Key(KeyCode::Space), Wait(30), Snap("photo-4-saved"), Key(KeyCode::Escape), Wait(15), Snap("photo-5-back"), Wait(10), Exit,
+        ];
     }
     // RINGER_TOUR_HOTSEAT=1: a pass-and-play match on the Back Lawn, both seats shooting in
     // turn, the aim screen of each turn and the result screenshotted.
@@ -282,6 +294,16 @@ fn run_tour(
                     None => false,
                 }
             }
+        }
+        Step::Hold(k, n) => {
+            let first = tour.wait == 0;
+            tour.wait += 1;
+            let last = tour.wait >= n;
+            if first || last {
+                let st = if first { ButtonState::Pressed } else { ButtonState::Released };
+                keys.write(KeyboardInput { key_code: k, logical_key: Key::Escape, state: st, text: None, repeat: false, window });
+            }
+            last
         }
         Step::Key(k) => {
             for st in [ButtonState::Pressed, ButtonState::Released] {

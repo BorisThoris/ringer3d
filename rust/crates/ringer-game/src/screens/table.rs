@@ -12,6 +12,9 @@ use crate::ui::{NavBack, OverlayRoot, UiEvent, UiKit, UiValue};
 
 #[derive(Component)]
 pub struct PauseMenu;
+/// The corner Pause button's row (hidden in photo mode).
+#[derive(Component)]
+pub struct PauseButton;
 #[derive(Component)]
 pub struct ResultCard(pub u32);
 
@@ -24,15 +27,19 @@ impl Plugin for TablePlugin {
 }
 
 fn build(mut ui: UiKit) {
-    let root = ui.commands.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(18.0), bottom: Val::Px(18.0), ..default() }, DespawnOnExit(Screen::Match))).id();
+    let root = ui.commands.spawn((Node { position_type: PositionType::Absolute, left: Val::Px(18.0), bottom: Val::Px(18.0), ..default() }, PauseButton, DespawnOnExit(Screen::Match))).id();
     ui.button_quiet(root, "Pause", "match.pause");
 }
 
-fn open_pause(ui: &mut UiKit) {
+pub fn open_pause(ui: &mut UiKit, online: bool) {
     let card = ui.overlay(Screen::Match);
     ui.commands.entity(card).insert(PauseMenu);
     ui.heading(card, "Paused");
     ui.button(card, "Resume", "pause.resume");
+    // Offline only: an online match cannot hold still for a photo.
+    if !online {
+        ui.button_quiet(card, "Photo mode", "pause.photo");
+    }
     ui.button_danger(card, "Quit to menu", "pause.quit");
 }
 
@@ -53,14 +60,17 @@ fn pause(
     s: Res<Session>,
     overlays: Query<(Entity, &Children), With<OverlayRoot>>,
     menus: Query<(), With<PauseMenu>>,
+    photo: Query<(), With<crate::photo::PhotoOverlay>>,
+    ctx: Option<Res<crate::platform::PlayContext>>,
 ) {
     let toggle = back.read().count() > 0;
     let open = req.map(|mut r| r.read().count() > 0).unwrap_or(false);
-    if !(toggle || open) || s.m.phase == Phase::GameOver {
+    // Photo mode answers its own Back / Pause (it returns to this menu).
+    if !(toggle || open) || s.m.phase == Phase::GameOver || !photo.is_empty() {
         return;
     }
     if menus.is_empty() {
-        open_pause(&mut ui);
+        open_pause(&mut ui, ctx.as_ref().is_some_and(|c| c.online));
     } else if toggle && !open {
         close(&mut ui, &overlays, &menus);
     }
@@ -75,6 +85,9 @@ fn react(
     mut restart: MessageWriter<Restart>,
     ctx: Option<Res<crate::platform::PlayContext>>,
     online: Option<ResMut<Messages<crate::online::OnlineCmd>>>,
+    mut photo_cam: ResMut<crate::photo::PhotoCam>,
+    rig: Res<crate::view::CamRig>,
+    cams: Query<&Transform, With<crate::view::MainCam>>,
 ) {
     let mut online = online;
     for e in ev.read() {
@@ -84,10 +97,14 @@ fn react(
         match e.action.as_str() {
             "match.pause" => {
                 if menus.is_empty() {
-                    open_pause(&mut ui);
+                    open_pause(&mut ui, ctx.as_ref().is_some_and(|c| c.online));
                 }
             }
             "pause.resume" => close(&mut ui, &overlays, &menus),
+            "pause.photo" => {
+                close(&mut ui, &overlays, &menus);
+                crate::photo::enter(&mut ui, &mut photo_cam, &rig, &cams);
+            }
             "pause.quit" | "result.menu" => {
                 go.write(Go::home());
             }

@@ -61,6 +61,7 @@ par times.
 | Content | 7 fields, generated maps on 3 difficulties, the Tower, Marble Mountain with ghosts and 24 stars, the Marble Book. | |
 | Steam integration that works | Achievements, stats, boards, Cloud created on the partner site; **never run against App 5915990** yet. Test before launch. | `steamworks-setup.md` |
 | Nobody else has | Instant replay; generated maps; a story ladder. | |
+| Photo mode | Pause menu, **Photo mode** (offline): the match holds, HUD and prompts hide, a free camera (arrows / sticks / mouse drag, R F / wheel zoom), Space or A saves a clean PNG to the save folder's `photos/`. Played on the GPU by `capture.sh photo`. | `photo.rs` |
 
-Still missing against the field: a photo mode, a level editor or Workshop, more than English, online
+Still missing against the field: a level editor or Workshop, more than English, online
 for more than two, and cross-play. None of them is promised on the store page.

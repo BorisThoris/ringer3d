@@ -445,7 +445,8 @@ fn show_match_bar(
     let Ok(mut vis) = bar.single_mut() else { return };
     let Some(s) = s else { return };
     let me = ctx.map(|c| c.local_seat).unwrap_or(crate::session::HUMAN);
-    let show = g.style.is_some() && set.current() == ActionSetKind::Match && s.m.phase == Phase::Aim && s.m.current == me;
+    // Not while the match is held (photo mode, the table still loading).
+    let show = g.style.is_some() && set.current() == ActionSetKind::Match && s.m.phase == Phase::Aim && s.m.current == me && !s.paused;
     let want = if show { Visibility::Inherited } else { Visibility::Hidden };
     if *vis != want {
         *vis = want;

@@ -265,6 +265,7 @@ fn hud_follow(
     mut built: Local<Option<u32>>,
     roots: Query<Entity, With<crate::hud::HudRoot>>,
     mut vis: Query<&mut Visibility, With<crate::hud::HudRoot>>,
+    photo: Query<(), With<crate::photo::PhotoOverlay>>,
 ) {
     if *built != Some(s.generation) {
         if built.is_some() {
@@ -275,7 +276,8 @@ fn hud_follow(
         }
         *built = Some(s.generation);
     }
-    let want = if *state.get() == Screen::Match { Visibility::Inherited } else { Visibility::Hidden };
+    // Photo mode hides it too (photo.rs).
+    let want = if *state.get() == Screen::Match && photo.is_empty() { Visibility::Inherited } else { Visibility::Hidden };
     for mut v in &mut vis {
         if *v != want {
             *v = want;

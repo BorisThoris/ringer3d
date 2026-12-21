@@ -30,6 +30,7 @@ pub mod marble;
 pub mod online;
 pub mod outcome;
 pub mod persist;
+pub mod photo;
 pub mod piece_look;
 pub mod pixel_view;
 pub mod platform;
@@ -234,7 +235,7 @@ pub fn run(cfg: Config) -> AppExit {
                 app.add_plugins(autoplay::AutoplayPlugin);
             }
             // Levels, profile, toasts, mascot, coach, replay check, stats, juice (hooks/).
-            app.add_plugins(hooks::HooksPlugin { shell: cfg.shell() });
+            app.add_plugins((hooks::HooksPlugin { shell: cfg.shell() }, photo::PhotoPlugin));
         }
         SceneKind::Closeup => {
             app.add_systems(Update, bench);
