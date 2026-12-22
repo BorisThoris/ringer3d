@@ -261,9 +261,11 @@ struct Bank {
 
 /// A file recording of the cues (native, `--audio-out`).
 #[derive(Resource)]
-struct Recorder {
+pub(crate) struct Recorder {
     path: String,
     mix: Vec<f32>,
+    /// Samples the endless voices have filled (cues ring on past it).
+    filled: usize,
     t0: Option<f64>,
     sample_dir: String,
     roll: RollingSynth,
@@ -294,7 +296,7 @@ impl Plugin for GameAudioPlugin {
         .add_systems(Update, (match_sounds, continuous, ui_sounds.run_if(resource_exists::<Messages<crate::ui::UiEvent>>)).after(SessionSet));
         if let Some(path) = &self.record {
             let dir = app.world().get_resource::<crate::Config>().map(|c| format!("{}/sfx", c.asset_root)).unwrap_or_else(|| "assets/sfx".into());
-            app.insert_resource(Recorder { path: path.clone(), mix: Vec::new(), t0: None, sample_dir: dir, roll: RollingSynth::new(11), pad: None, count: 0 }).add_systems(Last, write_recording);
+            app.insert_resource(Recorder { path: path.clone(), mix: Vec::new(), filled: 0, t0: None, sample_dir: dir, roll: RollingSynth::new(11), pad: None, count: 0 }).add_systems(Last, write_recording);
         }
     }
 }
@@ -414,8 +416,11 @@ fn continuous(
     gs: Option<Res<crate::persist::GameSettings>>,
     mut last: Local<HashMap<u32, Vec3>>,
     mut rec: Option<ResMut<Recorder>>,
+    race: Option<Res<crate::race_mode::RaceRun>>,
 ) {
     let vol = volumes(&gs);
+    // A race has its own pad in its own key: the table's rests, or two chords sound at once.
+    let pad_gain = if race.is_some() { 0.0 } else { vol.gain(ringer_audio::Category::Music) };
     let surface = surface_of(ringer_core::arenas::arena(s.setup.arena).surface_kind);
     let dt = time.delta_secs().max(1e-3);
     // Summed horizontal marble speed (session.ts updateRollSound), from the sim's poses.
@@ -455,15 +460,17 @@ fn continuous(
         }
     }
     if let Ok(mut p) = bank.pad.lock() {
-        p.volume = vol.gain(ringer_audio::Category::Music);
+        p.volume = pad_gain;
     }
     if let Some(r) = rec.as_deref_mut() {
         // The recording gets the rumble and the pad too, frame by frame.
         let now = time.elapsed_secs_f64();
         let t0 = rec_t0(r, now);
         let end = ((now - t0) * SAMPLE_RATE as f64) as usize;
-        let start = r.mix.len().min(end);
+        // From where these voices stopped, not the mix's end: a cue's tail already reaches past it.
+        let start = r.filled.min(end);
         let n = end - start;
+        r.filled = end.max(r.filled);
         if n > 0 {
             if r.roll.surface() != surface {
                 r.roll.set_surface(surface);
@@ -476,13 +483,54 @@ fn continuous(
             }
             let mut pb = vec![0.0f32; n];
             if let Some(p) = r.pad.as_mut() {
-                p.fill(&mut pb, vol.gain(ringer_audio::Category::Music));
+                p.fill(&mut pb, pad_gain);
             }
-            r.mix.resize(end, 0.0);
-            for i in 0..n {
-                r.mix[start + i] += buf[i] + pb[i];
+            r.add(start, &buf);
+            r.add(start, &pb);
+        }
+    }
+}
+
+impl Recorder {
+    /// Mix samples in at `at`, growing the recording as needed (never shrinking it).
+    fn add(&mut self, at: usize, samples: &[f32]) {
+        if self.mix.len() < at + samples.len() {
+            self.mix.resize(at + samples.len(), 0.0);
+        }
+        for (m, v) in self.mix[at..].iter_mut().zip(samples) {
+            *m += v;
+        }
+    }
+
+    /// Race mode's one-shot sound (always synthesised there).
+    pub(crate) fn race_cue(&mut self, samples: &[f32], gain: f32, now: f64) {
+        let t0 = rec_t0(self, now);
+        let scaled: Vec<f32> = samples.iter().map(|v| v * gain).collect();
+        self.add(((now - t0) * SAMPLE_RATE as f64) as usize, &scaled);
+        self.count += 1;
+    }
+
+    /// Race mode's endless voices from sample `*pos` up to `now`; moves `*pos` on.
+    pub(crate) fn race_voices(&mut self, voices: &[&Mutex<GenState>], pos: &mut usize, now: f64) {
+        let t0 = rec_t0(self, now);
+        let end = ((now - t0) * SAMPLE_RATE as f64) as usize;
+        if end <= *pos {
+            return;
+        }
+        let mut buf = vec![0.0f32; end - *pos];
+        for v in voices {
+            if let Ok(mut g) = v.lock() {
+                g.fill(&mut buf);
             }
         }
+        self.add(*pos, &buf);
+        *pos = end;
+    }
+
+    /// The sample `now` falls on.
+    pub(crate) fn at(&mut self, now: f64) -> usize {
+        let t0 = rec_t0(self, now);
+        ((now - t0) * SAMPLE_RATE as f64) as usize
     }
 }
 
@@ -505,12 +553,8 @@ fn record(r: &mut Recorder, cue: &Cue, gain: f32, now: f64) {
         },
         None => (ringer_audio::render(&cue.sfx), 1.0),
     };
-    if r.mix.len() < at + samples.len() {
-        r.mix.resize(at + samples.len(), 0.0);
-    }
-    for (i, v) in samples.iter().enumerate() {
-        r.mix[at + i] += v * g * gain;
-    }
+    let scaled: Vec<f32> = samples.iter().map(|v| v * g * gain).collect();
+    r.add(at, &scaled);
     r.count += 1;
 }
 
@@ -563,6 +607,25 @@ fn write_recording(mut r: ResMut<Recorder>, mut exit: MessageReader<AppExit>, mu
 mod tests {
     use super::*;
     use ringer_core::{Shot, types::Vec3 as V};
+
+    fn recorder() -> Recorder {
+        Recorder { path: String::new(), mix: Vec::new(), filled: 0, t0: Some(0.0), sample_dir: String::new(), roll: RollingSynth::new(1), pad: None, count: 0 }
+    }
+
+    #[test]
+    fn a_recorded_cue_does_not_silence_the_race_voices_under_it() {
+        let mut r = recorder();
+        let pad = Mutex::new(GenState { generator: Gen::Pad(PadSynth::new(Mood::Bright, 22)), volume: 1.0 });
+        let mut pos = 0;
+        // A silent one-second cue at 1 s, then the pad up to 2 s: the pad sounds all the way.
+        r.race_voices(&[&pad], &mut pos, 1.0);
+        r.race_cue(&vec![0.0; SAMPLE_RATE as usize], 1.0, 1.0);
+        r.race_voices(&[&pad], &mut pos, 2.0);
+        assert_eq!(pos, 2 * SAMPLE_RATE as usize);
+        assert_eq!(r.mix.len(), pos);
+        assert!(r.mix[pos - 4800..].iter().any(|v| v.abs() > 1e-4), "the pad plays under the cue");
+        assert_eq!(r.count, 1);
+    }
 
     #[test]
     fn match_events_make_the_documented_sounds() {

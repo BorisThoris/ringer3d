@@ -18,7 +18,7 @@
 //!
 //! [`race_cues`] is the table as a pure function (tested). Nothing plays unless Bevy's
 //! AudioPlugin is in the app: race_mode::run never adds it in automated runs (autoplay,
-//! offscreen), so those stay silent. Volumes follow the settings (`sfx`, `music`) when the
+//! offscreen), so those stay silent, but `--audio-out` still records them. Volumes follow the settings (`sfx`, `music`) when the
 //! persist layer is present.
 
 use std::{
@@ -97,6 +97,8 @@ struct RaceAudio {
     seed: u32,
     generation: u32,
     countdown: f64,
+    /// Samples of the `--audio-out` recording these voices have filled.
+    recorded: usize,
 }
 
 /// Race audio. Add after the game's `GameAudioPlugin` if both are in one app (that one
@@ -124,6 +126,7 @@ impl Plugin for RaceAudioPlugin {
             seed: 31,
             generation: 0,
             countdown: 0.0,
+            recorded: 0,
         })
         .add_systems(Update, race_sounds.in_set(RaceSet::View));
     }
@@ -142,19 +145,25 @@ fn race_sounds(
     mut pcm: ResMut<Assets<Pcm>>,
     mut streams: ResMut<Assets<SynthStream>>,
     gs: Option<Res<crate::persist::GameSettings>>,
+    time: Res<Time>,
+    mut rec: Option<ResMut<crate::audio::Recorder>>,
 ) {
     let hits: Vec<RaceImpact> = impacts.read().copied().collect();
     let Some(run) = run else { return };
-    if !audio.play {
+    if !audio.play && rec.is_none() {
         return;
     }
+    let now = time.elapsed_secs_f64();
     let vol = volumes(&gs);
     // A new run: the endless voices start with it (and go with its RaceEntity tag).
     if audio.generation != run.generation {
         audio.generation = run.generation;
         // Just above the start, so the first frame of the countdown beeps "3".
         audio.countdown = run.countdown_left + 1e-6;
-        for g in [audio.rolling.clone(), audio.pad.clone()] {
+        if let Some(r) = rec.as_deref_mut() {
+            audio.recorded = r.at(now);
+        }
+        for g in [audio.rolling.clone(), audio.pad.clone()].into_iter().filter(|_| audio.play) {
             commands.spawn((AudioPlayer(streams.add(SynthStream(g))), PlaybackSettings::LOOP, RaceEntity));
         }
     }
@@ -168,6 +177,12 @@ fn race_sounds(
     for sfx in cues {
         let gain = vol.gain(sfx.category());
         if gain <= 0.0 {
+            continue;
+        }
+        if let Some(r) = rec.as_deref_mut() {
+            r.race_cue(&render_seeded(&sfx, sfx.default_seed()), gain, now);
+        }
+        if !audio.play {
             continue;
         }
         // Chimes and UI sounds are the same every time: render once. Clacks vary.
@@ -213,5 +228,9 @@ fn race_sounds(
     }
     if let Ok(mut p) = audio.pad.lock() {
         p.volume = vol.gain(Category::Music);
+    }
+    if let Some(r) = rec.as_deref_mut() {
+        let a = &mut *audio;
+        r.race_voices(&[&a.rolling, &a.pad], &mut a.recorded, now);
     }
 }

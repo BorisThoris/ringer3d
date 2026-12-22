@@ -2,7 +2,8 @@
 # The Steam gameplay trailer from the `record` capture: the frames (30 fps game clock, RTX 3090)
 # encoded with NVENC (h264_nvenc; no CPU fallback), an end card from the header capsule, and the
 # game's own sound: each take's --audio-out mix (music pad, rolling, clacks, chimes, UI) cut to its
-# frames by the game times the run logs. 1920x1080 H.264 + AAC MP4, as Steam asks.
+# frames by the game times the run logs. One fixed gain (GAIN_DB) and a peak limiter: a loudness
+# normaliser would pump the quiet menu up and back down. 1920x1080 H.264 + AAC MP4, as Steam asks.
 #
 #   scripts/store-shots/trailer.sh [OUT] [MP4]
 #     OUT: the capture folder (default /mnt/d/agent-work/ringer3d/store-shots; takes in
@@ -49,6 +50,6 @@ ffmpeg -v error -y -framerate 30 -i "$TMP/%06d.png" -loop 1 -t 3 -framerate 30 -
   -filter_complex "[0:v]scale=1920:1080:flags=neighbor,format=yuv420p,fade=t=in:st=0:d=0.5,fade=t=out:st=$(awk "BEGIN{print $n/30-0.5}"):d=0.5[a];\
 [1:v]scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x1a1430,format=yuv420p,fade=t=in:st=0:d=0.5,fade=t=out:st=2.4:d=0.6[b];\
 [a][b]concat=n=2:v=1:a=0[v];\
-[2:a]loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:d=0.4,afade=t=out:st=$(awk "BEGIN{print $n/30+1.8}"):d=1.2[s]" \
+[2:a]volume=${GAIN_DB:-8}dB,alimiter=limit=0.84:level=false,afade=t=in:d=0.4,afade=t=out:st=$(awk "BEGIN{print $n/30+1.8}"):d=1.2[s]" \
   -map "[v]" -map "[s]" -shortest -c:v h264_nvenc -preset p6 -rc vbr -cq 19 -b:v 12M -maxrate 20M -profile:v high -r 30 -c:a aac -b:a 128k -movflags +faststart "$MP4"
 ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate -show_entries format=duration -of compact "$MP4"

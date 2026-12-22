@@ -203,7 +203,8 @@ pub fn run(cfg: Config) -> AppExit {
         .insert_resource(FxClock { t: cfg.time.unwrap_or(0.0), fixed: cfg.time.is_some() })
         .insert_resource(Stats::default())
         .add_systems(Startup, log_adapter)
-        .add_systems(Update, (tick_clock, sync_marbles).chain().after(session::SessionSet))
+        .add_systems(Update, tick_clock.after(session::SessionSet))
+        .add_plugins(marble::MarbleSyncPlugin)
         .add_systems(Last, count_frames);
     match cfg.scene {
         SceneKind::Match => {

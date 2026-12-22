@@ -416,6 +416,20 @@ pub fn follow_decals(
     }
 }
 
+/// Runs [`sync_marbles`] once this frame's transforms are final and before the changed materials
+/// are sent to the renderer. Any earlier and the uniform holds last frame's centre: the shader's
+/// sphere trails its proxy mesh, and a fast marble shows only its black ink hull.
+pub struct MarbleSyncPlugin;
+
+impl Plugin for MarbleSyncPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            PostUpdate,
+            sync_marbles.after(bevy::transform::TransformSystems::Propagate).before(bevy::asset::AssetEventSystems),
+        );
+    }
+}
+
 /// Keep each marble's uniform on its body (position, spin) and the shared phenomenon clock.
 pub fn sync_marbles(
     clock: Res<FxClock>,

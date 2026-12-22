@@ -51,7 +51,7 @@ for j in "${JOBS[@]}"; do
     gravel)       run "$j" 1920x1080 RINGER_TOUR_ARENAS=6 RINGER_TOUR_TAIL=0 -- --tour ;;
     hotseat)      run "$j" 1920x1080 RINGER_TOUR_HOTSEAT=1 -- --tour ;;
     photo)        run "$j" 1920x1080 RINGER_TOUR_PHOTO=1 -- --tour ;;
-    record)       for t in home 7 1 4 2 race; do TIMEOUT=${TIMEOUT:-5400} run "record-$t" 1920x1080 RINGER_TOUR_RECORD=1 RINGER_TOUR_RECORD_TAKE=$t -- --tour --audio-out "$OUT/record-$t/take.wav"; done ;;
+    record)       for t in ${TAKES:-home 7 1 4 2 race}; do TIMEOUT=${TIMEOUT:-5400} run "record-$t" 1920x1080 RINGER_TOUR_RECORD=1 RINGER_TOUR_RECORD_TAKE=$t -- --tour --audio-out "$OUT/record-$t/take.wav"; done ;;
     lawn-tail)    run "$j" 1920x1080 RINGER_TOUR_ARENAS=3 -- --tour ;;
     race)         run "$j" 1920x1080 -- --mode race --autoplay ;;
     screens)      run "$j" 1920x1080 -- --mode screens --tour ;;

@@ -148,7 +148,8 @@ pub fn run(cfg: crate::Config) -> AppExit {
     app.insert_resource(FxClock { t: cfg.time.unwrap_or(0.0), fixed: cfg.time.is_some() })
         .insert_resource(crate::Stats::default())
         .add_plugins(RaceModePlugin { autoplay })
-        .add_systems(Update, (tick_clock, crate::marble::sync_marbles).chain().after(RaceSet::View))
+        .add_systems(Update, tick_clock.after(RaceSet::View))
+        .add_plugins(crate::marble::MarbleSyncPlugin)
         .add_systems(Startup, crate::log_adapter)
         .add_systems(Startup, move |mut w: MessageWriter<EnterRace>| {
             let driver = if autoplay { autoplay::first_driver() } else { Driver::Live };
