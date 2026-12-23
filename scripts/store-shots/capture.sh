@@ -25,11 +25,12 @@ run() { # name size env... -- args...
   local dir=$OUT/$name; rm -rf "$dir"; mkdir -p "$dir"
   # A fresh copy of the seed save each run: the coach has been seen and is off, so no tip boxes.
   cp -r "$REPO/scripts/store-shots/seed-data" "$dir/data"
-  # Queue while the shared machine is full (its limits for GUI checks: load under 40, 3 GB available).
+  # Queue while the shared machine is full (load under 48, 3 GB available; the takes run on
+  # a fixed game clock, so they need no steady frames).
   local w=0 l m
   while :; do
     l=$(cut -d' ' -f1 /proc/loadavg); m=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
-    [ "${l%.*}" -lt 40 ] && [ "$m" -ge 3 ] && break
+    [ "${l%.*}" -lt 48 ] && [ "$m" -ge 3 ] && break
     w=$((w+1)); [ $w -gt 360 ] && { echo "== $name: the machine stayed full for an hour, not run"; return; }
     sleep 10
   done
