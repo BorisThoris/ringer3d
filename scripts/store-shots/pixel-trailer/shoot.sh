@@ -22,6 +22,10 @@ golf-top 7 top 0.4 1.0"
 SPINS="spin-a ember,blackhole,comet
 spin-b dragon,gold,thunder
 spin-c candy,aurora,sunset"
+# Marble Mountain, race seconds from and to: the snowy start, the boost pads, the leap off the waterfall.
+RACES="race-a 3 7
+race-b 18.5 22.5
+race-c 27.2 31.2"
 # A take is good when the shot's first hits are marbles, hard, soon and in frame (the maps are random:
 # a cone or a book can stand in the way). `clean TAKE`: exit 0 if so.
 clean() {
@@ -47,13 +51,13 @@ one() {
     done
   elif row=$(grep "^$1 " <<<"$SPINS"); then set -- $row
     FILM_NAME=$1 RINGER_FILM_MARBLES=$2 RINGER_FILM_SPIN=${SPIN_FRAMES:-150} "$CAP" "$OUT" spin
-  elif [ "$1" = race ]; then
-    FILM_NAME=race FILM_TAKE=race RINGER_FILM_FROM=${RACE_FROM:-1} RINGER_FILM_TO=${RACE_TO:-38} "$CAP" "$OUT" film
+  elif row=$(grep "^$1 " <<<"$RACES"); then set -- $row      # short runs: the driver ran out of memory in a long one
+    FILM_NAME=$1 FILM_TAKE=race RINGER_FILM_FROM=$2 RINGER_FILM_TO=$3 "$CAP" "$OUT" film
   else echo "unknown take $1"; fi
 }
 # One block, read whole before it runs: editing this file mid-run can't make bash lose its place and refilm.
 {
-[ $# -gt 0 ] || set -- $(cut -d' ' -f1 <<<"$TAKES"$'\n'"$SPINS") race
+[ $# -gt 0 ] || set -- $(cut -d' ' -f1 <<<"$TAKES"$'\n'"$SPINS"$'\n'"$RACES")
 for t in "$@"; do
   while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done
   one "$t" &

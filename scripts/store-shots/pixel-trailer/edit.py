@@ -228,12 +228,12 @@ def keep(t):
     return c
 
 
-RACE = [float(v) for v in os.environ.get('RACE', '2.2,17.7,26.4').split(',')]      # seconds into the take
+RACE = [float(v) for v in os.environ.get('RACE', '.2,.2,.2').split(',')]      # seconds into takes race-a, b, c
 
 
 def race(i):
     def f(t):
-        k = take('race')
+        k = take('race-' + 'abc'[i])
         c = k.at(RACE[i] * 60 + t)
         boost = min([t - (e[1] - RACE[i] * 60) for e in k.ev if e[0] in ('race-boost', 'race-jump') and 0 <= t - (e[1] - RACE[i] * 60) < 40] or [99])
         speed_lines(c, t, 1.6 if boost < 40 else .5)
@@ -498,7 +498,7 @@ def sound(path):
     ev += H_KEEP.sounds(12 * BAR, 60) + [(12 * BAR + d, 'plink', i) for i, d in enumerate(DROP)]
     ev += [(14 * BAR, 'rumble', 6 * BAR, .1)]
     for i in range(3):
-        for e in take('race').ev:
+        for e in take('race-' + 'abc'[i]).ev:
             w = e[1] - RACE[i] * 60
             if 0 <= w < 192:
                 b = (14 + 2 * i) * BAR + w

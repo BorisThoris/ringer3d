@@ -11,7 +11,7 @@ COLOURS = int(os.environ.get('COLOURS', 40))
 
 
 # The race runs in haze and full sun, and glass close up is pale: more colour and contrast there.
-GRADE = {'race': (1.7, 1.22, 116), **{f'spin-{k}': (1.32, 1.2, 122) for k in 'abc'}}
+GRADE = {**{f'race-{k}': (1.7, 1.22, 116) for k in 'abc'}, **{f'spin-{k}': (1.32, 1.2, 122) for k in 'abc'}}
 
 
 def small(p, grade=(1.18, 1.08, 134)):

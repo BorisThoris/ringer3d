@@ -1,0 +1,27 @@
+DRAFT, not a legal review. Not accepted or published anywhere until the owner approves it.
+Everything below this line is the text for Steamworks.
+------------------------------------------------------------------------
+
+RINGER 3D: END USER LICENCE AGREEMENT
+
+This agreement is between you and the developer of Ringer 3D ("we"). It applies together with the Steam Subscriber Agreement. If the two conflict about Steam itself, purchases or refunds, the Steam Subscriber Agreement wins.
+
+1. Your licence. When you get Ringer 3D (the "Game") on Steam, we give you a personal, non-exclusive licence to install and play it. You may play it on any device your Steam account allows, and with family and friends through Steam's own sharing features.
+
+2. Videos, streams and screenshots. You may record, stream and share your play, including with music and sound from the Game, and you may earn money from it. You don't need to ask. Please don't present it as made or endorsed by us.
+
+3. What you may not do. Don't sell or redistribute the Game, don't cheat or interfere with other players' online matches or leaderboards, and don't use the Game to break the law. Nothing here limits rights the law gives you, such as making the Game work with other software.
+
+4. In-game items. Marbles, coins and other in-game items are part of the Game. They have no cash value.
+
+5. Online features. Online matches, invites and leaderboards depend on services run by us, by Valve and by others. They may change or stop. Solo play and playing together on one PC do not depend on our servers.
+
+6. Privacy. Our privacy policy explains what information the Game handles. Steam's own features are covered by Valve's privacy policy.
+
+7. Ownership. We and our licensors own the Game. Some fonts, sounds, models and software in it are used under their own licences, which continue to apply to those parts.
+
+8. Warranty and liability. We work to keep the Game running well, but it is provided "as is", as far as the law allows. As far as the law allows, we are not liable for indirect losses, and our total liability is limited to what you paid for the Game. Nothing in this agreement limits liability that cannot be limited by law, or your legal rights as a consumer.
+
+9. Ending. This licence lasts until you stop using the Game or seriously break this agreement. If one part of this agreement cannot be enforced, the rest still applies.
+
+10. Law. The laws and courts of the country where you live apply where consumer law says so. Otherwise, the law of the country where the developer is established applies.
