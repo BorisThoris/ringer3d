@@ -39,6 +39,7 @@ pub mod scene_ready;
 pub mod screens;
 pub mod session;
 pub mod skin;
+pub mod film;
 pub mod tour;
 pub mod tower;
 pub mod ui;
@@ -239,7 +240,11 @@ pub fn run(cfg: Config) -> AppExit {
             app.add_plugins((hooks::HooksPlugin { shell: cfg.shell() }, photo::PhotoPlugin));
         }
         SceneKind::Closeup => {
-            app.add_systems(Update, bench);
+            if let Some(n) = film::var("RINGER_FILM_SPIN").and_then(|v| v.parse().ok()) {
+                app.add_plugins(film::SpinPlugin { frames: n });
+            } else {
+                app.add_systems(Update, bench);
+            }
         }
     }
     outcome::finish(app.insert_resource(cfg).run())

@@ -68,13 +68,16 @@ fn script() -> Vec<Step> {
         // Dozen in WSL runs out of descriptor memory after a few screens in one run.
         let take = std::env::var("RINGER_TOUR_RECORD_TAKE").unwrap_or_else(|_| "home".into());
         let mut s = vec![On(Screen::Home), Field, Secs(4.0)];
+        // Waits are in frames of a 30 fps take.
+        let k = (crate::film::fps() / 30.0).round().max(1.0) as u32;
+        let secs = |name: &str, or: f64| crate::film::var(name).and_then(|v| v.parse().ok()).unwrap_or(or);
         match take.trim() {
-            "home" => s.extend([Rec(true), Wait(75), Rec(false)]),
-            "race" => s.extend([Click("home:race"), On(crate::screens::race::RACE), RaceBot, RaceAt(4.0), Rec(true), RaceAt(14.0), Rec(false)]),
+            "home" => s.extend([Rec(true), Wait(75 * k), Rec(false)]),
+            "race" => s.extend([Click("home:race"), On(crate::screens::race::RACE), RaceBot, RaceAt(secs("RINGER_FILM_FROM", 4.0)), Rec(true), RaceAt(secs("RINGER_FILM_TO", 14.0)), Rec(false)]),
             n => {
                 let f = n.parse::<usize>().unwrap_or(1).clamp(1, 7) - 1;
                 let pick: &'static str = Box::leak(format!("play.arena#{f}").into_boxed_str());
-                s.extend([Click("home:quick"), On(Screen::Play), Wait(5), Click(pick), Field, Wait(10), Click("play.go"), On(Screen::Match), Field, Wait(20), Aim, Rec(true), Wait(40), Shoot, Wait(130), Rec(false)]);
+                s.extend([Click("home:quick"), On(Screen::Play), Wait(5), Click(pick), Field, Wait(10), Click("play.go"), On(Screen::Match), Field, Wait(20), Aim, Rec(true), Wait(40 * k), Shoot, Wait(130 * k), Rec(false)]);
             }
         }
         s.extend([Wait(10), Exit]);
@@ -229,9 +232,10 @@ pub struct TourPlugin;
 impl Plugin for TourPlugin {
     fn build(&self, app: &mut App) {
         if record() {
-            // The game clock steps 1/30 s a frame however slow the capture: smooth video.
-            app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 30.0)));
+            // The game clock steps 1/30 s (RINGER_FILM_FPS) a frame however slow the capture: smooth video.
+            app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / crate::film::fps())));
         }
+        app.add_plugins(crate::film::FilmPlugin);
         app.insert_resource(Tour { steps: script(), at: 0, wait: 0, since: 0, shot_frames: 0, waited: 0.0, step_t: 0.0, pipes: 0, pipes_t: 0.0, rec: false, frame: 0 }).add_systems(Update, run_tour.before(crate::ui::UiSet));
     }
 }
@@ -252,17 +256,20 @@ fn run_tour(
     mut keys: MessageWriter<KeyboardInput>,
     mut shots: MessageWriter<ShotIntent>,
     mut exit: MessageWriter<AppExit>,
+    (mut film, pixel): (ResMut<crate::film::Film>, Option<Res<crate::pixel_view::PixelView>>),
     (mut race, race_buttons): (Option<ResMut<crate::race_mode::RaceRun>>, Query<(&crate::race_mode::controls::RaceButton, &ComputedNode, &UiGlobalTransform, &InheritedVisibility)>),
 ) {
     // Recording: this frame, whatever the step.
+    film.on = tour.rec;
     if tour.rec {
         if let (Some(out), Some(target)) = (&cfg.out, &stats.target) {
             let path = format!("{out}/frames/{:06}.png", tour.frame);
             if tour.frame == 0 {
                 let _ = std::fs::create_dir_all(format!("{out}/frames"));
             }
-            commands.spawn(Screenshot::image(target.clone())).observe(save_to_disk(path));
+            commands.spawn(Screenshot::image(film.image(target, pixel.as_deref()))).observe(save_to_disk(path));
             tour.frame += 1;
+            film.frame = tour.frame;
         }
     }
     let Some(step) = tour.steps.get(tour.at).cloned() else { return };
@@ -365,7 +372,8 @@ fn run_tour(
             if tour.shot_frames == 0 {
                 if s.human_to_aim() {
                     // Whoever is up (in pass and play that is either seat).
-                    shots.write(ShotIntent { seat: s.m.current, shot: autopilot_shot(&s.m) });
+                    let shot = crate::film::direct(&s, autopilot_shot(&s.m));
+                    shots.write(ShotIntent { seat: s.m.current, shot });
                     tour.shot_frames = 1;
                 }
                 // The bot opens on some fields: wait for the person's turn.

@@ -25,8 +25,14 @@ run() { # name size env... -- args...
   local dir=$OUT/$name; rm -rf "$dir"; mkdir -p "$dir"
   # A fresh copy of the seed save each run: the coach has been seen and is off, so no tip boxes.
   cp -r "$REPO/scripts/store-shots/seed-data" "$dir/data"
-  # Wait for the shared machine to calm down (load under 22, at most 20 minutes).
-  for _ in $(seq 1 60); do l=$(cut -d' ' -f1 /proc/loadavg); [ "${l%.*}" -lt 22 ] && break; sleep 20; done
+  # Queue while the shared machine is full (its limits for GUI checks: load under 40, 3 GB available).
+  local w=0 l m
+  while :; do
+    l=$(cut -d' ' -f1 /proc/loadavg); m=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
+    [ "${l%.*}" -lt 40 ] && [ "$m" -ge 3 ] && break
+    w=$((w+1)); [ $w -gt 360 ] && { echo "== $name: the machine stayed full for an hour, not run"; return; }
+    sleep 10
+  done
   echo "== $name ($size) $(date +%T) load $(cut -d' ' -f1 /proc/loadavg)"
   ( cd "$REPO/rust/crates/ringer-game" && unset DISPLAY WAYLAND_DISPLAY PULSE_SERVER &&
     env RINGER_ASSETS="$ASSETS" WGPU_ALLOW_UNDERLYING_NONCOMPLIANT_ADAPTER=1 XDG_RUNTIME_DIR=/run/user/$(id -u) \
@@ -52,6 +58,9 @@ for j in "${JOBS[@]}"; do
     hotseat)      run "$j" 1920x1080 RINGER_TOUR_HOTSEAT=1 -- --tour ;;
     photo)        run "$j" 1920x1080 RINGER_TOUR_PHOTO=1 -- --tour ;;
     record)       for t in ${TAKES:-home 7 1 4 2 race}; do TIMEOUT=${TIMEOUT:-5400} run "record-$t" 1920x1080 RINGER_TOUR_RECORD=1 RINGER_TOUR_RECORD_TAKE=$t -- --tour --audio-out "$OUT/record-$t/take.wav"; done ;;
+    # One film take for pixel-trailer: FILM_NAME, the tour's take (FILM_TAKE) and RINGER_FILM_* (film.rs).
+    film)         TIMEOUT=${TIMEOUT:-1800} run "$FILM_NAME" 1920x1080 RINGER_TOUR_RECORD=1 RINGER_TOUR_RECORD_TAKE="$FILM_TAKE" -- --tour --audio-out "$OUT/$FILM_NAME/take.wav" ;;
+    spin)         TIMEOUT=${TIMEOUT:-1800} run "$FILM_NAME" 1920x1080 -- --scene closeup ;;
     lawn-tail)    run "$j" 1920x1080 RINGER_TOUR_ARENAS=3 -- --tour ;;
     race)         run "$j" 1920x1080 -- --mode race --autoplay ;;
     screens)      run "$j" 1920x1080 -- --mode screens --tour ;;

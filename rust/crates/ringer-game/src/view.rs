@@ -66,11 +66,11 @@ pub struct GuideCap(pub Option<ringer_core::save::GuideMode>);
 
 /// Which marble entity stands for what in the current match.
 #[derive(Resource, Default)]
-struct MatchView {
+pub(crate) struct MatchView {
     generation: Option<u32>,
     field: u32,
     targets: HashMap<u32, Entity>,
-    shooters: [Option<Entity>; 2],
+    pub(crate) shooters: [Option<Entity>; 2],
     trays: [u32; 2],
 }
 
@@ -655,7 +655,7 @@ fn build_closeup(
     }
     *done = true;
     let r = world::SHOOTER_RADIUS as f32;
-    for (i, id) in ["ember", "nova", "lavalamp"].iter().enumerate() {
+    for (i, id) in crate::film::marbles().iter().enumerate() {
         let look = Look::for_id(id);
         spawn_marble(&mut commands, &kit, &mut marble_mats, &mut std_mats, &look, Vec2::new(-0.55 + 0.55 * i as f32, 0.0), r, 0.5, &assets.lit, assets.sky.clone(), assets.ground.clone(), opts.ink);
     }
