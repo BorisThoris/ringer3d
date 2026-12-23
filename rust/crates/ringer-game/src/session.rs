@@ -237,7 +237,7 @@ fn restart(mut msgs: MessageReader<Restart>, mut s: ResMut<Session>) {
         return;
     }
     let mut setup = s.setup.clone();
-    setup.seed = setup.seed.wrapping_add(1);
+    setup.seed = (setup.seed + 1) % ringer_core::maps::CODE_SEEDS; // the next map, still shareable by code
     let generation = s.generation + 1;
     let (steps, budget, think) = (s.steps_per_tick, s.bot_budget_ms, s.bot_min_think);
     *s = Session::new(setup);

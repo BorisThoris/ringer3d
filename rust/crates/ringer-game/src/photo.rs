@@ -112,7 +112,7 @@ fn drive(
     time: Res<Time<Real>>,
     cfg: Option<Res<crate::Config>>,
     stats: Option<Res<crate::Stats>>,
-    mut ui: crate::ui::UiKit,
+    (mut ui, s): (crate::ui::UiKit, Res<crate::session::Session>),
 ) {
     let Ok(root) = overlay.single() else {
         motion.clear();
@@ -176,7 +176,7 @@ fn drive(
 
     if back && cam.take_in == 0 {
         commands.entity(root).despawn();
-        crate::screens::table::open_pause(&mut ui, false);
+        crate::screens::table::open_pause(&mut ui, false, &s);
     }
 }
 

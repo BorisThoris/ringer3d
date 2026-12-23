@@ -64,6 +64,7 @@ par times.
 | Dark scenes | Settings, Graphics, **Brightness** (-1 to +1 stops) on every camera, the arena and race mode. | `persist.rs` `apply_brightness` |
 | Forced countdown before a retry | **Race again** counts one "go" beat (1 s); only a fresh race counts 3, 2, 1. | `race_mode/core.rs` `retry_setup` |
 | Photo mode | Pause menu, **Photo mode** (offline): the match holds, HUD and prompts hide, a free camera (arrows / sticks / mouse drag, R F / wheel zoom), Space or A saves a clean PNG to the save folder's `photos/`. Played on the GPU by `capture.sh photo`. | `photo.rs` |
+| Sharing maps | **Map codes**: five characters name any generated map (21 million). The pause menu and result card show it; Quick match, **Map code** takes it (keyboard, or the Deck's floating keyboard). Unit-tested; the screen itself has not been looked at on the GPU yet. | `maps.rs` `code`, `screens/play.rs` |
 
-Still missing against the field: a level editor or Workshop, more than English, online
+Still missing against the field: a level editor or Workshop (map codes share maps, but nobody can draw one), more than English, online
 for more than two, and cross-play. None of them is promised on the store page.

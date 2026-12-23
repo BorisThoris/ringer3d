@@ -153,6 +153,28 @@ pub fn type_key(name: &mut String, key: &Key) -> Option<bool> {
     None
 }
 
+/// This frame's typing into an open text field: Some(true) = done, Some(false) = undo. A pad (any
+/// road: gilrs, Steam Input) keeps with A / Start and undoes with B. Only a pad's: the keyboard's
+/// Space and Backspace are typing here. `started`: the field opened this frame, and the press that
+/// opened it is not also the one that closes it.
+pub fn typed(text: &mut String, keys: &mut MessageReader<KeyboardInput>, actions: Option<&crate::controls::ActionState>, last: Option<&crate::controls::LastDevice>, started: bool) -> Option<bool> {
+    let mut finish = None;
+    for k in keys.read() {
+        if k.state == ButtonState::Pressed && finish.is_none() && !started {
+            finish = type_key(text, &k.logical_key);
+        }
+    }
+    let pad = last.is_some_and(|l| l.device == crate::controls::InputDevice::Gamepad);
+    if let (Some(a), true, false) = (actions, pad, started) {
+        if a.just_pressed(crate::controls::Action::Confirm) || a.just_pressed(crate::controls::Action::Pause) {
+            finish = Some(true);
+        } else if a.just_pressed(crate::controls::Action::Back) {
+            finish = Some(false);
+        }
+    }
+    finish
+}
+
 /// The name field: "Change" starts typing, keys edit, Enter / A / "Change" keep it, Esc / B undo.
 #[allow(clippy::too_many_arguments)]
 fn typing(
@@ -181,22 +203,7 @@ fn typing(
         }
     }
     if let Some(name) = nf.editing.as_mut() {
-        for k in keys.read() {
-            if k.state == ButtonState::Pressed && finish.is_none() && !started {
-                finish = type_key(name, &k.logical_key);
-            }
-        }
-        // A pad (any road: gilrs, Steam Input) keeps with A / Start and undoes with B. Only a
-        // pad's: the keyboard's Space and Backspace are typing here. (The press that opened the
-        // field is not also the one that closes it.)
-        let pad = last.is_some_and(|l| l.device == crate::controls::InputDevice::Gamepad);
-        if let (Some(a), true, false) = (actions.as_ref(), pad, started) {
-            if a.just_pressed(crate::controls::Action::Confirm) || a.just_pressed(crate::controls::Action::Pause) {
-                finish = Some(true);
-            } else if a.just_pressed(crate::controls::Action::Back) {
-                finish = Some(false);
-            }
-        }
+        finish = finish.or(typed(name, &mut keys, actions.as_deref(), last.as_deref(), started));
     } else {
         keys.clear();
     }

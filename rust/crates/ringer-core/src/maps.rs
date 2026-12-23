@@ -66,6 +66,56 @@ pub struct MapSpec {
     pub seed: u32,
 }
 
+/// Map codes: field, difficulty and seed in five characters, so players can share a map. No vowels
+/// (a code never spells a word) and no I, L, O or U to misread. The order of fields, difficulties
+/// and letters is part of every code already shared: never change it.
+const CODE_CHARS: &[u8; 30] = b"0123456789BCDFGHJKMNPQRSTVWXYZ";
+pub const CODE_LEN: usize = 5;
+/// Seeds a code can hold (0 to this, exclusive): what Quick match and the Tower draw from.
+pub const CODE_SEEDS: u32 = 1_000_000;
+const CODE_DIFFS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard];
+const CODE_MAPS: u64 = 7 * 3 * CODE_SEEDS as u64;
+/// Spreads neighbouring seeds over unlike codes; the second undoes the first, modulo `CODE_MAPS`.
+const CODE_MIX: (u64, u64) = (12_345_679, 15_999_919);
+
+impl MapSpec {
+    /// This map's code, or None when its seed is outside the shareable range.
+    pub fn code(&self) -> Option<String> {
+        if self.seed >= CODE_SEEDS {
+            return None;
+        }
+        let a = ArenaId::ALL.iter().position(|a| *a == self.arena)? as u64;
+        let d = CODE_DIFFS.iter().position(|d| *d == self.difficulty)? as u64;
+        let mut n = ((a * 3 + d) * CODE_SEEDS as u64 + self.seed as u64) * CODE_MIX.0 % CODE_MAPS;
+        let mut out = [0u8; CODE_LEN];
+        for c in out.iter_mut().rev() {
+            *c = CODE_CHARS[(n % 30) as usize];
+            n /= 30;
+        }
+        Some(out.iter().map(|c| *c as char).collect())
+    }
+
+    /// The map a typed code names (any case; spaces and dashes are skipped).
+    pub fn from_code(s: &str) -> Option<MapSpec> {
+        let mut n = 0u64;
+        let mut len = 0;
+        for c in s.chars().filter(|c| !c.is_whitespace() && *c != '-') {
+            let c = c.to_ascii_uppercase();
+            n = n * 30 + CODE_CHARS.iter().position(|k| *k as char == c)? as u64;
+            len += 1;
+            if len > CODE_LEN {
+                return None;
+            }
+        }
+        if len != CODE_LEN || n >= CODE_MAPS {
+            return None;
+        }
+        let n = n * CODE_MIX.1 % CODE_MAPS;
+        let kind = (n / CODE_SEEDS as u64) as usize;
+        Some(MapSpec { arena: ArenaId::ALL[kind / 3], difficulty: CODE_DIFFS[kind % 3], seed: (n % CODE_SEEDS as u64) as u32 })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapDef {
     pub spec: MapSpec,
@@ -676,4 +726,41 @@ fn map_name(arena: ArenaId, rng: &mut Rng) -> String {
     let first = a[rng.int(a.len())];
     let second = n[rng.int(n.len())];
     format!("{first} {second}")
+}
+
+#[cfg(test)]
+mod code_tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_of_map_survives_its_code() {
+        for arena in ArenaId::ALL {
+            for difficulty in CODE_DIFFS {
+                for seed in [0, 1, 7, 4242, 99_999, 500_000, CODE_SEEDS - 1] {
+                    let spec = MapSpec { arena, difficulty, seed };
+                    let code = spec.code().unwrap();
+                    assert_eq!(code.len(), CODE_LEN);
+                    assert_eq!(MapSpec::from_code(&code), Some(spec), "{code}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn codes_are_stable_and_forgiving_to_type() {
+        // Shared codes must keep naming the same map: if this fails, old codes broke.
+        let spec = MapSpec { arena: ArenaId::Ice, difficulty: Difficulty::Hard, seed: 4242 };
+        let code = spec.code().unwrap();
+        assert_eq!(code, "DT2K8");
+        assert_eq!(MapSpec::from_code(&format!(" {}-{} ", &code[..2].to_lowercase(), &code[2..])), Some(spec));
+        assert_eq!(generate_map(MapSpec::from_code(&code).unwrap()), generate_map(spec));
+    }
+
+    #[test]
+    fn bad_codes_name_no_map() {
+        for s in ["", "BCDF", "BCDFGH", "ABCDE", "ZZZZZ", "12\u{e9}45"] {
+            assert_eq!(MapSpec::from_code(s), None, "{s}");
+        }
+        assert_eq!(MapSpec { arena: ArenaId::Desk, difficulty: Difficulty::Easy, seed: CODE_SEEDS }.code(), None);
+    }
 }

@@ -31,7 +31,14 @@ fn build(mut ui: UiKit) {
     ui.button_quiet(root, "Pause", "match.pause");
 }
 
-pub fn open_pause(ui: &mut UiKit, online: bool) {
+/// "Map code B7K2Q": what a friend types in Quick match to play this very map (offline maps only).
+fn code_line(ui: &mut UiKit, card: Entity, s: &Session) {
+    if let Some(code) = s.map.spec.code() {
+        ui.label(card, &format!("Map code  {code}"));
+    }
+}
+
+pub fn open_pause(ui: &mut UiKit, online: bool, s: &Session) {
     let card = ui.overlay(Screen::Match);
     ui.commands.entity(card).insert(PauseMenu);
     ui.heading(card, "Paused");
@@ -39,6 +46,7 @@ pub fn open_pause(ui: &mut UiKit, online: bool) {
     // Offline only: an online match cannot hold still for a photo.
     if !online {
         ui.button_quiet(card, "Photo mode", "pause.photo");
+        code_line(ui, card, s);
     }
     ui.button_danger(card, "Quit to menu", "pause.quit");
 }
@@ -70,15 +78,17 @@ fn pause(
         return;
     }
     if menus.is_empty() {
-        open_pause(&mut ui, ctx.as_ref().is_some_and(|c| c.online));
+        open_pause(&mut ui, ctx.as_ref().is_some_and(|c| c.online), &s);
     } else if toggle && !open {
         close(&mut ui, &overlays, &menus);
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn react(
     mut ev: MessageReader<UiEvent>,
     mut ui: UiKit,
+    s: Res<Session>,
     overlays: Query<(Entity, &Children), With<OverlayRoot>>,
     menus: Query<(), With<PauseMenu>>,
     mut go: MessageWriter<Go>,
@@ -97,7 +107,7 @@ fn react(
         match e.action.as_str() {
             "match.pause" => {
                 if menus.is_empty() {
-                    open_pause(&mut ui, ctx.as_ref().is_some_and(|c| c.online));
+                    open_pause(&mut ui, ctx.as_ref().is_some_and(|c| c.online), &s);
                 }
             }
             "pause.resume" => close(&mut ui, &overlays, &menus),
@@ -133,6 +143,7 @@ fn quick_result(
     cards: Query<(Entity, &ResultCard)>,
     parents: Query<&ChildOf>,
     mut icons: ResMut<super::home::Icons>,
+    ctx: Option<Res<crate::platform::PlayContext>>,
 ) {
     // A new match (rematch) clears the old card.
     for (e, c) in &cards {
@@ -173,6 +184,9 @@ fn quick_result(
     ui.image(card, icon, 104.0);
     ui.text(card, &title, 60.0, true, crate::ui::ink());
     ui.label(card, &format!("{}  {} : {}  {}", names[HUMAN], m.scores[HUMAN], m.scores[BOT], names[BOT]));
+    if !ctx.is_some_and(|c| c.online) {
+        code_line(&mut ui, card, &s);
+    }
     let row = ui.row(card, 14.0);
     ui.button(row, "Rematch", "result.rematch");
     ui.button_quiet(row, "Menu", "result.menu");
